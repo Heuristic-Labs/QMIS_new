@@ -30,4 +30,8 @@ test('student portal login is limited to Grade 6 and above', () => {
     assert.equal(studentLoginAllowedForClass('6'), true)
     assert.equal(studentLoginAllowedForClass('V'), false)
     assert.equal(studentLoginAllowedForClass('LKG'), false)
+    assert.equal(studentLoginAllowedForClass('Playhome'), false)
+    assert.equal(studentLoginAllowedForClass('PKG'), false)
+    assert.equal(studentLoginAllowedForClass('KG 1'), false)
+    assert.equal(studentLoginAllowedForClass('KG 2'), false)
 })

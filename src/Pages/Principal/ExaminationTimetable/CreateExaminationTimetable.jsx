@@ -5,6 +5,7 @@ import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar } from 'lucide-react'
 import { toast } from 'react-toastify'
 import ExamTimelineEditor from './Components/ExamTimelineEditor'
+import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
 import {
     EXAM_STATUSES,
     GRADES,
@@ -24,6 +25,7 @@ const selectClass =
 
 const CreateExaminationTimetable = () => {
     const navigate = useNavigate()
+    useClassCatalogVersion()
     const [form, setForm] = useState(() => ({
         ...defaultExamTimetableForm(),
         examId: generateExamId(),

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ClassTimelineEditor from './Components/ClassTimelineEditor'
+import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
 import {
     GRADES,
     ROUTE_BASE,
@@ -19,6 +20,7 @@ const selectClass =
 
 const CreateClassTimetable = () => {
     const navigate = useNavigate()
+    useClassCatalogVersion()
     const [form, setForm] = useState(() => ({
         ...defaultClassTimetableForm(),
         timetableId: generateTimetableId(),

@@ -12,8 +12,12 @@
 | `eslint` on `src/Pages/Teacher/ExtraClass` and `src/Pages/Coordinator/ExtraClass` (30 Nov) | Clean |
 | `vite build` (30 Nov, after the extended class change) | Pass |
 | Backend `pytest` on academics suites (30 Nov): `test_academics_collections.py`, `test_timetable_allocation_extended.py`, `test_academic_access_phase2.py`, `test_academic_access_phase3a.py` | 74 passed, 3 failed. Failures are static source-text checks: `test_frontend_timetable_delete_and_server_scope_wired` and `test_orphan_demo_timetable_and_extended_class_pages_reuse_live_components` (Admin timetable pages, not changed this session, failing before), and `test_frontend_extended_class_save_uses_update_api` (expects PATCH and DELETE helpers in the extended class data, which Create and Mark-as-Conducted do not use; Edit and Delete are not built yet) |
-| Extended class live run (30 Nov) | Not run in the browser or through the API. The staff accounts available (Principal and Director) require a password change on first sign-in, and the change was not made |
+| Backend `pytest tests/test_class_name_grades.py` (30 Nov) | 2 passed. Playhome, PKG, KG 1 and KG 2 stay pre-primary and are not rewritten as Grade N |
+| Frontend `admissionsApiDates.test.js` (30 Nov) | 4 passed, including Playhome, PKG, KG 1 and KG 2 using the parent login only |
 | `vite build` (30 Nov, after connecting the admission screens) | Pass (built in about 70 s) |
+| `npm test` (30 Nov, after the Principal grades and sections fix) | 390 passed, 0 failed |
+| `vite build` (30 Nov, after the Principal grades and sections fix) | Pass |
+| `eslint` on the Principal timetable and teacher allocation files (30 Nov) | No new errors. Remaining 3 errors were already in the code (unused `inputClass` in `TeacherAllocationForm.jsx`, two `set-state-in-effect` rules in `TeacherAllocationForm.jsx` and `useClassCatalogOptions.js`) |
 | `eslint` on the changed admission, enquiry, portal and Student Database files | No new errors. Remaining errors are in code that was already there (unused imports in `userDatabaseIntegrator.js`, `Date.now` in the local demo clearance tab, an effect and export rule in `ParentChildContext.jsx`, an unused import in `mockAdapter.js`) |
 | `eslint` on `SignIn.jsx`, `staffDirectoryLocal.js`, `enterpriseUserDirectory.js` | Clean |
 | `eslint` on the changed Finance files | Clean except 2 pre-existing `react-refresh/only-export-components` errors in `DayBookTab.jsx` (exports that were already in the file) |

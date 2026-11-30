@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
+import { useClassCatalogVersion } from '../../../../Common/RBAC/useClassCatalogOptions'
 import {
     ACADEMIC_YEARS,
     GRADES,
@@ -36,6 +37,7 @@ const TeacherAllocationForm = ({
     showDepartmentDesignation = true,
     showStatus = true,
 }) => {
+    useClassCatalogVersion()
     const [formState, setFormState] = useState(() => initialValues ?? defaultAllocationForm())
 
     useEffect(() => {

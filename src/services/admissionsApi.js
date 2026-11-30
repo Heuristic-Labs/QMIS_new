@@ -23,7 +23,7 @@ export const toIsoDate = (value) => {
 /** Mirrors backend STUDENT_LOGIN_MIN_GRADE: pre-primary and lower grades use the parent login only. */
 export const STUDENT_LOGIN_MIN_GRADE = 6
 
-const PRE_PRIMARY_RE = /^(pre[\s-]*kg|prekg|nursery|play\s*group|lkg|ukg|kg|kindergarten|pre[\s-]*primary)\b/i
+const PRE_PRIMARY_RE = /^(pre[\s-]*kg|prekg|nursery|play\s*home|playhome|play\s*group|pkg|lkg|ukg|kg|kindergarten|pre[\s-]*primary)\b/i
 const ROMAN_GRADES = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12 }
 
 export const schoolGradeOf = (className) => {

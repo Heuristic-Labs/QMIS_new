@@ -18,6 +18,21 @@ const readSnapshot = (className = '') => ({
 })
 
 /**
+ * For pages that read the catalogue through live arrays (`liveArray(...)`): re-renders the page when
+ * the catalogue mirror updates, and loads it once if the page opened before sign-in hydration finished.
+ */
+export const useClassCatalogVersion = () => {
+    const [version, setVersion] = useState(0)
+    useEffect(() => {
+        const bump = () => setVersion((value) => value + 1)
+        window.addEventListener(CLASS_CATALOG_UPDATED_EVENT, bump)
+        ensureClassCatalogHydrated().then(bump)
+        return () => window.removeEventListener(CLASS_CATALOG_UPDATED_EVENT, bump)
+    }, [])
+    return version
+}
+
+/**
  * Keeps class/section dropdowns in sync with Admin Class Details for every role.
  * Hydrates from `/masters` in API mode and re-reads when the catalog mirror updates.
  * On API failure: status=`error` and empty options — never silent A/B/C fallbacks.

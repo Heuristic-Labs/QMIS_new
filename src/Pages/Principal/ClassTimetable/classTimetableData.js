@@ -4,6 +4,7 @@ import {
     getSectionsForClass as getCatalogSectionsForClass,
     getSubjects as getCatalogSubjects,
 } from '../../../Common/RBAC/academicsCatalogData'
+import { liveArray } from '../../../Common/RBAC/liveArray'
 import {
     canUseAcademicsApi,
     deleteAcademicsRecordApi,
@@ -52,9 +53,11 @@ export const getSectionOptions = (className = '') => {
 }
 export const getSubjectOptions = () => getCatalogSubjects()
 
-export const GRADES = []
-export const SECTIONS = []
-export const SUBJECTS = []
+// Live views of the class catalogue (the same source Admin Class Details writes to), so the
+// Principal's grade, section and subject dropdowns follow the catalogue instead of staying empty.
+export const GRADES = liveArray(getGradeOptions)
+export const SECTIONS = liveArray(() => getSectionOptions())
+export const SUBJECTS = liveArray(getSubjectOptions)
 export const TEACHERS = []
 
 export const getTimetableRoutes = (pathname = '') => {
