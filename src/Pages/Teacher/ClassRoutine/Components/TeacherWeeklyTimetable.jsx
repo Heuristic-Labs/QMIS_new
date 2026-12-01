@@ -98,7 +98,9 @@ const TeacherWeeklyTimetable = ({
                                     const cellKey = `${rowIdx}-${colIdx}`
                                     const isHovered = hoveredCell === cellKey
 
-                                    const secondaryLabel = mode === 'teacher'
+                                    const secondaryLabel = mode === 'coordinator'
+                                        ? (entry?.className ? `Class ${entry.className}` : (entry?.location || entry?.type || teacherName))
+                                        : mode === 'teacher'
                                         ? (entry?.className ? `Class ${entry.className}` : (entry?.teacher || teacherName))
                                         : (entry?.teacher ? `${entry.teacher}${entry.room ? ` • Rm ${entry.room}` : ''}` : '—')
 

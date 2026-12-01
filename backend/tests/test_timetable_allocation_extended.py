@@ -413,6 +413,21 @@ def test_owner_can_delete_extra_class(client):
     assert any(a.action == "EXTRA_CLASS_DELETED" for a in _audit_actions("EC-DEL"))
 
 
+def test_owner_can_mark_extra_class_conducted_with_patch(client):
+    _world(client)
+    teacher = _h(client, "teacher")
+    _ok(client.put(EC, headers=teacher, json=[_extra("EC-CND")]))
+    patched = _ok(client.patch(
+        f"{EC}/EC-CND", headers=teacher,
+        json={"status": "Received & Conducted", "sessionNotes": "Covered limits"},
+    ))
+    assert patched["status"] == "Received & Conducted"
+    assert patched["sessionNotes"] == "Covered limits"
+    stored = _stored_extra("EC-CND")
+    assert stored["status"] == "Received & Conducted"
+    assert stored["topic"] == "Fractions"
+
+
 # ============================================================ frontend wiring (static)
 
 
@@ -427,8 +442,9 @@ def test_frontend_timetable_delete_and_server_scope_wired():
     lst = _src("Pages/Principal/ClassTimetable/ClassTimetableList.jsx")
     assert "deleteClassTimetable(" in lst
     assert "onConfirm={confirmDelete}" in lst
-    # API mode relies on server scoping instead of a client name filter.
-    assert "if (canUseAcademicsApi()) return records" in lst
+    # The Principal list shows every campus timetable; API mode returns rows the server already scoped,
+    # so the list must not filter rows by owner name on the client.
+    assert "ownerTeacherName" not in lst
 
 
 def test_frontend_extended_class_save_uses_update_api():

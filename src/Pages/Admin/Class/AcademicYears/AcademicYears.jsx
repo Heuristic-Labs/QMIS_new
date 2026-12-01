@@ -23,39 +23,42 @@ const emptyForm = {
  */
 const AcademicYears = () => {
     const apiMode = canUseClassDetailsApi()
-    const [status, setStatus] = useState(apiMode ? 'loading' : 'idle')
-    const [years, setYears] = useState([])
-    const [error, setError] = useState('')
     const [form, setForm] = useState(emptyForm)
     const [formError, setFormError] = useState('')
     const [busy, setBusy] = useState(false)
     const [reloadKey, setReloadKey] = useState(0)
+    const requestKey = `${apiMode}:${reloadKey}`
+    const [result, setResult] = useState({ key: '', status: 'idle', years: [], error: '' })
 
     const reload = useCallback(() => setReloadKey((key) => key + 1), [])
 
     useEffect(() => {
         if (!apiMode) return undefined
         let cancelled = false
-        setStatus('loading')
         listAcademicYears()
             .then((rows) => {
                 if (!cancelled) {
-                    setYears(rows)
-                    setError('')
-                    setStatus('ready')
+                    setResult({ key: requestKey, status: 'ready', years: rows, error: '' })
                 }
             })
             .catch((loadError) => {
                 if (cancelled) return
-                setStatus('error')
-                setError(
-                    loadError?.status === 403
-                        ? 'You do not have permission to manage academic years.'
-                        : loadError?.message || 'Could not load academic years.',
-                )
+                setResult({
+                    key: requestKey,
+                    status: 'error',
+                    years: [],
+                    error:
+                        loadError?.status === 403
+                            ? 'You do not have permission to manage academic years.'
+                            : loadError?.message || 'Could not load academic years.',
+                })
             })
         return () => { cancelled = true }
-    }, [apiMode, reloadKey])
+    }, [apiMode, requestKey])
+
+    const status = !apiMode ? 'idle' : result.key === requestKey ? result.status : 'loading'
+    const years = result.key === requestKey ? result.years : []
+    const error = result.key === requestKey ? result.error : ''
 
     const handleCreate = async (event) => {
         event.preventDefault()

@@ -124,6 +124,9 @@ _EXTRA_CLASS_EDITABLE_FIELDS = (
     "venue",
     "reason",
 )
+# Lifecycle fields the owner teacher may change through PATCH (e.g. "Received & Conducted" + session notes).
+_EXTRA_CLASS_STATUS_FIELDS = ("status", "sessionNotes")
+_EXTRA_CLASS_PATCHABLE_FIELDS = _EXTRA_CLASS_EDITABLE_FIELDS + _EXTRA_CLASS_STATUS_FIELDS
 _EXTRA_CLASS_REQUIRED_FIELDS = (
     "subject",
     "className",
@@ -1190,13 +1193,17 @@ def update_extra_class(db: Session, actor: User, record_id: str, patch: dict) ->
         fail(403, "forbidden", "You can only edit extended classes you created for your allocated classes.")
 
     updated = dict(row.body or {})
-    for field in _EXTRA_CLASS_EDITABLE_FIELDS:
+    for field in _EXTRA_CLASS_PATCHABLE_FIELDS:
         if field not in patch:
             continue
         value = patch[field]
         if value is not None and not isinstance(value, (str, int, float)):
             fail(422, "invalid_body", f"{field} must be text.")
         updated[field] = str(value if value is not None else "").strip()
+        if field == "status" and len(updated[field]) > 40:
+            fail(422, "validation_error", "status must be at most 40 characters.")
+        if field == "sessionNotes" and len(updated[field]) > 1000:
+            fail(422, "validation_error", "sessionNotes must be at most 1000 characters.")
     class_name = str(updated.get("className") or "").strip()
     section = str(updated.get("section") or "").strip()
     updated["classSection"] = f"{class_name}-{section}" if class_name and section else class_name or section
@@ -1205,7 +1212,7 @@ def update_extra_class(db: Session, actor: User, record_id: str, patch: dict) ->
         fail(403, "forbidden", "You cannot move an extended class outside your allocated classes.")
 
     previous = dict(row.body or {})
-    changed = [f for f in _EXTRA_CLASS_EDITABLE_FIELDS if str(previous.get(f) or "") != str(updated.get(f) or "")]
+    changed = [f for f in _EXTRA_CLASS_PATCHABLE_FIELDS if str(previous.get(f) or "") != str(updated.get(f) or "")]
     updated["id"] = row.public_id
     updated["updatedByUserId"] = str(actor.id)
     row.body = updated

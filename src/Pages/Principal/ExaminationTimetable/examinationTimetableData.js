@@ -1,4 +1,5 @@
-import { getClasses, getSections, getSectionsForClass } from '../../../Common/RBAC/academicsCatalogData'
+import { getClasses, getSections, getSectionsForClass, getSubjects } from '../../../Common/RBAC/academicsCatalogData'
+import { getTeacherNames } from '../TeacherAllocation/teacherAllocationData'
 import { getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
 import { liveArray } from '../../../Common/RBAC/liveArray'
 
@@ -47,8 +48,25 @@ export const getSectionOptions = (className = '') => {
 export const GRADES = liveArray(getGradeOptions)
 export const SECTIONS = liveArray(() => getSectionOptions())
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-export const SUBJECTS = ['Tamil', 'English', 'Science', 'Social', 'EVS', 'Hindi', 'French', 'Maths', 'GK']
-export const TEACHERS = ['Mr. Ravi Kumar', 'Ms. Anitha Verma', 'Dr. Suresh Menon', 'Mr. Karthik Selvan', 'Mrs. Priya Nair']
+
+const DEMO_SUBJECTS = ['Tamil', 'English', 'Science', 'Social', 'EVS', 'Hindi', 'French', 'Maths', 'GK']
+const DEMO_TEACHERS = ['Mr. Ravi Kumar', 'Ms. Anitha Verma', 'Dr. Suresh Menon', 'Mr. Karthik Selvan', 'Mrs. Priya Nair']
+
+export const getSubjectOptions = () => {
+    const fromCatalog = getSubjects()
+    if (fromCatalog.length) return fromCatalog
+    return apiCatalogMode() ? [] : DEMO_SUBJECTS
+}
+
+export const getTeacherOptions = () => {
+    const fromRoster = getTeacherNames()
+    if (fromRoster.length) return fromRoster
+    return apiCatalogMode() ? [] : DEMO_TEACHERS
+}
+
+// Subjects and teachers come from the school's own subject masters and HR directory once signed in.
+export const SUBJECTS = liveArray(getSubjectOptions)
+export const TEACHERS = liveArray(getTeacherOptions)
 
 export const approvalStatusColor = {
     'Not submitted': 'text-[#667085] border-[#66708533] bg-[#66708514]',

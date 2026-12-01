@@ -343,6 +343,28 @@ export const addSubject = (subject) => {
     return { success: true }
 }
 
+/**
+ * Replaces the subject list with the campus subject masters from the server, so every role's subject
+ * dropdown shows the school's own subjects. Emits the catalogue event only when the list changed.
+ */
+export const mirrorApiSubjects = (names) => {
+    const seen = new Set()
+    const next = (Array.isArray(names) ? names : [])
+        .map((name) => String(name || '').trim())
+        .filter((name) => {
+            const key = name.toLowerCase()
+            if (!name || seen.has(key)) return false
+            seen.add(key)
+            return true
+        })
+        .sort((a, b) => a.localeCompare(b))
+    const catalog = loadCatalog()
+    if (JSON.stringify(catalog.subjects) === JSON.stringify(next)) return
+    catalog.subjects = next
+    saveCatalog(catalog)
+    emitClassCatalogUpdated()
+}
+
 export const removeSubject = (subject) => {
     const catalog = loadCatalog()
     catalog.subjects = catalog.subjects.filter((item) => item !== subject)

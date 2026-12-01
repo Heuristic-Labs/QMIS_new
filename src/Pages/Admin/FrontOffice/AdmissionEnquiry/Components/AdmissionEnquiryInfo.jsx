@@ -10,8 +10,7 @@ import {
     SOURCE_OPTIONS,
 } from '../admissionEnquiryData'
 import { getCreatedUsersByRole } from '../../../../../Common/RBAC/createdUsersData'
-import { getClasses } from '../../../../../Common/RBAC/academicsCatalogData'
-import { CLASS_LEVEL_OPTIONS } from '../../../Class/ClassDetails/classDetailsOptions'
+import { useClassCatalogOptions } from '../../../../../Common/RBAC/useClassCatalogOptions'
 import { TEACHERS } from '../../../../Principal/TeacherAllocation/teacherAllocationData'
 
 const inputClass = 'text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full'
@@ -27,14 +26,15 @@ const AdmissionEnquiryInfo = ({ form, onChange, readOnly = false }) => {
     }, [])
 
     // Dynamic classes from Academics Catalog
+    const { classes: catalogClasses } = useClassCatalogOptions()
     const classOptions = useMemo(() => {
-        const catalogClasses = getClasses() || []
-        const merged = [...new Set([...catalogClasses, ...CLASS_LEVEL_OPTIONS])]
+        const merged = [...new Set(catalogClasses)]
+        // Keep a class already saved on this enquiry even if it is no longer in the catalogue.
         if (form.className && !merged.includes(form.className)) {
             merged.push(form.className)
         }
         return merged
-    }, [form.className])
+    }, [catalogClasses, form.className])
 
     const update = (key, value) => {
         if (readOnly) return

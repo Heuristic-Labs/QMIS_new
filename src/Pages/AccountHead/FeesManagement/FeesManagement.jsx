@@ -15,6 +15,7 @@ import FeeCollectionTab from './Components/FeeCollectionTab'
 import AdmissionClearancesTab from './Components/AdmissionClearancesTab'
 import ReceiptManagementTab from './Components/ReceiptManagementTab'
 import RefundsManagementTab from './Components/RefundsManagementTab'
+import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
 import { ACADEMIC_YEARS, FEE_TABS, GRADES, QUICK_STATS } from './feesManagementData'
 
 const primaryButton = 'inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'
@@ -23,6 +24,7 @@ const unavailableButton = 'inline-flex min-h-10 items-center gap-2 rounded-lg bo
 
 const FeeStructureTab = () => {
     const { feeStructures, feeCategories } = useFinance()
+    useClassCatalogVersion()
     const [query, setQuery] = useState('')
     const [academicYear, setAcademicYear] = useState(ACADEMIC_YEARS[0])
     const [grade, setGrade] = useState(GRADES[0])

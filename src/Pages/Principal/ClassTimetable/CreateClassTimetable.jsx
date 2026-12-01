@@ -1,15 +1,16 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import ClassTimelineEditor from './Components/ClassTimelineEditor'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
+import { useTeacherRoster } from '../TeacherAllocation/useTeacherRoster'
 import {
     GRADES,
-    ROUTE_BASE,
     SECTIONS,
     TERMS,
     addClassTimetable,
     defaultClassTimetableForm,
     generateTimetableId,
+    getTimetableRoutes,
 } from './classTimetableData'
 
 const inputClass =
@@ -20,7 +21,11 @@ const selectClass =
 
 const CreateClassTimetable = () => {
     const navigate = useNavigate()
+    const location = useLocation()
+    const listPath = getTimetableRoutes(location.pathname).listPath
+    const [saving, setSaving] = useState(false)
     useClassCatalogVersion()
+    useTeacherRoster()
     const [form, setForm] = useState(() => ({
         ...defaultClassTimetableForm(),
         timetableId: generateTimetableId(),
@@ -43,10 +48,16 @@ const CreateClassTimetable = () => {
         return nextErrors.length === 0
     }
 
-    const handleSubmit = () => {
-        if (!validate()) return
-        addClassTimetable(form)
-        navigate(ROUTE_BASE)
+    const handleSubmit = async () => {
+        if (saving || !validate()) return
+        setSaving(true)
+        const result = await addClassTimetable(form)
+        setSaving(false)
+        if (!result.success) {
+            setErrors(result.errors || ['Could not save the class timetable.'])
+            return
+        }
+        navigate(listPath)
     }
 
     return (
@@ -126,7 +137,7 @@ const CreateClassTimetable = () => {
             <div className='flex sm:justify-end justify-center gap-x-4 mt-6'>
                 <button
                     type='button'
-                    onClick={() => navigate(ROUTE_BASE)}
+                    onClick={() => navigate(listPath)}
                     className='bg-white text-[#515DEF] text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:bg-[#515DEF] hover:text-white transition-all duration-200 cursor-pointer md:w-auto w-full'
                 >
                     Discard Changes

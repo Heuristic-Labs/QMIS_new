@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import TeacherAllocationForm from './Components/TeacherAllocationForm'
@@ -7,6 +7,8 @@ import {
     createEmptyMappingRow,
     getAllocationByEmployeeId,
     getTeacherById,
+    hydrateTeacherAllocationsFromApi,
+    hydrateTeachersFromDirectory,
 } from './teacherAllocationData'
 
 const ViewTeacherAllocation = () => {
@@ -14,8 +16,21 @@ const ViewTeacherAllocation = () => {
     const navigate = useNavigate()
     const location = useLocation()
     const routeBase = location.pathname.startsWith('/admin') ? '/admin/academic/teacher-allocation' : ROUTE_BASE
-    const teacher = getTeacherById(employeeId)
-    const allocation = getAllocationByEmployeeId(employeeId)
+    const [loadedKey, setLoadedKey] = useState('')
+
+    useEffect(() => {
+        let cancelled = false
+        Promise.all([hydrateTeacherAllocationsFromApi(), hydrateTeachersFromDirectory()]).finally(() => {
+            if (!cancelled) setLoadedKey(employeeId)
+        })
+        return () => {
+            cancelled = true
+        }
+    }, [employeeId])
+
+    const ready = loadedKey === employeeId
+    const teacher = useMemo(() => (ready ? getTeacherById(employeeId) : null), [employeeId, ready])
+    const allocation = useMemo(() => (ready ? getAllocationByEmployeeId(employeeId) : null), [employeeId, ready])
 
     const initialValues = useMemo(() => {
         if (!allocation) return null
@@ -27,6 +42,14 @@ const ViewTeacherAllocation = () => {
             mappings: allocation.mappings.length ? allocation.mappings : [createEmptyMappingRow()],
         }
     }, [allocation])
+
+    if (!ready) {
+        return (
+            <section className='bg-white rounded-2xl shadow-md p-6'>
+                <p className='text-sm text-[#667085]'>Loading allocation…</p>
+            </section>
+        )
+    }
 
     if (!teacher || !allocation || allocation.status === 'Not Allocated') {
         return <Navigate to={routeBase} replace />
@@ -52,6 +75,7 @@ const ViewTeacherAllocation = () => {
                 </p>
                 <div className='lg:mt-8 mt-4'>
                     <TeacherAllocationForm
+                        key={employeeId}
                         teacher={teacher}
                         initialValues={initialValues}
                         readOnly

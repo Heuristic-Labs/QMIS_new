@@ -1,5 +1,5 @@
 import { ApiError, apiRequest, getAccessToken, isApiClassDetailsEnabled } from './apiClient.js'
-import { mirrorApiClassDetails } from '../Common/RBAC/academicsCatalogData.js'
+import { mirrorApiClassDetails, mirrorApiSubjects } from '../Common/RBAC/academicsCatalogData.js'
 
 /** True when Class Details should use the masters API (flag on and a real backend session). */
 export const canUseClassDetailsApi = () => isApiClassDetailsEnabled() && Boolean(getAccessToken())
@@ -38,12 +38,14 @@ export const loadClassDirectory = async ({ academicYearId = '', includeInactive 
     if (academicYearId) params.push(`academic_year_id=${encodeURIComponent(academicYearId)}`)
     if (includeInactive) params.push('include_inactive=true')
     const query = params.length ? `?${params.join('&')}` : ''
-    const [years, classes, sections] = await Promise.all([
+    const [years, classes, sections, subjects] = await Promise.all([
         apiRequest('/masters/academic-years'),
         apiRequest(`/masters/classes${query}`),
         // All sections, so a class's deactivated sections can be shown and reactivated; the screens
         // decide what to display.
         apiRequest('/masters/sections?include_inactive=true'),
+        // Subjects are best-effort: a failure here must not hide the classes.
+        apiRequest('/masters/subjects').catch(() => null),
     ])
 
     const yearList = (Array.isArray(years) ? years : []).map(normalizeYear)
@@ -75,6 +77,7 @@ export const loadClassDirectory = async ({ academicYearId = '', includeInactive 
             .filter((record) => record.isActive && (!currentYear || record.academicYearId === currentYear.id))
             .map((record) => ({ ...record, sections: record.sections.filter((section) => section.isActive) }))
         mirrorApiClassDetails(mirrored)
+        if (Array.isArray(subjects)) mirrorApiSubjects(subjects.map((row) => row?.name))
     }
     return { years: yearList, records, filtered }
 }
@@ -132,6 +135,7 @@ export const createAcademicYear = async ({ name, startDate = '', endDate = '', i
     if (startDate) body.start_date = startDate
     if (endDate) body.end_date = endDate
     const created = await apiRequest('/masters/academic-years', { method: 'POST', body })
+    await refreshClassCatalog()
     return normalizeYear(created)
 }
 
@@ -140,6 +144,7 @@ export const setAcademicYearCurrent = async (yearId) => {
         method: 'POST',
         body: {},
     })
+    await refreshClassCatalog()
     return normalizeYear(updated)
 }
 
@@ -337,5 +342,6 @@ export const createSubject = async ({ code, name }) => {
             name: String(name || '').trim(),
         },
     })
+    await refreshClassCatalog()
     return normalizeSubject(saved)
 }

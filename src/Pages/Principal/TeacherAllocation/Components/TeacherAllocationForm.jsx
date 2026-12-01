@@ -2,17 +2,16 @@ import React, { useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { useClassCatalogVersion } from '../../../../Common/RBAC/useClassCatalogOptions'
 import {
-    ACADEMIC_YEARS,
-    GRADES,
-    SECTIONS,
-    SUBJECTS,
     ALLOCATION_STATUSES,
     createEmptyMappingRow,
     defaultAllocationForm,
+    getAcademicYears,
+    getGrades,
+    getSectionsForClass,
+    getSubjects,
+    hydrateClassCatalogForAllocation,
+    hydrateMasterSubjects,
 } from '../teacherAllocationData'
-
-const inputClass =
-    'text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
 
 const selectClass =
     'text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
@@ -27,6 +26,12 @@ const Field = ({ label, value }) => (
     </div>
 )
 
+const mergeOption = (options, current) => {
+    const val = String(current || '').trim()
+    if (!val || options.includes(val)) return options
+    return [val, ...options]
+}
+
 const TeacherAllocationForm = ({
     teacher,
     initialValues,
@@ -39,37 +44,84 @@ const TeacherAllocationForm = ({
 }) => {
     useClassCatalogVersion()
     const [formState, setFormState] = useState(() => initialValues ?? defaultAllocationForm())
+    const [, setSubjectsTick] = useState(0)
 
     useEffect(() => {
-        setFormState(initialValues ?? defaultAllocationForm())
-    }, [initialValues])
+        let cancelled = false
+        hydrateClassCatalogForAllocation()
+        hydrateMasterSubjects().then(() => {
+            if (!cancelled) setSubjectsTick((value) => value + 1)
+        })
+        return () => {
+            cancelled = true
+        }
+    }, [])
+
+    const grades = getGrades()
+    const subjects = getSubjects()
+    const academicYears = mergeOption(getAcademicYears(), formState.classTeacher?.academicYear)
+    const classTeacherGrades = mergeOption(grades, formState.classTeacher?.className)
+    const classTeacherSections = mergeOption(
+        getSectionsForClass(formState.classTeacher?.className || ''),
+        formState.classTeacher?.section,
+    )
 
     const updateField = (key, value) => {
         setFormState((current) => ({ ...current, [key]: value }))
     }
 
     const updateClassTeacher = (key, value) => {
-        setFormState((current) => ({
-            ...current,
-            classTeacher: { ...current.classTeacher, [key]: value },
-        }))
+        setFormState((current) => {
+            const next = { ...current.classTeacher, [key]: value }
+            if (key === 'className' && value !== current.classTeacher?.className) {
+                next.section = ''
+            }
+            return { ...current, classTeacher: next }
+        })
     }
 
     const toggleArrayValue = (key, value) => {
         setFormState((current) => {
-            const list = current[key].includes(value)
+            const removing = current[key].includes(value)
+            const list = removing
                 ? current[key].filter((item) => item !== value)
                 : [...current[key], value]
-            return { ...current, [key]: list }
+
+            let mappings = current.mappings
+            if (key === 'teachingClasses' && removing) {
+                mappings = mappings.map((row) =>
+                    row.className === value ? { ...row, className: '', section: '' } : row,
+                )
+            }
+            if (key === 'subjects' && removing) {
+                mappings = mappings.map((row) =>
+                    row.subject === value ? { ...row, subject: '' } : row,
+                )
+            }
+
+            return { ...current, [key]: list, mappings }
         })
     }
+
+    const gradeCheckboxes = [...new Set([...grades, ...formState.teachingClasses])]
+    const subjectCheckboxes = [...new Set([...subjects, ...formState.subjects])]
+    const mappingClassOptions = formState.teachingClasses.length
+        ? gradeCheckboxes.filter((grade) => formState.teachingClasses.includes(grade))
+        : []
+    const mappingSubjectOptions = formState.subjects.length
+        ? subjectCheckboxes.filter((subject) => formState.subjects.includes(subject))
+        : []
 
     const updateMapping = (index, key, value) => {
         setFormState((current) => ({
             ...current,
-            mappings: current.mappings.map((row, rowIndex) =>
-                rowIndex === index ? { ...row, [key]: value } : row,
-            ),
+            mappings: current.mappings.map((row, rowIndex) => {
+                if (rowIndex !== index) return row
+                if (key === 'className' && value !== row.className) {
+                    return { ...row, className: value, section: '' }
+                }
+                return { ...row, [key]: value }
+            }),
         }))
     }
 
@@ -135,7 +187,7 @@ const TeacherAllocationForm = ({
                                 onChange={(e) => updateClassTeacher('academicYear', e.target.value)}
                                 className={selectClass}
                             >
-                                {ACADEMIC_YEARS.map((year) => (
+                                {academicYears.map((year) => (
                                     <option key={year} value={year}>{year}</option>
                                 ))}
                             </select>
@@ -152,7 +204,7 @@ const TeacherAllocationForm = ({
                                 className={selectClass}
                             >
                                 <option value=''>--Select--</option>
-                                {GRADES.map((grade) => (
+                                {classTeacherGrades.map((grade) => (
                                     <option key={grade} value={grade}>{grade}</option>
                                 ))}
                             </select>
@@ -166,10 +218,13 @@ const TeacherAllocationForm = ({
                             <select
                                 value={formState.classTeacher?.section ?? ''}
                                 onChange={(e) => updateClassTeacher('section', e.target.value)}
+                                disabled={!formState.classTeacher?.className}
                                 className={selectClass}
                             >
-                                <option value=''>--Select--</option>
-                                {SECTIONS.map((section) => (
+                                <option value=''>
+                                    {formState.classTeacher?.className ? '--Select--' : 'Select class first'}
+                                </option>
+                                {classTeacherSections.map((section) => (
                                     <option key={section} value={section}>{section}</option>
                                 ))}
                             </select>
@@ -181,7 +236,7 @@ const TeacherAllocationForm = ({
             <div>
                 <h3 className='text-lg font-semibold text-black mb-4'>Teaching Class Allocation</h3>
                 <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3'>
-                    {GRADES.map((grade) => (
+                    {gradeCheckboxes.map((grade) => (
                         <label
                             key={grade}
                             className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${
@@ -206,7 +261,7 @@ const TeacherAllocationForm = ({
             <div>
                 <h3 className='text-lg font-semibold text-black mb-4'>Subject Allocation</h3>
                 <div className='grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3'>
-                    {SUBJECTS.map((subject) => (
+                    {subjectCheckboxes.map((subject) => (
                         <label
                             key={subject}
                             className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${
@@ -235,13 +290,19 @@ const TeacherAllocationForm = ({
                         <button
                             type='button'
                             onClick={addMappingRow}
-                            className='inline-flex items-center gap-2 text-sm text-[#515DEF] border border-[#515DEF] rounded-md px-3 py-2 hover:bg-[#515DEF] hover:text-white transition-colors cursor-pointer'
+                            disabled={!formState.teachingClasses.length}
+                            className='inline-flex items-center gap-2 text-sm text-[#515DEF] border border-[#515DEF] rounded-md px-3 py-2 hover:bg-[#515DEF] hover:text-white transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-[#515DEF]'
                         >
                             <Plus size={16} />
                             Add More
                         </button>
                     )}
                 </div>
+                {!readOnly && !formState.teachingClasses.length ? (
+                    <p className='text-sm text-[#667085] mb-3'>
+                        Select one or more grades under Teaching Class Allocation first — those grades appear in the Class dropdown below.
+                    </p>
+                ) : null}
                 <div className='overflow-x-auto'>
                     <table className='w-full text-sm text-left'>
                         <thead className='text-xs bg-[#EDEEF5] whitespace-nowrap rounded-lg'>
@@ -265,9 +326,12 @@ const TeacherAllocationForm = ({
                                                 value={row.className}
                                                 onChange={(e) => updateMapping(index, 'className', e.target.value)}
                                                 className={selectClass}
+                                                disabled={!mappingClassOptions.length}
                                             >
-                                                <option value=''>--Select--</option>
-                                                {GRADES.map((grade) => (
+                                                <option value=''>
+                                                    {mappingClassOptions.length ? '--Select--' : 'Select teaching classes first'}
+                                                </option>
+                                                {mergeOption(mappingClassOptions, row.className).map((grade) => (
                                                     <option key={grade} value={grade}>{grade}</option>
                                                 ))}
                                             </select>
@@ -281,9 +345,12 @@ const TeacherAllocationForm = ({
                                                 value={row.section}
                                                 onChange={(e) => updateMapping(index, 'section', e.target.value)}
                                                 className={selectClass}
+                                                disabled={!row.className}
                                             >
-                                                <option value=''>--Select--</option>
-                                                {SECTIONS.map((section) => (
+                                                <option value=''>
+                                                    {row.className ? '--Select--' : 'Select class first'}
+                                                </option>
+                                                {mergeOption(getSectionsForClass(row.className), row.section).map((section) => (
                                                     <option key={section} value={section}>{section}</option>
                                                 ))}
                                             </select>
@@ -297,9 +364,12 @@ const TeacherAllocationForm = ({
                                                 value={row.subject}
                                                 onChange={(e) => updateMapping(index, 'subject', e.target.value)}
                                                 className={selectClass}
+                                                disabled={!mappingSubjectOptions.length}
                                             >
-                                                <option value=''>--Select--</option>
-                                                {SUBJECTS.map((subject) => (
+                                                <option value=''>
+                                                    {mappingSubjectOptions.length ? '--Select--' : 'Select subjects first'}
+                                                </option>
+                                                {mergeOption(mappingSubjectOptions, row.subject).map((subject) => (
                                                     <option key={subject} value={subject}>{subject}</option>
                                                 ))}
                                             </select>

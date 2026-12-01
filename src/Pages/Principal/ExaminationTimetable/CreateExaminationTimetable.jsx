@@ -6,6 +6,7 @@ import { Calendar } from 'lucide-react'
 import { toast } from 'react-toastify'
 import ExamTimelineEditor from './Components/ExamTimelineEditor'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
+import { useTeacherRoster } from '../TeacherAllocation/useTeacherRoster'
 import {
     EXAM_STATUSES,
     GRADES,
@@ -26,6 +27,7 @@ const selectClass =
 const CreateExaminationTimetable = () => {
     const navigate = useNavigate()
     useClassCatalogVersion()
+    useTeacherRoster()
     const [form, setForm] = useState(() => ({
         ...defaultExamTimetableForm(),
         examId: generateExamId(),

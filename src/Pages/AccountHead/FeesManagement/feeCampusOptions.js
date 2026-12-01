@@ -10,7 +10,11 @@ import { FINANCE_ACADEMIC_YEARS } from '../financeDomain/financeMasters'
 import { canUseClassDetailsApi, listAcademicYears } from '../../../services/classDetailsApi'
 import { getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
 
-export const CANONICAL_CLASS_COUNT = CLASS_LEVEL_OPTIONS.length // 15
+export const CANONICAL_CLASS_COUNT = CLASS_LEVEL_OPTIONS.length // browser-only demo ladder
+
+/** Floor for "classes expected": the demo ladder offline, none when the school's own classes are loaded. */
+export const getCanonicalClassCount = () =>
+    (isApiAuthEnabled() && getAccessToken() ? 0 : CANONICAL_CLASS_COUNT)
 
 /** School-wide fee structures (e.g. Transport) apply to every class. */
 export const ALL_CLASSES_LABEL = 'All Classes'
@@ -25,9 +29,12 @@ export const buildCampusClassOptions = ({ students = [], feeStructures = [] } = 
     const fromStudents = students.map((row) => String(row.className || '').trim()).filter(Boolean)
     const fromStructures = feeStructures.map((row) => String(row.className || '').trim()).filter(Boolean)
     const fromCatalog = getClasses().map((row) => String(row || '').trim()).filter(Boolean)
+    // With a server session the school's own classes are the only ladder; the fixed Roman list is only
+    // for the browser-only demo.
+    const demoLadder = isApiAuthEnabled() && getAccessToken() ? [] : CLASS_LEVEL_OPTIONS
     const merged = [
         ALL_CLASSES_LABEL,
-        ...CLASS_LEVEL_OPTIONS,
+        ...demoLadder,
         ...fromCatalog,
         ...fromStudents,
         ...fromStructures,

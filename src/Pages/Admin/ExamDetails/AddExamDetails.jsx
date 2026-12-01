@@ -4,6 +4,8 @@ import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar } from 'lucide-react'
 import { toast } from 'react-toastify'
+import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
+import { useTeacherRoster } from '../../Principal/TeacherAllocation/useTeacherRoster'
 import {
     CLASS_OPTIONS,
     SUBJECT_OPTIONS,
@@ -15,18 +17,24 @@ import {
 const AddExamDetails = () => {
     const navigate = useNavigate()
     const [examName, setExamName] = useState('')
-    const [className, setClassName] = useState(CLASS_OPTIONS[0])
-    const [subject, setSubject] = useState(SUBJECT_OPTIONS[0])
+    useClassCatalogVersion()
+    useTeacherRoster()
+    const [className, setClassName] = useState('')
+    const [subject, setSubject] = useState('')
     const [examDate, setExamDate] = useState(new Date())
     const [startTime, setStartTime] = useState('09:00')
     const [endTime, setEndTime] = useState('12:00')
     const [room, setRoom] = useState(ROOM_OPTIONS[0])
-    const [invigilator, setInvigilator] = useState(INVIGILATOR_OPTIONS[0])
+    const [invigilator, setInvigilator] = useState('')
 
     const handleSave = (e) => {
         e.preventDefault()
         if (!examName.trim()) {
             toast.error('Exam name is required.')
+            return
+        }
+        if (!className || !subject || !invigilator) {
+            toast.error('Choose a class, subject and invigilator.')
             return
         }
 
@@ -78,6 +86,7 @@ const AddExamDetails = () => {
                                 onChange={(e) => setClassName(e.target.value)}
                                 className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
                             >
+                                <option value=''>Select class</option>
                                 {CLASS_OPTIONS.map((c) => (
                                     <option key={c} value={c}>{c}</option>
                                 ))}
@@ -91,6 +100,7 @@ const AddExamDetails = () => {
                                 onChange={(e) => setSubject(e.target.value)}
                                 className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
                             >
+                                <option value=''>Select subject</option>
                                 {SUBJECT_OPTIONS.map((s) => (
                                     <option key={s} value={s}>{s}</option>
                                 ))}
@@ -155,6 +165,7 @@ const AddExamDetails = () => {
                                 onChange={(e) => setInvigilator(e.target.value)}
                                 className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
                             >
+                                <option value=''>Select invigilator</option>
                                 {INVIGILATOR_OPTIONS.map((inv) => (
                                     <option key={inv} value={inv}>{inv}</option>
                                 ))}

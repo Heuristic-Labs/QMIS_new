@@ -92,6 +92,7 @@ export const singleTitleMapping = {
     // Class
     "/admin/class/class-details": "Class Details List",
     "/admin/class/add-class-details": "Add Class Details",
+    "/admin/class/academic-years": "Academic Years",
     "/admin/class/online-class": "Online Class List",
     "/admin/class/add-online-class": "Add Online Class",
     "/admin/class/extended-class": "Extended Class List",

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import StarRatingInput from './Components/StarRatingInput'
+import { useTeacherRoster } from '../../Principal/TeacherAllocation/useTeacherRoster'
 import {
     ACADEMIC_YEAR_MONTHS,
     EMPLOYEE_TYPE_OPTIONS,
@@ -16,6 +17,7 @@ const selectClass =
 
 const AddRatings = () => {
     const navigate = useNavigate()
+    useTeacherRoster()
     const [employeeType, setEmployeeType] = useState('teacher')
     const [selectedEmployeeId, setSelectedEmployeeId] = useState('')
     const [month, setMonth] = useState(ACADEMIC_YEAR_MONTHS[0])

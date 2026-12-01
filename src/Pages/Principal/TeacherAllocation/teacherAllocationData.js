@@ -79,23 +79,41 @@ export const getSectionsForClass = (className) => {
 export const hydrateClassCatalogForAllocation = () => ensureClassCatalogHydrated()
 
 let masterSubjects = []
+let masterAcademicYears = []
 
 export const hydrateMasterSubjects = async () => {
     if (!isApiAuthEnabled() || !getAccessToken()) return false
     try {
-        const rows = await apiRequest('/masters/subjects')
+        const [rows, years] = await Promise.all([
+            apiRequest('/masters/subjects'),
+            apiRequest('/masters/academic-years').catch(() => null),
+        ])
         masterSubjects = (Array.isArray(rows) ? rows : [])
             .map((row) => String(row?.name || '').trim())
             .filter(Boolean)
+        if (Array.isArray(years)) {
+            masterAcademicYears = years
+                .filter((row) => row && row.is_active !== false && String(row.name || '').trim())
+                .sort((a, b) => Number(Boolean(b.is_current)) - Number(Boolean(a.is_current)))
+                .map((row) => String(row.name).trim())
+        }
         return true
     } catch {
         return false
     }
 }
 
+export const getAcademicYears = () => {
+    if (masterAcademicYears.length) return [...new Set(masterAcademicYears)]
+    return [...ACADEMIC_YEARS]
+}
+
 export const getSubjects = () => {
     const byKey = new Map()
-    ;[...masterSubjects, ...getCatalogSubjects(), ...FALLBACK_SUBJECTS].forEach((item) => {
+    // With a server session the school's own subjects are the only source; the fixed list is for the
+    // browser-only demo.
+    const fallbackSubjects = apiCatalogMode() ? [] : FALLBACK_SUBJECTS
+    ;[...masterSubjects, ...getCatalogSubjects(), ...fallbackSubjects].forEach((item) => {
         const name = String(item || '').trim()
         if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name)
     })
@@ -189,6 +207,14 @@ export const getTeachers = () => {
 
 export const TEACHERS = liveArray(getTeachers)
 
+/** Teacher display names from the HR directory, for dropdowns that store a name. */
+export const getTeacherNames = () => [...new Set(getTeachers().map((item) => item.name).filter(Boolean))]
+
+let coordinatorRoster = []
+
+/** Active coordinators from the HR directory (filled when the directory is hydrated). */
+export const getCoordinators = () => [...coordinatorRoster]
+
 export const setTeacherRoster = (teachers) => {
     teacherRoster = Array.isArray(teachers) ? teachers : []
     rebuildDepartments(teacherRoster)
@@ -197,6 +223,7 @@ export const setTeacherRoster = (teachers) => {
 
 export const clearTeacherRosterMemory = () => {
     teacherRoster = null
+    coordinatorRoster = []
     emitUpdated()
 }
 
@@ -214,6 +241,14 @@ export const hydrateTeachersFromDirectory = async ({ force = false } = {}) => {
         teacherRosterStatus = 'loading'
         try {
             const [{ records }] = await Promise.all([loadEmployeeDirectory(), hydrateMasterSubjects()])
+            coordinatorRoster = records
+                .filter(({ row, detail }) => {
+                    if (!row || isInactiveEmployment(row.status)) return false
+                    const blob = `${row.role || ''} ${detail?.employmentInfo?.designation || ''}`
+                    return /\bcoordinator\b/i.test(blob)
+                })
+                .map(mapDirectoryRecordToTeacher)
+                .filter((item) => item.employeeId)
             const allocatedIds = new Set(getAllocations().map((item) => String(item.employeeId)))
             const teachers = records
                 .filter(({ row, detail }) => {
@@ -451,11 +486,16 @@ export const filterTeacherAllocationRows = (rows, filters) => {
     })
 }
 
-const mappingKey = (className, section, subject) => `${className}|${section}|${subject}`
+const mappingKey = (className, section, subject) =>
+    `${String(className || '').trim().toLowerCase()}|${String(section || '').trim().toUpperCase()}|${String(subject || '').trim().toLowerCase()}`
+
+const normYear = (value) => String(value || '').trim().replace(/\s*[-–—/]\s*/g, '-')
+const normText = (value) => String(value || '').trim().toLowerCase()
 
 export const validateAllocation = (payload, employeeId) => {
     const errors = []
-    const allAllocations = getAllocations().filter((item) => item.employeeId !== employeeId)
+    const targetId = String(employeeId || '')
+    const allAllocations = getAllocations().filter((item) => String(item.employeeId) !== targetId)
 
     if (!payload.teachingClasses?.length) {
         errors.push('At least one teaching class must be assigned.')
@@ -475,15 +515,22 @@ export const validateAllocation = (payload, employeeId) => {
         errors.push('Duplicate subjects are not allowed.')
     }
 
-    if (payload.classTeacher?.className && payload.classTeacher?.section) {
+    const hasCtClass = Boolean(String(payload.classTeacher?.className || '').trim())
+    const hasCtSection = Boolean(String(payload.classTeacher?.section || '').trim())
+    if (hasCtClass !== hasCtSection) {
+        errors.push('Select both Class and Section for Class Teacher assignment, or leave both blank.')
+    }
+
+    if (hasCtClass && hasCtSection) {
         const { academicYear, className, section } = payload.classTeacher
+        const ctYear = normYear(academicYear)
         const conflict = allAllocations.find(
             (item) =>
                 item.status === 'Active'
                 && item.classTeacher
-                && item.classTeacher.academicYear === academicYear
-                && item.classTeacher.className === className
-                && item.classTeacher.section === section,
+                && (!ctYear || !normYear(item.classTeacher.academicYear) || normYear(item.classTeacher.academicYear) === ctYear)
+                && normText(item.classTeacher.className) === normText(className)
+                && normText(item.classTeacher.section) === normText(section),
         )
         if (conflict) {
             errors.push(`Class Teacher for ${className} Section ${section} is already assigned to another teacher.`)
@@ -491,6 +538,14 @@ export const validateAllocation = (payload, employeeId) => {
     }
 
     const ownMappingKeys = new Set()
+    const partialRow = (payload.mappings ?? []).find((row) => {
+        const filled = [row.className, row.section, row.subject].filter((v) => Boolean(String(v || '').trim())).length
+        return filled > 0 && filled < 3
+    })
+    if (partialRow) {
+        errors.push('Complete Class, Section, and Subject for every mapping row, or remove incomplete rows.')
+    }
+
     ;(payload.mappings ?? []).forEach((row) => {
         if (!row.className || !row.section || !row.subject) return
         const key = mappingKey(row.className, row.section, row.subject)
@@ -502,11 +557,11 @@ export const validateAllocation = (payload, employeeId) => {
         const conflict = allAllocations.find(
             (item) =>
                 item.status === 'Active'
-                && item.mappings.some(
+                && (item.mappings ?? []).some(
                     (m) =>
-                        m.className === row.className
-                        && m.section === row.section
-                        && m.subject === row.subject,
+                        normText(m.className) === normText(row.className)
+                        && normText(m.section) === normText(row.section)
+                        && normText(m.subject) === normText(row.subject),
                 ),
         )
         if (conflict) {
@@ -518,22 +573,25 @@ export const validateAllocation = (payload, employeeId) => {
 }
 
 export const saveTeacherAllocation = async (employeeId, payload) => {
-    const validation = validateAllocation(payload, employeeId)
+    const key = String(employeeId || '')
+    const validation = validateAllocation(payload, key)
     if (!validation.valid) return { success: false, errors: validation.errors }
 
-    const teacher = getTeacherById(employeeId)
+    const teacher = getTeacherById(key)
+    const allocations = getAllocations()
+    const existingIndex = allocations.findIndex((item) => String(item.employeeId) === key)
+    const existingRecord = existingIndex >= 0 ? allocations[existingIndex] : null
+    const hasClassTeacher = Boolean(String(payload.classTeacher?.className || '').trim() && String(payload.classTeacher?.section || '').trim())
     const record = {
-        employeeId,
-        email: teacher?.email || '',
+        employeeId: key,
+        email: teacher?.email || existingRecord?.email || '',
         status: payload.status || 'Active',
-        classTeacher: payload.classTeacher?.className ? payload.classTeacher : null,
+        classTeacher: hasClassTeacher ? payload.classTeacher : null,
         teachingClasses: payload.teachingClasses ?? [],
         subjects: payload.subjects ?? [],
         mappings: (payload.mappings ?? []).filter((row) => row.className && row.section && row.subject),
     }
 
-    const allocations = getAllocations()
-    const existingIndex = allocations.findIndex((item) => item.employeeId === employeeId)
     const updated = [...allocations]
 
     if (existingIndex >= 0) {
@@ -548,9 +606,10 @@ export const saveTeacherAllocation = async (employeeId, payload) => {
 }
 
 export const removeTeacherAllocation = async (employeeId) => {
+    const key = String(employeeId || '')
     const allocations = getAllocations()
     const updated = allocations.map((item) =>
-        item.employeeId === employeeId ? { ...emptyAllocation(), employeeId, email: item.email || '' } : item,
+        String(item.employeeId) === key ? { ...emptyAllocation(), employeeId: key, email: item.email || '' } : item,
     )
     const saved = await saveAllocations(updated)
     if (!saved.success) return { success: false, errors: saved.errors || ['Remove failed.'], records: getAllocations() }
@@ -566,7 +625,7 @@ export const createEmptyMappingRow = () => ({
 
 export const defaultAllocationForm = () => ({
     status: 'Active',
-    classTeacher: { academicYear: ACADEMIC_YEARS[0], className: '', section: '' },
+    classTeacher: { academicYear: getAcademicYears()[0] || ACADEMIC_YEARS[0], className: '', section: '' },
     teachingClasses: [],
     subjects: [],
     mappings: [createEmptyMappingRow()],

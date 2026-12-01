@@ -11,8 +11,8 @@ import {
     summarizeStudentFees,
 } from './financeHelpers'
 import {
-    CANONICAL_CLASS_COUNT,
     buildCampusClassOptions,
+    getCanonicalClassCount,
 } from '../FeesManagement/feeCampusOptions'
 
 const ONLINE_MODES = new Set([
@@ -71,8 +71,8 @@ export const buildFeeQuickStats = ({
         students.map((row) => String(row.className || '').trim()).filter(Boolean),
     )
     const allCampusClasses = buildCampusClassOptions({ students, feeStructures })
-    // Denominator is the full campus class ladder (15: Pre-KG…Grade 12), not “only classes that already have fees”.
-    const expectedGrades = Math.max(CANONICAL_CLASS_COUNT, allCampusClasses.length, studentClasses.size)
+    // Denominator is the full campus class ladder (the school's own classes), not “only classes that already have fees”.
+    const expectedGrades = Math.max(getCanonicalClassCount(), allCampusClasses.length, studentClasses.size)
     const configured = classes.size
     const yearNames = (adminYears || []).map((year) => (typeof year === 'string' ? year : year?.name)).filter(Boolean)
     const currentAdmin = (adminYears || []).find((year) => year?.isCurrent)?.name

@@ -19,6 +19,7 @@ import {
     getAllocationByEmployeeId,
     getAllocations,
     getGrades as getAllocationGrades,
+    getTeacherNames,
     getTeachers,
     hydrateTeacherAllocationsFromApi,
     hydrateTeachersFromDirectory,
@@ -58,7 +59,7 @@ export const getSubjectOptions = () => getCatalogSubjects()
 export const GRADES = liveArray(getGradeOptions)
 export const SECTIONS = liveArray(() => getSectionOptions())
 export const SUBJECTS = liveArray(getSubjectOptions)
-export const TEACHERS = []
+export const TEACHERS = liveArray(getTeacherNames)
 
 export const getTimetableRoutes = (pathname = '') => {
     if (String(pathname).startsWith('/admin')) {
@@ -455,6 +456,8 @@ const cleanList = (rows) => (Array.isArray(rows) ? rows.map(stripAcademicsMeta) 
 
 const cloneList = (rows) => (Array.isArray(rows) ? rows.map((row) => ({ ...row })) : [])
 
+let hydrateInFlight = null
+
 export const hydrateClassTimetablesFromApi = async ({ force = false } = {}) => {
     if (!canUseAcademicsApi()) {
         timetableHydrateStatus = 'idle'
@@ -469,6 +472,70 @@ export const hydrateClassTimetablesFromApi = async ({ force = false } = {}) => {
     ) {
         return true
     }
+    // One server load at a time: an older load finishing late must not overwrite a newer save.
+    if (hydrateInFlight) {
+        if (!force) return hydrateInFlight
+        await hydrateInFlight
+    }
+    const run = loadTimetablesFromServer()
+    hydrateInFlight = run
+    try {
+        return await run
+    } finally {
+        if (hydrateInFlight === run) hydrateInFlight = null
+    }
+}
+
+const isServerCopyLoaded = () => (
+    timetableHydrateStatus === 'ready'
+    && Array.isArray(apiMemoryTimetables)
+    && Array.isArray(apiMemoryChanges)
+)
+
+/**
+ * Before a write: wait for a load in progress, or start one if the server copy never loaded.
+ * Call this BEFORE building the list to save, so the list is built from the loaded campus rows.
+ */
+export const ensureTimetablesLoaded = async () => {
+    if (!usesApiMemory()) return
+    if (hydrateInFlight) {
+        await hydrateInFlight
+        return
+    }
+    if (
+        timetableHydrateStatus !== 'ready'
+        || !Array.isArray(apiMemoryTimetables)
+        || !Array.isArray(apiMemoryChanges)
+    ) {
+        await hydrateClassTimetablesFromApi({ force: true })
+    }
+}
+
+/**
+ * A list built from an unloaded copy would replace (wipe) campus rows when saved, so that write is
+ * refused. The load is started so the user's retry works.
+ */
+const refuseUnloadedWrite = async () => {
+    await ensureTimetablesLoaded()
+    return {
+        success: false,
+        errors: [
+            timetableHydrateStatus === 'error'
+                ? writeBlockedMessage('saving')
+                : 'Class timetables were still loading, so nothing was saved. Please submit again.',
+        ],
+    }
+}
+
+const writeBlockedMessage = (action) => {
+    if (timetableSaveInFlight) return 'Another timetable change is still being saved. Try again in a moment.'
+    if (timetableHydrateStatus === 'error') {
+        return timetableHydrateError || `Timetables have not loaded. Retry before ${action}.`
+    }
+    return `Class timetables could not be loaded from the server. Refresh the page before ${action}.`
+}
+
+const loadTimetablesFromServer = async () => {
     timetableHydrateStatus = 'loading'
     timetableHydrateError = ''
     emitUpdated()
@@ -516,15 +583,9 @@ export const getClassTimetables = () => {
 export const saveClassTimetables = async (records) => {
     const list = Array.isArray(records) ? records : []
     if (usesApiMemory()) {
+        if (!isServerCopyLoaded()) return refuseUnloadedWrite()
         if (!canSaveClassTimetables()) {
-            return {
-                success: false,
-                errors: [
-                    timetableHydrateStatus === 'error'
-                        ? (timetableHydrateError || 'Timetables have not loaded. Retry before saving.')
-                        : 'Wait for class timetables to finish loading before saving.',
-                ],
-            }
+            return { success: false, errors: [writeBlockedMessage('saving')] }
         }
         const previous = cloneList(lastConfirmedServerTimetables)
         timetableSaveInFlight = true
@@ -572,6 +633,7 @@ export const formatSubmittedDate = () =>
     new Date().toLocaleDateString('en-GB').replace(/\//g, '-')
 
 export const addClassTimetable = async (payload) => {
+    await ensureTimetablesLoaded()
     const ownerName = payload.ownerTeacherName || ''
     const timelines = (payload.timelines || [])
         .filter((row) => row.day && row.subject && row.className && row.section)
@@ -580,8 +642,12 @@ export const addClassTimetable = async (payload) => {
             teacher: row.teacher || ownerName,
         }))
     const first = timelines[0] || {}
+    // The form picks its ID when it opens; if the campus list loaded after that, the ID may already be taken.
+    const takenIds = new Set(getClassTimetables().map((item) => String(item.id)))
     const record = {
-        id: payload.timetableId || generateTimetableId(),
+        id: payload.timetableId && !takenIds.has(String(payload.timetableId))
+            ? payload.timetableId
+            : generateTimetableId(),
         className: first.className || '',
         section: first.section || '',
         academicYear: payload.academicYear,
@@ -628,6 +694,7 @@ export const classRecordToForm = (record) => {
 }
 
 export const updateClassTimetable = async (id, payload) => {
+    await ensureTimetablesLoaded()
     const ownerName = payload.ownerTeacherName || ''
     const timelines = (payload.timelines || [])
         .filter((row) => row.day && row.subject && row.className && row.section)
@@ -666,11 +733,9 @@ export const deleteClassTimetable = async (id) => {
     const key = String(id || '')
     if (!key) return { success: false, errors: ['Class timetable not found.'] }
     if (usesApiMemory()) {
+        await ensureTimetablesLoaded()
         if (!canSaveClassTimetables()) {
-            return {
-                success: false,
-                errors: [getTimetableHydrateError() || 'Wait for class timetables to finish loading before deleting.'],
-            }
+            return { success: false, errors: [writeBlockedMessage('deleting')] }
         }
         timetableSaveInFlight = true
         try {
@@ -822,15 +887,9 @@ export const getTimetableChangeRequests = () => {
 const saveChanges = async (items) => {
     const list = Array.isArray(items) ? items : []
     if (usesApiMemory()) {
+        if (!isServerCopyLoaded()) return refuseUnloadedWrite()
         if (!canSaveClassTimetables()) {
-            return {
-                success: false,
-                errors: [
-                    timetableHydrateStatus === 'error'
-                        ? (timetableHydrateError || 'Timetables have not loaded. Retry before saving.')
-                        : 'Wait for class timetables to finish loading before saving.',
-                ],
-            }
+            return { success: false, errors: [writeBlockedMessage('saving')] }
         }
         const previous = cloneList(lastConfirmedServerChanges)
         timetableSaveInFlight = true
@@ -863,6 +922,7 @@ const saveChanges = async (items) => {
 }
 
 export const addTimetableChangeRequest = async (payload) => {
+    await ensureTimetablesLoaded()
     const items = getTimetableChangeRequests()
     const record = {
         id: `TCR-${Date.now()}`,
@@ -922,6 +982,7 @@ const applyChangeToTimetable = async (request) => {
 }
 
 export const decideClassTimetableApproval = async (id, approvalStatus, reviewer = 'Principal', rejectionReason = '') => {
+    await ensureTimetablesLoaded()
     const nextStatus = approvalStatus === 'Approved' ? 'Approved' : 'Denied'
     const list = getClassTimetables()
     const target = list.find((item) => item.id === id)
@@ -941,6 +1002,7 @@ export const decideClassTimetableApproval = async (id, approvalStatus, reviewer 
 }
 
 export const decideTimetableChangeRequest = async (id, approved, reviewer, rejectionReason = '') => {
+    await ensureTimetablesLoaded()
     const items = getTimetableChangeRequests()
     const target = items.find((item) => item.id === id)
     if (!target || target.status !== 'Pending') {

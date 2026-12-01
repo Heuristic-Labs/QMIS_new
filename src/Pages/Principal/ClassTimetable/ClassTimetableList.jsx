@@ -10,23 +10,30 @@ import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
 import ClassTimeTableModal from './Components/ClassTimeTableModal'
 import EditClassTimetableModal from './Components/EditClassTimetableModal'
 import {
-    CREATE_ROUTE,
+    CLASS_TIMETABLES_UPDATED_EVENT,
     approvalStatusColor,
+    deleteClassTimetable,
     getClassSectionLabel,
     decideTimetableChangeRequest,
     getClassTimetables,
     getTimetableChangeRequests,
+    getTimetableRoutes,
+    hydrateClassTimetablesFromApi,
 } from './classTimetableData'
 
+/** Principal, Admin and Director share this list; paths and approval rights follow the URL it is opened from. */
 const ClassTimetableList = () => {
     const { role } = useAuth()
     const canDelete = canRoleDelete(role)
     const location = useLocation()
+    const routes = getTimetableRoutes(location.pathname)
     const [records, setRecords] = useState(() => getClassTimetables())
     const [changes, setChanges] = useState(() => getTimetableChangeRequests())
     const [rejectReason, setRejectReason] = useState('')
     const [editRequestModal, setEditRequestModal] = useState(false)
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
+    const [pendingDeleteId, setPendingDeleteId] = useState(null)
+    const [actionError, setActionError] = useState('')
     const [exportModal, setExportModal] = useState(false)
     const [selectedRecord, setSelectedRecord] = useState(null)
     const [recordToEdit, setRecordToEdit] = useState(null)
@@ -34,17 +41,39 @@ const ClassTimetableList = () => {
     const [classFilter, setClassFilter] = useState('')
     const [sectionFilter, setSectionFilter] = useState('')
 
+    // Keep the list in step with server refreshes and saves made elsewhere; load the server copy on mount.
     useEffect(() => {
-        setRecords(getClassTimetables())
-        setChanges(getTimetableChangeRequests())
-    }, [location.key])
+        const refresh = () => {
+            setRecords(getClassTimetables())
+            setChanges(getTimetableChangeRequests())
+        }
+        window.addEventListener(CLASS_TIMETABLES_UPDATED_EVENT, refresh)
+        hydrateClassTimetablesFromApi().catch(() => {})
+        return () => window.removeEventListener(CLASS_TIMETABLES_UPDATED_EVENT, refresh)
+    }, [])
 
-    const reviewChange = (id, approved) => {
+    const reviewChange = async (id, approved) => {
+        if (!routes.canApprove) return
         if (!approved && !rejectReason.trim()) return
-        decideTimetableChangeRequest(id, approved, 'Principal', rejectReason.trim())
+        setActionError('')
+        const result = await decideTimetableChangeRequest(id, approved, routes.reviewer, rejectReason.trim())
+        if (!result.success) setActionError(result.errors?.[0] || 'Could not save the decision.')
         setChanges(getTimetableChangeRequests())
         setRecords(getClassTimetables())
         setRejectReason('')
+    }
+
+    const confirmDelete = async () => {
+        if (!canDelete || !pendingDeleteId) return
+        setActionError('')
+        const result = await deleteClassTimetable(pendingDeleteId)
+        setPendingDeleteId(null)
+        setDeleteRequestModal(false)
+        if (!result.success) {
+            setActionError(result.errors?.[0] || 'Could not delete the class timetable.')
+            return
+        }
+        setRecords(getClassTimetables())
     }
 
     const filteredRecords = useMemo(() => {
@@ -110,7 +139,7 @@ const ClassTimetableList = () => {
                     {changes.map((item) => (
                         <li key={item.id} className='border border-[#EDEEF5] rounded-md p-3 text-sm flex flex-wrap justify-between gap-2'>
                             <span>{item.requestedByRole} · {item.className} {item.section} · {item.day} · {item.currentSubject} → {item.requestedSubject} · {item.status}</span>
-                            {item.status === 'Pending' && (
+                            {item.status === 'Pending' && routes.canApprove && (
                                 <span className='flex gap-2'>
                                     <button type='button' onClick={() => reviewChange(item.id, true)} className='text-[#515DEF] cursor-pointer'>Approve</button>
                                     <button type='button' onClick={() => reviewChange(item.id, false)} className='text-[#FF5722] cursor-pointer'>Reject</button>
@@ -131,7 +160,7 @@ const ClassTimetableList = () => {
                     </div>
                     <div className='flex gap-x-2'>
                         <NavLink
-                            to={CREATE_ROUTE}
+                            to={routes.createPath}
                             className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'
                         >
                             <Plus size={16} />
@@ -148,6 +177,11 @@ const ClassTimetableList = () => {
                     </div>
                 </div>
 
+                {actionError && (
+                    <p role='alert' className='mb-3 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-4 py-2'>
+                        {actionError}
+                    </p>
+                )}
                 <div className='relative overflow-x-auto'>
                     <table className='w-full text-sm text-left rtl:text-right'>
                         <thead className='text-xs bg-[#EDEEF5] whitespace-nowrap rounded-lg'>
@@ -211,7 +245,10 @@ const ClassTimetableList = () => {
                                                 {canDelete && (
                                                     <button
                                                         type='button'
-                                                        onClick={() => setDeleteRequestModal(true)}
+                                                        onClick={() => {
+                                                            setPendingDeleteId(record.id)
+                                                            setDeleteRequestModal(true)
+                                                        }}
                                                         className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
                                                     >
                                                         Delete
@@ -242,7 +279,18 @@ const ClassTimetableList = () => {
             </div>
 
             <EditRequestModal editRequestModal={editRequestModal} setEditRequestModal={setEditRequestModal} />
-            {canDelete && <DeleteRequestModal deleteRequestModal={deleteRequestModal} setDeleteRequestModal={setDeleteRequestModal} />}
+            {canDelete && (
+                <DeleteRequestModal
+                    deleteRequestModal={deleteRequestModal}
+                    setDeleteRequestModal={(open) => {
+                        setDeleteRequestModal(open)
+                        if (!open) setPendingDeleteId(null)
+                    }}
+                    onConfirm={confirmDelete}
+                    title='Delete Class Timetable?'
+                    message='This removes the timetable from the class schedule. This action cannot be undone.'
+                />
+            )}
             <ExportModal exportModal={exportModal} setExportModal={setExportModal} />
             <ClassTimeTableModal
                 open={Boolean(selectedRecord)}

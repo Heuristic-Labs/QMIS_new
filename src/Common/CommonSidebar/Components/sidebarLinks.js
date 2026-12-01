@@ -295,8 +295,13 @@ export const adminSidebarLinks = [
     {
         id: 4,
         title: "Class Details",
-        to: "/admin/class/class-details",
+        to: "#0",
         icon: ClipboardList,
+        subLinks: [
+            { icon: ClipboardList, title: "Class Details List", to: "/admin/class/class-details" },
+            { icon: CalendarDays, title: "Academic Years", to: "/admin/class/academic-years" },
+            { icon: BookOpen, title: "Subjects", to: "/admin/class/subjects" },
+        ],
     },
     {
         id: 5,

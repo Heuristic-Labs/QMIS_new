@@ -1,3 +1,7 @@
+import { getClasses } from '../../../Common/RBAC/academicsCatalogData.js'
+import { liveArray } from '../../../Common/RBAC/liveArray.js'
+import { getAccessToken, isApiAuthEnabled } from '../../../services/apiClient.js'
+
 export const FEE_TABS = [
     { id: 'fee-structure', label: 'Fee Structure' },
     { id: 'fee-collection', label: 'Fee Collection' },
@@ -13,9 +17,18 @@ export const ACADEMIC_YEARS = ['2023-24', '2022-23', '2021-22']
 
 export const TERMS = ['All Terms', 'T1 (Summer)', 'T2 (Winter)', 'T3 (Annual)']
 
-export const GRADES = ['All Grades', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']
+const DEMO_GRADES = ['Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']
 
-export const MODAL_GRADES = ['Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']
+// Classes come from the school's Class Details on the server; the fixed list is only the offline demo.
+const campusGrades = () => {
+    const fromCatalog = getClasses()
+    if (fromCatalog.length) return fromCatalog
+    return isApiAuthEnabled() && getAccessToken() ? [] : DEMO_GRADES
+}
+
+export const GRADES = liveArray(() => ['All Grades', ...campusGrades()])
+
+export const MODAL_GRADES = liveArray(campusGrades)
 
 export const MODAL_TERMS = ['T1 (Summer)', 'T2 (Winter)', 'T3 (Annual)']
 

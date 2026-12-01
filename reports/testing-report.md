@@ -1,9 +1,25 @@
 # Testing report
 
-**Updated:** 2026-11-30\
-**Context:** IRUL UI on the QMIS API clients; backend `backend/` equals `Heuristic-Labs/QMIS` `main`, running against PostgreSQL `qmis_erp_staging`. Latest change: admission screens, Student Database and the parent and student portals connected to the server (see the daily report). Before that: sign-in Institutional Role Directory listing 120 staff from a local, git-ignored file, academic module check (30 Nov), Finance Batch 4, ledger reversals (contra entries) and narration edits, Finance Batch 3 (cheques, receipt sending, payment links), Batch 2 (approvals) and the Finance first slice (fee collection).
+**Updated:** 2026-11-30 (Night — QMIS Academic Module End-to-End Audit)
+**Context:** IRUL UI (`http://localhost:5173`) on QMIS FastAPI (`http://127.0.0.1:8000`) & PostgreSQL `qmis_erp_staging` (Alembic head `0030_communication_groups`, 58 tables). Zero code or DB mutations made during the audit.
 
-## Frontend
+## Latest End-to-End Academic Audit Verification (30 Nov Night)
+
+### Summary Matrix
+
+| Suite / Check | Command / Scope | Result | Notes |
+|---|---|---|---|
+| Frontend Unit & Integration Tests | `npm test` (`node --test "src/**/__tests__/**/*.test.js"`) | **393 passed, 0 failed** (3.87 s) | Covers `academicDashboard`, `markEntryWorkspace`, `lessonPlanWorkspace`, `reportCardAndEscalationFixes`, `studentGuardianDashboard`, `extraClassRules`, `admissionsApiDates`, `classLabel`, `rolePermissions`, `actionPermissions` |
+| Vite Production Build | `npx vite build` | **Passed** (`exit 0`, 2m 51s) | Clean bundle; only pre-existing Rolldown warnings (`"use no memo"`, dynamic/static imports) |
+| ESLint (Full Repo) | `npm run lint` (`eslint .`) | **566 problems** (541 errors, 25 warnings) | Pre-existing across repo |
+| ESLint (Academic Scope) | `npx eslint src/Pages/Principal/TeacherAllocation ... src/services/*` | **116 problems** (116 errors, 0 warnings) | Pre-existing (`react-hooks/set-state-in-effect`, `preserve-manual-memoization`, `react-refresh/only-export-components`, `no-unused-vars`) — 0 new audit edits |
+| Backend Academic Pytest Suites (29 files) | `python -m pytest tests/test_academics_collections.py tests/test_timetable_allocation_extended.py ... tests/test_e2e_campus_flow.py -q -p no:cacheprovider` | **237 passed, 3 failed** (205.58 s) | All 237 API/RBAC/isolation/calculation tests passed; the 3 failures are pre-existing static checks in `test_timetable_allocation_extended.py` (`ClassTimetableList` delete, `extraClassData` PATCH, Admin timetable/extra-class wiring) confirming actual audit findings |
+| Backend Full Pytest Suite | `python -m pytest tests/ -q -p no:cacheprovider` | **971 passed, 88 failed, 6 errors, 38 skipped** (760.16 s) | Matches baseline (`969 -> 971` with `+2` `test_class_name_grades.py`, 0 new regressions); 88 pre-existing failures include 18+ static Academic frontend wiring checks (`test_attendance_sync`, `test_file_fields_uploads`, `test_frontend_class_details_static`, `test_frontend_fixes_static`, `test_timetable_allocation_extended`) |
+| Live Browser + API + PostgreSQL Audit | `cursor-ide-browser` + `:8000` Bearer RBAC + SQLAlchemy inspection across `superadmin`, `admin`, `principal`, `director`, `jointdirector`, `coordinator`, `teacher`, `student`, `parent` | Verified (Read-Only) | Confirmed `rd` (`ROLE NOT CONFIGURED`), `Grade 5-A` teacher scope (`2` students, `rc_demo=403`, `rc_xint=200`), student/parent isolation (`ADM-DEMO-001` `200` vs `ADM-0001` `404`), and identified browser-storage/disconnected UI screens listed in `daily-work-report.md` |
+
+---
+
+## Previous Session Checks (30 November 2026)
 
 | Check | Result |
 |---|---|
@@ -15,6 +31,10 @@
 | Backend `pytest tests/test_class_name_grades.py` (30 Nov) | 2 passed. Playhome, PKG, KG 1 and KG 2 stay pre-primary and are not rewritten as Grade N |
 | Frontend `admissionsApiDates.test.js` (30 Nov) | 4 passed, including Playhome, PKG, KG 1 and KG 2 using the parent login only |
 | `vite build` (30 Nov, after connecting the admission screens) | Pass (built in about 70 s) |
+| `npm test` (30 Nov, after the dropdown change to server data) | 393 passed, 0 failed (3 new tests in `classLabel.test.js`). One existing test file first failed to load because a new import lacked the `.js` extension; fixed |
+| `eslint` on the 25 files changed for the dropdowns (30 Nov) | Clean |
+| `vite build` (30 Nov, after the dropdown change to server data) | Pass (built in about 77 s) |
+| Database counts behind the dropdowns (staging, read-only, 30 Nov) | 16 classes, 36 sections, 36 subjects, 123 HR employees; teacher roster rule matches about 73 people; 8 coordinator designations match the 8 coordinator logins. Screens were not clicked through in a browser |
 | `npm test` (30 Nov, after the Principal grades and sections fix) | 390 passed, 0 failed |
 | `vite build` (30 Nov, after the Principal grades and sections fix) | Pass |
 | `eslint` on the Principal timetable and teacher allocation files (30 Nov) | No new errors. Remaining 3 errors were already in the code (unused `inputClass` in `TeacherAllocationForm.jsx`, two `set-state-in-effect` rules in `TeacherAllocationForm.jsx` and `useClassCatalogOptions.js`) |

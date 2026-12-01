@@ -1,16 +1,12 @@
+import { getClasses, getSubjects } from '../../../Common/RBAC/academicsCatalogData'
+import { liveArray } from '../../../Common/RBAC/liveArray'
+import { getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
+import { getTeacherNames } from '../../Principal/TeacherAllocation/teacherAllocationData'
+
 const STORAGE_KEY = 'schoolerp-admin-exam-details-v1'
 
-export const CLASS_OPTIONS = [
-    'Class 6',
-    'Class 7',
-    'Class 8',
-    'Class 9',
-    'Class 10',
-    'Class 11',
-    'Class 12',
-]
-
-export const SUBJECT_OPTIONS = [
+const DEMO_CLASS_OPTIONS = ['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12']
+const DEMO_SUBJECT_OPTIONS = [
     'Mathematics',
     'Physics',
     'Chemistry',
@@ -21,6 +17,21 @@ export const SUBJECT_OPTIONS = [
     'Computer Science',
     'Hindi',
 ]
+const DEMO_INVIGILATOR_OPTIONS = [
+    'Mr. Ravi Kumar',
+    'Ms. Anitha Verma',
+    'Dr. Suresh Menon',
+    'Dr. Subramanian',
+    'Mrs. Priya Nair',
+    'Mr. Karthik Selvan',
+]
+const apiCatalogMode = () => isApiAuthEnabled() && Boolean(getAccessToken())
+
+// Classes, subjects and invigilators come from the school's own masters and HR directory once signed in;
+// the fixed lists are only for the browser-only demo.
+const fromServerOr = (rows, demo) => (rows.length ? rows : (apiCatalogMode() ? [] : demo))
+export const CLASS_OPTIONS = liveArray(() => fromServerOr(getClasses(), DEMO_CLASS_OPTIONS))
+export const SUBJECT_OPTIONS = liveArray(() => fromServerOr(getSubjects(), DEMO_SUBJECT_OPTIONS))
 
 export const ROOM_OPTIONS = [
     'Room 101',
@@ -33,14 +44,7 @@ export const ROOM_OPTIONS = [
     'Auditorium Hall A',
 ]
 
-export const INVIGILATOR_OPTIONS = [
-    'Mr. Ravi Kumar',
-    'Ms. Anitha Verma',
-    'Dr. Suresh Menon',
-    'Dr. Subramanian',
-    'Mrs. Priya Nair',
-    'Mr. Karthik Selvan',
-]
+export const INVIGILATOR_OPTIONS = liveArray(() => fromServerOr(getTeacherNames(), DEMO_INVIGILATOR_OPTIONS))
 
 export const DEFAULT_EXAM_DETAILS = [
     {

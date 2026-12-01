@@ -12,6 +12,7 @@ import {
     hydrateExtraClassesFromApi,
     subscribeExtraClasses,
     updateExtraClassStatus,
+    deleteExtraClass,
     SUBJECTS,
     CLASSES,
     SECTIONS,
@@ -60,6 +61,7 @@ const ExtraClass = ({ canCreate = true, listPath = null, addPath = null }) => {
     const [exportModal, setExportModal] = useState(false)
     const [editRequestModal, setEditRequestModal] = useState(false)
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
+    const [pendingDeleteId, setPendingDeleteId] = useState(null)
 
     // Receive modal
     const [receiveModalItem, setReceiveModalItem] = useState(null)
@@ -87,6 +89,21 @@ const ExtraClass = ({ canCreate = true, listPath = null, addPath = null }) => {
 
         return matchesSearch && matchesSubject && matchesClass && matchesSection
     })
+
+    const handleConfirmDelete = async () => {
+        if (!pendingDeleteId) return
+        setActionError('')
+        try {
+            const updated = await deleteExtraClass(pendingDeleteId)
+            setClassesList(updated)
+            setPendingDeleteId(null)
+            setDeleteRequestModal(false)
+        } catch (err) {
+            setActionError(err?.message || 'Could not delete the extended class. Please try again.')
+            setDeleteRequestModal(false)
+            setPendingDeleteId(null)
+        }
+    }
 
     const handleConfirmReceive = async (e) => {
         e.preventDefault()
@@ -308,7 +325,10 @@ const ExtraClass = ({ canCreate = true, listPath = null, addPath = null }) => {
                                             {canDelete && (
                                                 <button
                                                     type='button'
-                                                    onClick={() => setDeleteRequestModal(true)}
+                                                    onClick={() => {
+                                                        setPendingDeleteId(record.id)
+                                                        setDeleteRequestModal(true)
+                                                    }}
                                                     className='flex items-center gap-2 w-full text-left p-2 hover:bg-rose-600 hover:text-white rounded cursor-pointer text-xs text-rose-600'
                                                 >
                                                     <Trash2 size={13} />
@@ -390,7 +410,16 @@ const ExtraClass = ({ canCreate = true, listPath = null, addPath = null }) => {
 
             <ExportModal exportModal={exportModal} setExportModal={setExportModal} />
             <EditRequestModal editRequestModal={editRequestModal} setEditRequestModal={setEditRequestModal} />
-            {canDelete && <DeleteRequestModal deleteRequestModal={deleteRequestModal} setDeleteRequestModal={setDeleteRequestModal} />}
+            {canDelete && (
+                <DeleteRequestModal
+                    deleteRequestModal={deleteRequestModal}
+                    setDeleteRequestModal={(open) => {
+                        setDeleteRequestModal(open)
+                        if (!open) setPendingDeleteId(null)
+                    }}
+                    onConfirm={handleConfirmDelete}
+                />
+            )}
         </section>
     )
 }

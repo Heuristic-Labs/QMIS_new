@@ -17,12 +17,14 @@ import StudentsList from '../Pages/Admin/Attendance/Students/StudentsList'
 import EmployeesList from '../Pages/Admin/Attendance/Employees/EmployeesList'
 import ClassDetails from '../Pages/Admin/Class/ClassDetails/ClassDetails'
 import AddClassDetails from '../Pages/Admin/Class/ClassDetails/AddClassDetails'
+import AcademicYears from '../Pages/Admin/Class/AcademicYears/AcademicYears'
 import OnlineClass from '../Pages/Admin/Class/OnlineClass/OnlineClass'
 import AddOnlineClass from '../Pages/Admin/Class/OnlineClass/AddOnlineClass'
 import ExtendedClass from '../Pages/Admin/Class/ExtendedClass/ExtendedClass'
 import AddExtendedClass from '../Pages/Admin/Class/ExtendedClass/AddExtendedClass'
 import TimeTable from '../Pages/Admin/Class/Timetable/TimeTable'
 import AddTimeTable from '../Pages/Admin/Class/Timetable/AddTimeTable'
+import ViewExtraClass from '../Pages/Teacher/ExtraClass/ViewExtraClass'
 import Subjects from '../Pages/Admin/Subjects/Subjects'
 import AddSubjects from '../Pages/Admin/Subjects/AddSubjects'
 import BookList from '../Pages/Admin/LibraryDetails/BookList/BookList'
@@ -116,10 +118,12 @@ const AdminRoutes = () => {
             <Route path="/admin/academic/teacher-allocation/edit/:employeeId" element={<EditTeacherAllocation />} />
             <Route path="/admin/class/class-details" element={<ClassDetails />} />
             <Route path="/admin/class/add-class-details" element={<AddClassDetails />} />
+            <Route path="/admin/class/academic-years" element={<AcademicYears />} />
             <Route path="/admin/class/online-class" element={<OnlineClass />} />
             <Route path="/admin/class/add-online-class" element={<AddOnlineClass />} />
             <Route path="/admin/class/extended-class" element={<ExtendedClass />} />
             <Route path="/admin/class/add-extended-class" element={<AddExtendedClass />} />
+            <Route path="/admin/class/extended-class/view/:id" element={<ViewExtraClass listPath="/admin/class/extended-class" />} />
             <Route path="/admin/class/timetable-list" element={<TimeTable />} />
             <Route path="/admin/class/add-timetable" element={<AddTimeTable />} />
             <Route path="/admin/class/subjects" element={<Subjects />} />

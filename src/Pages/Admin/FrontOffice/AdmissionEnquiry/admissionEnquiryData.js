@@ -1,5 +1,4 @@
 import noProfile from '../../../../assets/images/no-profile.png'
-import { CLASS_LEVEL_OPTIONS } from '../../Class/ClassDetails/classDetailsOptions'
 import { isApiAdmissionsEnabled } from '../../../../services/apiClient'
 import {
     convertEnquiryApi,
@@ -59,8 +58,6 @@ export const REFERENCE_OPTIONS = [
 ]
 
 export const STATUS_OPTIONS = ['Active', 'Success', 'In Active']
-
-export const CLASS_OPTIONS = CLASS_LEVEL_OPTIONS
 
 export const statusBadgeColor = {
     Success: 'bg-[#4CAF5033] text-[#4CAF50]',

@@ -1,3 +1,6 @@
+import { getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
+import { getCoordinators, getTeachers } from '../../Principal/TeacherAllocation/teacherAllocationData'
+
 export const MAX_STARS = 3
 
 export const RATING_CATEGORY = 'Overall Performance'
@@ -134,5 +137,15 @@ export const getStarOfYear = (academicYear = '2025-2026') => {
     return consolidated[0] ?? null
 }
 
-export const getEmployeesByType = (employeeType) =>
-    employeeType === 'coordinator' ? COORDINATOR_OPTIONS : TEACHER_OPTIONS
+/**
+ * Teachers and co-ordinators to rate. With a server session they come from the HR directory; the fixed
+ * demo names are only for the browser-only demo.
+ */
+export const getEmployeesByType = (employeeType) => {
+    const roster = employeeType === 'coordinator' ? getCoordinators() : getTeachers()
+    if (roster.length) {
+        return roster.map((item) => ({ id: item.employeeId, name: item.name, department: item.department }))
+    }
+    if (isApiAuthEnabled() && getAccessToken()) return []
+    return employeeType === 'coordinator' ? COORDINATOR_OPTIONS : TEACHER_OPTIONS
+}

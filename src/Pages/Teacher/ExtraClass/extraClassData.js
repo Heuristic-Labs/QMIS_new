@@ -1,9 +1,11 @@
 import { CLASSES, SECTIONS, SUBJECTS } from '../AssignedClass/assignedClassData'
 import {
     canUseAcademicsApi,
+    deleteAcademicsRecordApi,
     listAcademicsCollectionApi,
     replaceAcademicsCollectionApi,
     stripAcademicsMeta,
+    updateAcademicsRecordApi,
 } from '../../../services/academicsApi'
 import { REPLACE_BLOCKED_MESSAGE } from '../../../services/campusLoadGuard'
 import { newExtraClassId, normalizeExtraClass } from './extraClassRules'
@@ -222,8 +224,37 @@ export const updateExtraClassStatus = async (id, status, notes = '') => {
     if (!list.some((item) => item.id === key)) {
         throw new Error('Extended class not found. Refresh the list and try again.')
     }
-    const updated = list.map((item) =>
-        item.id === key ? { ...item, status, sessionNotes: notes } : item
-    )
-    return saveAll(updated)
+    if (!canUseAcademicsApi()) {
+        const updated = list.map((item) =>
+            item.id === key ? { ...item, status, sessionNotes: notes } : item
+        )
+        return saveAll(updated)
+    }
+    // One record at a time: a whole-list PUT here could overwrite rows other users changed.
+    const patch = { status, sessionNotes: notes }
+    const saved = await updateAcademicsRecordApi('extra-classes', key, patch)
+    const row = normalizeExtraClass(stripAcademicsMeta(saved))
+    apiMemory = (Array.isArray(apiMemory) ? apiMemory : []).map((item) => (item.id === key ? row : item))
+    emitUpdated()
+    return apiMemory.map((item) => ({ ...item }))
+}
+
+/** Deletes one extended class. Resolves with the refreshed list; rejects with the server message on failure. */
+export const deleteExtraClass = async (id) => {
+    const key = String(id || '')
+    if (!key) throw new Error('Extended class not found. Refresh the list and try again.')
+    if (!canUseAcademicsApi()) {
+        const next = getExtraClasses().filter((item) => item.id !== key)
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeList(next)))
+        } catch {
+            /* ignore */
+        }
+        emitUpdated()
+        return next
+    }
+    await deleteAcademicsRecordApi('extra-classes', key)
+    apiMemory = (Array.isArray(apiMemory) ? apiMemory : []).filter((item) => item.id !== key)
+    emitUpdated()
+    return apiMemory.map((item) => ({ ...item }))
 }

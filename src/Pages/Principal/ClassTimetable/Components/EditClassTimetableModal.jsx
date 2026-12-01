@@ -6,6 +6,7 @@ import {
     SUBJECTS,
     TEACHERS,
     saveClassTimetables,
+    ensureTimetablesLoaded,
     getClassTimetables,
     getClassSectionLabel,
 } from '../classTimetableData'
@@ -30,8 +31,8 @@ const EditClassTimetableModal = ({ open, onClose, record, onSaved }) => {
                 id: `TL-${Date.now()}`,
                 periodNumber: String(prev.length + 1),
                 day: DAYS[0] || 'Monday',
-                subject: SUBJECTS[0] || 'English',
-                teacher: TEACHERS[0] || 'Mr. Ravi Kumar',
+                subject: SUBJECTS[0] || '',
+                teacher: TEACHERS[0] || '',
                 startTime: '09:00',
                 endTime: '09:45',
             },
@@ -42,8 +43,9 @@ const EditClassTimetableModal = ({ open, onClose, record, onSaved }) => {
         setTimelines((prev) => prev.filter((_, i) => i !== index))
     }
 
-    const handleSave = () => {
+    const handleSave = async () => {
         try {
+            await ensureTimetablesLoaded()
             const all = getClassTimetables()
             const updated = all.map((tt) => {
                 if (tt.id === record.id) {
@@ -54,7 +56,11 @@ const EditClassTimetableModal = ({ open, onClose, record, onSaved }) => {
                 }
                 return tt
             })
-            saveClassTimetables(updated)
+            const result = await saveClassTimetables(updated)
+            if (!result.success) {
+                toast.error(result.errors?.[0] || 'Could not save the timetable changes.')
+                return
+            }
             toast.success(`Timetable for ${getClassSectionLabel(record)} updated successfully!`)
             if (onSaved) onSaved()
             onClose()
