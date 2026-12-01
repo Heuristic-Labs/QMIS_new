@@ -21,6 +21,7 @@ import {
     getLogSummary,
     getLogsByType,
 } from './activityLogsData'
+import { apiRequest, getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
 
 const ActivityLogList = ({ logType }) => {
     const config = LOG_TYPES[logType]
@@ -33,6 +34,38 @@ const ActivityLogList = ({ logType }) => {
     const [toDate, setToDate] = useState(initialTableState.filters.toDate || '')
     const [page, setPage] = useState(initialTableState.page)
     const [pageSize, setPageSize] = useState(urlParams.has('pageSize') ? initialTableState.pageSize : 5)
+    const [liveAudit, setLiveAudit] = useState(false)
+
+    useEffect(() => {
+        if (logType !== 'audit-logs' || !isApiAuthEnabled() || !getAccessToken()) {
+            setLiveAudit(false)
+            setRecords(getLogsByType(logType))
+            return undefined
+        }
+        let cancelled = false
+        apiRequest('/audit-logs')
+            .then((rows) => {
+                if (cancelled) return
+                const list = Array.isArray(rows) ? rows : []
+                setRecords(list.map((row) => ({
+                    id: row.id,
+                    timestamp: row.created_at,
+                    user: row.actor_name || row.actor_email || 'System',
+                    auditType: row.action,
+                    scope: row.entity_type,
+                    result: row.details || row.entity_id || 'Recorded',
+                    auditId: row.id,
+                    status: 'Recorded',
+                })))
+                setLiveAudit(true)
+            })
+            .catch(() => {
+                if (!cancelled) setLiveAudit(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [logType])
 
     const listColumns = useMemo(() => getListColumns(logType), [logType])
     const statusOptions = useMemo(() => getLogStatusOptions(records), [records])
@@ -78,14 +111,18 @@ const ActivityLogList = ({ logType }) => {
             <PageHeader
                 title={config.listTitle}
                 description={`Review ${config.label.toLowerCase()} with actor, timestamp, device and record context for governance follow-up.`}
-                context={`${records.length} browser-stored records · ${filteredRecords.length} matching`}
+                context={liveAudit
+                    ? `${records.length} server audit records · ${filteredRecords.length} matching`
+                    : `${records.length} browser-stored records · ${filteredRecords.length} matching`}
             />
 
-            <IntegrationNotice
-                state='demo'
-                title='Demonstration audit evidence'
-                description='These records are local sample data. Production logs must be generated server-side, append-only, access-controlled and retained according to policy; client-side data is not admissible audit evidence.'
-            />
+            {!liveAudit && (
+                <IntegrationNotice
+                    state='demo'
+                    title='Demonstration audit evidence'
+                    description='These records are local sample data. Production logs must be generated server-side, append-only, access-controlled and retained according to policy; client-side data is not admissible audit evidence.'
+                />
+            )}
 
             <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
                 {summaryCards.map((card) => (

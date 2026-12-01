@@ -1695,7 +1695,7 @@ export const teacherSidebarLinks = [
         to: "#0",
         icon: School,
         subLinks: [
-            { icon: CalendarDays, title: "Class Timetable", to: "/teacher/class/class-routine" },
+            { icon: CalendarDays, title: "Class Timetable", to: "/teacher/class/class-timetable" },
             { icon: NotebookPen, title: "Lesson Plan", to: "/teacher/lesson-plan/my-lesson-plan" },
             { icon: ClipboardCheck, title: "Lesson Plan Approval", to: "/teacher/lesson-plan-approval" },
             { icon: UserPlus, title: "Extended Class", to: "/teacher/class/extra-class" },
@@ -1813,7 +1813,8 @@ export const coordinatorSidebarLinks = [
         to: "#0",
         icon: School,
         subLinks: [
-            { icon: CalendarDays, title: "Class Timetable", to: "/coordinator/class/class-routine" },
+            { icon: CalendarDays, title: "Class Timetable", to: "/coordinator/class/class-timetable" },
+            { icon: UserPlus, title: "Section assignment", to: "/coordinator/student-placement" },
             { icon: NotebookPen, title: "Lesson Plan", to: "/coordinator/lesson-plan/my-lesson-plan" },
             { icon: ClipboardCheck, title: "Lesson Plan Approval", to: "/coordinator/lesson-plan-approval" },
             { icon: UserPlus, title: "Extended Class", to: "/coordinator/class/extra-class" },
@@ -2929,6 +2930,9 @@ export const directorSidebarLinks = [
         icon: CalendarCheck,
         subLinks: [
             { icon: CalendarCheck, title: "Exam Timetable", to: "/director/examination-approvals" },
+            { icon: CalendarDays, title: "Class Timetable", to: "/director/class-timetable-approvals" },
+            { icon: UserPlus, title: "Section assignment", to: "/director/student-allocation" },
+            { icon: Users, title: "Coordinator grade bands", to: "/director/academic/coordinator-grade-bands" },
         ],
     },
     {
@@ -3126,6 +3130,12 @@ export const principalSidebarLinks = [
         title: "Teacher Allocation",
         to: "/principal/academic/teacher-allocation",
         icon: UserRoundCog,
+    },
+    {
+        id: "principal-grade-bands",
+        title: "Coordinator grade bands",
+        to: "/principal/academic/coordinator-grade-bands",
+        icon: Users,
     },
     {
         id: 7,

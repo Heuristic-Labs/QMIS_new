@@ -5,8 +5,11 @@ import CentralActivitiesWorkspace from '../Common/Activities/CentralActivitiesWo
 import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
 import Dashboard from '../Pages/Teacher/Dashboard/Dashboard'
 import MyAttendance from '../Pages/Teacher/Attendance/MyAttendance'
-import ClassAttendance from '../Pages/Teacher/Attendance/ClassAttendance'
-import ClassRoutine from '../Pages/Teacher/ClassRoutine/ClassRoutine'
+import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetableList'
+import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
+import CreateExaminationTimetable from '../Pages/Principal/ExaminationTimetable/CreateExaminationTimetable'
+import LiveClassAttendance from '../Pages/Teacher/Attendance/LiveClassAttendance'
+import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import ExtraClass from '../Pages/Teacher/ExtraClass/ExtraClass'
 import AddExtraClass from '../Pages/Teacher/ExtraClass/AddExtraClass'
 import ViewExtraClass from '../Pages/Teacher/ExtraClass/ViewExtraClass'
@@ -36,7 +39,6 @@ import ViewSampleQuestion from '../Pages/Teacher/StudentDeliverables/SampleQuest
 import UnitTests from '../Pages/Teacher/UnitTests/UnitTests'
 import AddUnitTest from '../Pages/Teacher/UnitTests/AddUnitTest'
 import ViewUnitTest from '../Pages/Teacher/UnitTests/ViewUnitTest'
-import ReportCardGenerator from '../Common/Academic/ReportCardGenerator'
 import { BiometricAttendancePage, ExamTypesPage, MyProfilePage, StudentAnalyticsPage } from '../Common/demoDomain/DemoScreens'
 import EscalationList from '../Pages/Teacher/EscalationManagement/EscalationList'
 import AddEscalation from '../Pages/Teacher/EscalationManagement/AddEscalation'
@@ -51,7 +53,6 @@ import LessonPlanGroupDetail from '../Common/LessonPlanApproval/Components/Lesso
 import AnnouncementList from '../Pages/Teacher/Announcement/AnnouncementList'
 import ViewAnnouncement from '../Pages/Teacher/Announcement/ViewAnnouncement'
 import MarkEntry from '../Pages/Teacher/StudentEvaluation/MarkEntry/MarkEntry'
-import ExamSchedule from '../Pages/Teacher/StudentEvaluation/ExamSchedule/ExamSchedule'
 import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecognitionPage'
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'
 import { StudentStarRatingsRoutes } from '../Common/StudentStarRatings/StudentStarRatingsRoutes'
@@ -68,8 +69,9 @@ const TeacherRoutes = () => {
             <Route path="/teacher/attendance-history" element={<Navigate to="/teacher/attendance/my-attendance" replace />} />
             <Route path="/teacher/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             <Route path="/teacher/attendance/my-attendance" element={<AttendanceAndLeaveWorkspace defaultTab="records" />} />
-            <Route path="/teacher/attendance/class-attendance" element={<ClassAttendance />} />
-            <Route path="/teacher/class/class-routine" element={<ClassRoutine />} />
+            <Route path="/teacher/attendance/class-attendance" element={<LiveClassAttendance />} />
+            <Route path="/teacher/class/class-routine" element={<ClassTimetableList />} />
+            <Route path="/teacher/class/class-timetable" element={<ClassTimetableList />} />
             <Route path="/teacher/class/extra-class" element={<ExtraClass />} />
             <Route path="/teacher/class/extra-class/add" element={<AddExtraClass />} />
             <Route path="/teacher/class/extra-class/view/:id" element={<ViewExtraClass />} />
@@ -96,8 +98,9 @@ const TeacherRoutes = () => {
             <Route path="/teacher/unit-tests/view/:id" element={<ViewUnitTest />} />
             <Route path="/teacher/student-evaluation/ca-pca" element={<Navigate to="/teacher/unit-tests" replace />} />
             <Route path="/teacher/student-evaluation/mark-entry" element={<MarkEntry />} />
-            <Route path="/teacher/student-evaluation/exam-schedule" element={<ExamSchedule />} />
-            <Route path="/teacher/student-evaluation/report-cards" element={<ReportCardGenerator />} />
+            <Route path="/teacher/student-evaluation/exam-schedule" element={<ExaminationTimetableList />} />
+            <Route path="/teacher/student-evaluation/exam-schedule/create" element={<CreateExaminationTimetable />} />
+            <Route path="/teacher/student-evaluation/report-cards" element={<ReportCardsPage />} />
             <Route path="/teacher/star-ratings" element={<EnterpriseRecognitionPage view="som" defaultDomain="academic" />} />
             <Route path="/teacher/user-management/students-list" element={<StudentsList />} />
             <Route path="/teacher/user-management/students-list/view/:id" element={<ViewStudent />} />

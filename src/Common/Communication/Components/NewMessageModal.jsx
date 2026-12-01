@@ -4,22 +4,23 @@ import { DIRECTORY_CONTACTS } from '../communicationData'
 import UserAvatar from './UserAvatar'
 import Dialog from '../../ui/Dialog'
 
-const NewMessageModal = ({ open, onClose, currentUserId, existingParticipantIds = [], onSelect }) => {
+const NewMessageModal = ({ open, onClose, currentUserId, existingParticipantIds = [], onSelect, directoryContacts }) => {
     const [query, setQuery] = useState('')
 
     const contacts = useMemo(() => {
         const q = query.trim().toLowerCase()
-        return DIRECTORY_CONTACTS.filter((contact) => {
+        const source = Array.isArray(directoryContacts) ? directoryContacts : DIRECTORY_CONTACTS
+        return source.filter((contact) => {
             if (contact.id === currentUserId) return false
             if (!q) return true
             return (
-                contact.name.toLowerCase().includes(q) ||
-                contact.employeeId.toLowerCase().includes(q) ||
-                contact.role.toLowerCase().includes(q) ||
-                contact.department.toLowerCase().includes(q)
+                String(contact.name || '').toLowerCase().includes(q) ||
+                String(contact.employeeId || '').toLowerCase().includes(q) ||
+                String(contact.role || '').toLowerCase().includes(q) ||
+                String(contact.department || '').toLowerCase().includes(q)
             )
         })
-    }, [currentUserId, query])
+    }, [currentUserId, query, directoryContacts])
 
     return (
         <Dialog open={open} onClose={onClose} title='New message' description='Select an authorized ERP user.' size='md' contentClassName='!px-2 !pb-2 !pt-4'>

@@ -36,7 +36,7 @@ import ViewStudyMaterial from '../Pages/Teacher/StudentDeliverables/StudyMateria
 import SampleQuestions from '../Pages/Teacher/StudentDeliverables/SampleQuestions/SampleQuestions'
 import ViewSampleQuestion from '../Pages/Teacher/StudentDeliverables/SampleQuestions/ViewSampleQuestion'
 import LostAndFoundWorkspace from '../Common/LostAndFound/LostAndFoundWorkspace'
-import ReportCardGenerator from '../Common/Academic/ReportCardGenerator'
+import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import StudentProfileView from '../Pages/Student/Profile/StudentProfileView'
 
 const StudentPortalRoutes = ({
@@ -72,7 +72,7 @@ const StudentPortalRoutes = ({
 
             <Route path={`${routePrefix}/student-evaluation/exam-result`} element={<ResultDetails />} />
             <Route path={`${routePrefix}/student-evaluation/exam-schedule`} element={<ExamSchedule />} />
-            <Route path={`${routePrefix}/student-evaluation/report-cards`} element={<ReportCardGenerator />} />
+            <Route path={`${routePrefix}/student-evaluation/report-cards`} element={<ReportCardsPage />} />
             <Route path={`${routePrefix}/student-evaluation/report-card`} element={<Navigate to={`${routePrefix}/student-evaluation/report-cards`} replace />} />
             <Route path={`${routePrefix}/student-evaluation/analytics`} element={<StudentAnalyticsPage />} />
 

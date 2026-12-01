@@ -43,12 +43,12 @@ import AnnouncementList from '../Pages/Principal/Announcement/AnnouncementList'
 import AddAnnouncement from '../Pages/Principal/Announcement/AddAnnouncement'
 import ViewAnnouncement from '../Pages/Principal/Announcement/ViewAnnouncement'
 import MyAttendance from '../Pages/Principal/Attendance/MyAttendance'
-import PrincipalStudentAllocationApproval from '../Pages/Principal/StudentAllocation/PrincipalStudentAllocationApproval'
-import StudentAllocationDetail from '../Common/StudentAllocation/StudentAllocationDetail'
+import CoordinatorGradeBands from '../Pages/Principal/CoordinatorGradeBands/CoordinatorGradeBands'
+import { PlacementRoutes } from './placementRoutes'
 import MarkEntryPage from '../Common/MarkEntryApproval/MarkEntryPage'
 import PrincipalMarkEntryApproval from '../Pages/Principal/MarkEntryApproval/PrincipalMarkEntryApproval'
 import PrincipalMarkEntryReview from '../Pages/Principal/MarkEntryApproval/PrincipalMarkEntryReview'
-import ReportCardGenerator from '../Common/Academic/ReportCardGenerator'
+import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import EnterprisePerformanceAnalyticsPage from '../Common/Academic/EnterprisePerformanceAnalyticsPage'
 
 const PrincipalRoutes = () => {
@@ -70,10 +70,11 @@ const PrincipalRoutes = () => {
             <Route path="/principal/mark-entry-approval" element={<PrincipalMarkEntryApproval />} />
             <Route path="/principal/mark-entry-approval/review/:contextKey" element={<PrincipalMarkEntryReview />} />
             <Route path="/principal/student-evaluation/mark-entry-approval" element={<Navigate to="/principal/mark-entry-approval" replace />} />
-            <Route path="/principal/student-evaluation/report-cards" element={<ReportCardGenerator />} />
+            <Route path="/principal/student-evaluation/report-cards" element={<ReportCardsPage />} />
             <Route path="/principal/student-evaluation/analytics" element={<EnterprisePerformanceAnalyticsPage />} />
             <Route path="/principal/class-timetable" element={<ClassTimetableList />} />
             <Route path="/principal/create-class-timetable" element={<CreateClassTimetable />} />
+            <Route path="/principal/edit-class-timetable/:id" element={<ClassTimetableList />} />
             <Route path="/principal/user-management/student-database" element={<StudentDatabaseList />} />
             <Route path="/principal/user-management/student-database/view/:id" element={<ViewStudentDatabase />} />
             <Route path="/principal/user-management/employee-database" element={<EmployeeDatabaseList />} />
@@ -101,13 +102,16 @@ const PrincipalRoutes = () => {
             <Route path="/principal/announcement" element={<AnnouncementList />} />
             <Route path="/principal/announcement/add" element={<AddAnnouncement />} />
             <Route path="/principal/announcement/view/:id" element={<ViewAnnouncement />} />
+            <Route path="/principal/academic/coordinator-grade-bands" element={<CoordinatorGradeBands />} />
             <Route path="/principal/academic/teacher-allocation" element={<TeacherAllocationList />} />
             <Route path="/principal/academic/teacher-allocation/allocate/:employeeId" element={<AllocateTeacher />} />
             <Route path="/principal/academic/teacher-allocation/view/:employeeId" element={<ViewTeacherAllocation />} />
             <Route path="/principal/academic/teacher-allocation/edit/:employeeId" element={<EditTeacherAllocation />} />
-            <Route path="/principal/student-allocation-approval" element={<PrincipalStudentAllocationApproval />} />
-            <Route path="/principal/student-allocation-approval/allocate/:id" element={<StudentAllocationDetail />} />
-            <Route path="/principal/student-allocation-approval/review/:id" element={<StudentAllocationDetail />} />
+            {PlacementRoutes({
+                basePath: '/principal/student-allocation-approval',
+                title: 'Student section assignment',
+                subtitle: 'Place any enrolled student in a section. Roll number is automatic. There is no second approval.',
+            })}
             <Route path="/principal/communication" element={<Navigate to="/principal/communication/inbox" replace />} />
             <Route path="/principal/communication/inbox" element={<CommunicationInbox />} />
             <Route path="/principal/communication/inbox/:conversationId" element={<CommunicationInbox />} />

@@ -11,8 +11,9 @@ import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
 import {
-    CREATE_ROUTE,
     approvalStatusColor,
+    getExamTimetableRoutes,
+    hydrateExamTimetablesFromApi,
     examStatusColor,
     getClassSectionLabel,
     getExamTimetables,
@@ -22,6 +23,7 @@ const ExaminationTimetableList = () => {
     const { role } = useAuth()
     const canDelete = canRoleDelete(role)
     const location = useLocation()
+    const routes = getExamTimetableRoutes(location.pathname)
     const [records, setRecords] = useState(() => getExamTimetables())
     const [fromDate, setFromDate] = useState(new Date())
     const [toDate, setToDate] = useState(new Date())
@@ -33,7 +35,17 @@ const ExaminationTimetableList = () => {
     const [statusFilter, setStatusFilter] = useState('')
 
     useEffect(() => {
-        setRecords(getExamTimetables())
+        let cancelled = false
+        hydrateExamTimetablesFromApi()
+            .then((rows) => {
+                if (!cancelled) setRecords(rows)
+            })
+            .catch(() => {
+                if (!cancelled) setRecords(getExamTimetables())
+            })
+        return () => {
+            cancelled = true
+        }
     }, [location.key])
 
     const filteredRecords = useMemo(() => {
@@ -125,7 +137,7 @@ const ExaminationTimetableList = () => {
                     </div>
                     <div className='flex gap-x-2'>
                         <NavLink
-                            to={CREATE_ROUTE}
+                            to={routes.createPath}
                             className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'
                         >
                             <Plus size={16} />

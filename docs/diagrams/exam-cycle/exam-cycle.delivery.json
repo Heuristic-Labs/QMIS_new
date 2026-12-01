@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4bf75837-d3d3-4757-9213-a837c7615f1d",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\karan\\irul\\docs\\diagrams\\exam-cycle\\candidate.json",
+  "output": "C:\\karan\\irul\\docs\\diagrams\\exam-cycle\\exam-cycle.html",
+  "specification": {
+    "sha256": "69f9d9605f60dc020f40959aba21f25d816bcf648f89235ed5d47d783870f0e6",
+    "bytes": 4036
+  },
+  "artifact": {
+    "sha256": "3230589960348654cf49472665ae942ada5e9ac4c4f8c602f47d6ad19a910e5d",
+    "bytes": 821214
+  }
+}

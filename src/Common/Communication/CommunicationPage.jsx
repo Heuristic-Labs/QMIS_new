@@ -14,6 +14,14 @@ import NewMessageModal from './Components/NewMessageModal'
 import ConfirmAction from '../ui/ConfirmAction'
 import FeedbackState from '../ui/FeedbackState'
 import IntegrationNotice from '../ui/IntegrationNotice'
+import {
+    canUseCommunicationApi,
+    getConversationApi,
+    listConversationsApi,
+    listDirectoryApi,
+    sendMessageApi,
+    startConversationApi,
+} from '../../services/communicationApi'
 
 const CommunicationPage = ({ roleKey }) => {
     const roleConfig = getCommunicationRoleConfig(roleKey)
@@ -28,6 +36,8 @@ const CommunicationPage = ({ roleKey }) => {
     const [filter, setFilter] = useState('all')
     const [showNewMessage, setShowNewMessage] = useState(false)
     const [pendingDeleteId, setPendingDeleteId] = useState('')
+    const [directory, setDirectory] = useState([])
+    const liveChat = canUseCommunicationApi()
 
     const selectedId = conversationId || null
 
@@ -40,10 +50,20 @@ const CommunicationPage = ({ roleKey }) => {
     )
 
     const loadConversations = useCallback(
-        (withSkeleton = true) => {
+        async (withSkeleton = true) => {
             if (withSkeleton) setLoading(true)
             setError('')
             try {
+                if (liveChat) {
+                    const rows = await listConversationsApi()
+                    const list = Array.isArray(rows) ? rows : (rows?.items || [])
+                    setConversations(list.map((row) => ({
+                        ...row,
+                        messages: row.messages || [],
+                        participant: row.participant || { id: '', name: 'Unknown' },
+                    })))
+                    return
+                }
                 const data = getConversationsForRole(roleKey, currentUser.id)
                 setConversations(data)
             } catch {
@@ -53,7 +73,7 @@ const CommunicationPage = ({ roleKey }) => {
                 setLoading(false)
             }
         },
-        [roleKey, currentUser.id]
+        [roleKey, currentUser.id, liveChat]
     )
 
     useEffect(() => {
@@ -61,12 +81,39 @@ const CommunicationPage = ({ roleKey }) => {
         return () => clearTimeout(timer)
     }, [loadConversations])
 
+    useEffect(() => {
+        if (!liveChat) return undefined
+        let cancelled = false
+        listDirectoryApi()
+            .then((rows) => {
+                if (!cancelled) setDirectory(Array.isArray(rows) ? rows : (rows?.items || []))
+            })
+            .catch(() => {})
+        return () => {
+            cancelled = true
+        }
+    }, [liveChat])
+
     const selectedConversation = useMemo(
         () => conversations.find((conv) => conv.id === selectedId && !conv.deleted) || null,
         [conversations, selectedId]
     )
 
-    const openConversation = (id) => {
+    const openConversation = async (id) => {
+        if (liveChat) {
+            try {
+                const detail = await getConversationApi(id)
+                setConversations((prev) => prev.map((conv) => (
+                    conv.id === id
+                        ? { ...conv, ...detail, messages: detail.messages || conv.messages || [], unreadCount: 0 }
+                        : conv
+                )))
+            } catch (err) {
+                toast.error(err.message || 'Could not open this conversation.')
+            }
+            navigate(`${roleConfig.routeBase}/inbox/${id}`)
+            return
+        }
         persist(
             conversations.map((conv) =>
                 conv.id === id
@@ -95,7 +142,20 @@ const CommunicationPage = ({ roleKey }) => {
         toast.success('Conversation removed from this browser.')
     }
 
-    const createOrOpenConversation = (contact) => {
+    const createOrOpenConversation = async (contact) => {
+        if (liveChat) {
+            setShowNewMessage(false)
+            try {
+                const created = await startConversationApi(contact.id)
+                await loadConversations(false)
+                const id = created?.id || created?.conversation?.id
+                if (id) navigate(`${roleConfig.routeBase}/inbox/${id}`)
+                toast.success(`Started conversation with ${contact.name}`)
+            } catch (err) {
+                toast.error(err.message || 'Could not start this conversation.')
+            }
+            return
+        }
         const existing = conversations.find(
             (conv) => !conv.deleted && conv.participant.id === contact.id
         )
@@ -133,6 +193,21 @@ const CommunicationPage = ({ roleKey }) => {
 
     const sendMessage = async ({ text, files = [], replyTo }) => {
         if (!selectedConversation) return
+
+        if (liveChat) {
+            try {
+                await sendMessageApi(selectedConversation.id, { body: text?.trim() || '', file: files[0] })
+                const detail = await getConversationApi(selectedConversation.id)
+                setConversations((prev) => prev.map((conv) => (
+                    conv.id === selectedConversation.id
+                        ? { ...conv, ...detail, messages: detail.messages || [] }
+                        : conv
+                )))
+            } catch (err) {
+                toast.error(err.message || 'Could not send this message.')
+            }
+            return
+        }
 
         const now = new Date().toISOString()
         const baseMessages = []
@@ -243,11 +318,13 @@ const CommunicationPage = ({ roleKey }) => {
 
     return (
         <div className='space-y-4'>
-            <IntegrationNotice
-                state='demo'
-                title='Browser-only conversations'
-                description='Messages and delivery/read transitions are simulated locally. No message, attachment or notification is sent to another user.'
-            />
+            {!liveChat && (
+                <IntegrationNotice
+                    state='demo'
+                    title='Browser-only conversations'
+                    description='Messages and delivery/read transitions are simulated locally. No message, attachment or notification is sent to another user.'
+                />
+            )}
             <div className="overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white">
             <div className="flex h-[calc(100vh-13rem)] min-h-140">
                 <div className={`${showChatOnMobile ? 'hidden' : 'flex'} w-full lg:flex lg:w-auto`}>
@@ -291,6 +368,7 @@ const CommunicationPage = ({ roleKey }) => {
                     .filter((c) => !c.deleted)
                     .map((c) => c.participant.id)}
                 onSelect={createOrOpenConversation}
+                directoryContacts={liveChat ? directory : undefined}
             />
             </div>
 

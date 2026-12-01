@@ -5,13 +5,13 @@ import { useFinance } from '../../AccountHead/financeDomain/FinanceContext'
 import { DEFAULT_ACADEMIC_YEAR } from '../../AccountHead/financeDomain/financeConstants'
 import { formatCurrency, groupInstallmentsByMonth } from '../../AccountHead/financeDomain/financeHelpers'
 import FeeInstallmentCard from '../../AccountHead/FeesManagement/Components/FeeInstallmentCard'
-import CheckoutMockModal from '../../AccountHead/FeesManagement/Components/CheckoutMockModal'
+import RazorpayCheckoutModal from '../../AccountHead/FeesManagement/Components/RazorpayCheckoutModal'
+import { gatewayConfirmApi, gatewayIntentApi, pullMyFees } from '../../../services/financeApi'
 import PaymentHistoryDrawer from '../../AccountHead/FeesManagement/Components/PaymentHistoryDrawer'
 import ReceiptDetailsDrawer from '../../AccountHead/FeesManagement/Components/ReceiptDetailsDrawer'
 import StudentFeeSummary from '../../AccountHead/FeesManagement/Components/StudentFeeSummary'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
 import EntryClosureGate from '../../../Common/demoDomain/EntryClosureGate'
-import { entryBlocked } from '../../../Common/demoDomain/governance'
 import { feeService } from '../../../services/modules/feeService'
 
 const FeesPayemnt = () => {
@@ -19,19 +19,29 @@ const FeesPayemnt = () => {
         students,
         getInstallmentsForStudent,
         getStudentSummary,
-        collectFeePayment,
         receipts,
         reprintReceipt,
         sendReceipt,
     } = useFinance()
 
     const { activeStudent } = useActiveStudent()
+    const [myFees, setMyFees] = useState(null)
+    const reloadFees = useCallback(() => {
+        pullMyFees()
+            .then((payload) => setMyFees(payload))
+            .catch(() => {})
+    }, [])
+    useEffect(() => {
+        reloadFees()
+    }, [reloadFees])
+    const ledger = myFees?.data
+    const sourceStudents = Array.isArray(ledger?.students) ? ledger.students : students
     const admissionNumber = activeStudent?.admissionNumber || activeStudent?.admissionNo
-    const student = students.find((item) => (
+    const student = sourceStudents.find((item) => (
         item.id === activeStudent?.id
         || item.admissionNo === admissionNumber
         || item.admissionNumber === admissionNumber
-    )) || null
+    )) || sourceStudents[0] || null
     const [academicYear] = useState(student?.academicYear || DEFAULT_ACADEMIC_YEAR)
     const [view, setView] = useState('pay')
     const [selectedIds, setSelectedIds] = useState([])
@@ -125,10 +135,21 @@ const FeesPayemnt = () => {
         }
     }
 
-    const installments = student ? getInstallmentsForStudent(student.id, academicYear) : []
-    const summary = student ? getStudentSummary(student.id, academicYear) : null
+    const installments = ledger
+        ? (ledger.installments || []).filter((row) => String(row.studentId) === String(student?.id))
+        : (student ? getInstallmentsForStudent(student.id, academicYear) : [])
+    const contextSummary = student && !ledger ? getStudentSummary(student.id, academicYear) : null
+    const summary = contextSummary || {
+        totalFee: installments.reduce((sum, row) => sum + Number(row.netAmount || row.amount || 0), 0),
+        totalConcession: installments.reduce((sum, row) => sum + Number(row.concessionAmount || 0), 0),
+        totalFine: installments.reduce((sum, row) => sum + Number(row.fineAmount || 0), 0),
+        netPayable: installments.reduce((sum, row) => sum + Number(row.netAmount || row.amount || 0), 0),
+        paid: installments.reduce((sum, row) => sum + Number(row.paidAmount || 0), 0),
+        outstanding: installments.reduce((sum, row) => sum + Number(row.balanceAmount || 0), 0),
+    }
     const grouped = groupInstallmentsByMonth(installments)
-    const studentReceipts = receipts.filter((item) => item.studentId === student?.id)
+    const receiptRows = ledger ? (ledger.receipts || []) : receipts
+    const studentReceipts = receiptRows.filter((item) => item.studentId === student?.id)
 
     const allocations = selectedIds.map((id) => {
         const row = installments.find((item) => item.id === id)
@@ -136,20 +157,18 @@ const FeesPayemnt = () => {
     }).filter(Boolean)
     const totalAmount = allocations.reduce((sum, item) => sum + item.amount, 0)
 
-    const payNow = async (payload) => {
-        if (!student || entryBlocked('Finance', activeStudent?.name || 'Student')) return { success: false }
-        const result = await collectFeePayment({
+    const createIntent = async () => {
+        const result = await gatewayIntentApi({
             studentId: student.id,
-            allocations,
-            ...payload,
-            collectedBy: student.name,
+            amount: totalAmount,
+            installmentIds: selectedIds,
         })
-        if (result?.success) {
-            setSelectedIds([])
-            if (result.receipt) setReceipt(result.receipt)
-        } else {
-            toast.error(result?.errors?.[0] || 'Payment failed.')
-        }
+        return result.intent || result
+    }
+
+    const confirmPayment = async (payload) => {
+        const result = await gatewayConfirmApi(payload)
+        await reloadFees()
         return result
     }
 
@@ -422,12 +441,18 @@ const FeesPayemnt = () => {
                 </div>
             )}
 
-            <CheckoutMockModal
+            <RazorpayCheckoutModal
                 isOpen={checkoutOpen}
                 onClose={() => setCheckoutOpen(false)}
                 amount={totalAmount}
                 student={student}
-                onSuccess={payNow}
+                createIntent={createIntent}
+                confirmPayment={confirmPayment}
+                onPaid={() => {
+                    setSelectedIds([])
+                    setCheckoutOpen(false)
+                    reloadFees()
+                }}
             />
             <PaymentHistoryDrawer
                 isOpen={historyOpen}

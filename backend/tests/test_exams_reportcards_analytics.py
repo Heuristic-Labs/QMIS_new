@@ -316,7 +316,11 @@ def test_exam_timetable_reaches_director_and_status_persists(world):
 def test_teacher_and_portal_roles_cannot_write_exam_timetables(world):
     c, h = world["c"], world["h"]
     exam_id = world["exams"]["ca6"]
-    for who in ("teacher", "parent_asha", "student_asha", "accounthead"):
+    # A teacher may draft and submit an exam. The Director still approves it.
+    drafted = _ok(c.post("/api/v1/exams", json=_exam_body(name="Teacher draft"), headers=h["teacher"]), 201)
+    submitted = _ok(c.post(f"/api/v1/exams/{drafted['id']}/submit", headers=h["teacher"]))
+    assert submitted["awaitingRole"] == "director"
+    for who in ("parent_asha", "student_asha", "accounthead"):
         assert c.post("/api/v1/exams", json=_exam_body(), headers=h[who]).status_code == 403
         assert c.put(f"/api/v1/exams/{exam_id}", json=_exam_body(), headers=h[who]).status_code == 403
         assert c.post(f"/api/v1/exams/{exam_id}/submit", headers=h[who]).status_code == 403

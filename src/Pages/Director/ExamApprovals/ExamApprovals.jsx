@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download, Eye } from 'lucide-react'
@@ -7,9 +7,11 @@ import TimeTableModal from './Components/TimeTableModal'
 import DenyTimetableModal from '../Components/DenyTimetableModal'
 import {
     APPROVAL_STATUSES,
-    EXAM_TIMETABLE_APPROVALS,
     approvalStatusColor,
 } from '../timetableApprovalsData'
+import { toast } from 'react-toastify'
+import { decideApprovalApi } from '../../../services/approvalsApi'
+import { hydrateExamTimetablesFromApi } from '../../Principal/ExaminationTimetable/examinationTimetableData'
 
 const ExamApprovals = () => {
     const [fromDate, setFromDate] = useState(new Date())
@@ -20,7 +22,17 @@ const ExamApprovals = () => {
     const [selectedEntry, setSelectedEntry] = useState(null)
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
-    const [approvals, setApprovals] = useState(() => [...EXAM_TIMETABLE_APPROVALS])
+    const [approvals, setApprovals] = useState([])
+
+    const reload = () => {
+        hydrateExamTimetablesFromApi()
+            .then((rows) => setApprovals(rows))
+            .catch((err) => toast.error(err.message || 'Could not load exam schedules.'))
+    }
+
+    useEffect(() => {
+        reload()
+    }, [])
 
     const filteredApprovals = useMemo(() => {
         const query = search.trim().toLowerCase()
@@ -34,14 +46,19 @@ const ExamApprovals = () => {
         })
     }, [approvals, search, statusFilter])
 
-    const handleApprove = (id) => {
-        setApprovals((prev) =>
-            prev.map((item) =>
-                item.id === id
-                    ? { ...item, approvalStatus: 'Approved', rejectionReason: '' }
-                    : item,
-            ),
-        )
+    const handleApprove = async (id) => {
+        const item = approvals.find((row) => row.id === id)
+        if (!item?.approvalId) {
+            toast.error('This exam is not waiting for a decision.')
+            return
+        }
+        try {
+            await decideApprovalApi(item.approvalId, { decision: 'approve', comment: '' })
+            toast.success('Exam schedule approved.')
+            reload()
+        } catch (err) {
+            toast.error(err.message || 'Could not approve this exam.')
+        }
     }
 
     const openDenyModal = (entry) => {
@@ -49,17 +66,20 @@ const ExamApprovals = () => {
         setDenyModal(true)
     }
 
-    const handleDenyConfirm = (reason) => {
-        if (!selectedEntry) return
-        setApprovals((prev) =>
-            prev.map((item) =>
-                item.id === selectedEntry.id
-                    ? { ...item, approvalStatus: 'Denied', rejectionReason: reason }
-                    : item,
-            ),
-        )
-        setDenyModal(false)
-        setSelectedEntry(null)
+    const handleDenyConfirm = async (reason) => {
+        if (!selectedEntry?.approvalId) {
+            toast.error('This exam is not waiting for a decision.')
+            return
+        }
+        try {
+            await decideApprovalApi(selectedEntry.approvalId, { decision: 'deny', comment: reason || '' })
+            toast.success('Exam schedule denied.')
+            setDenyModal(false)
+            setSelectedEntry(null)
+            reload()
+        } catch (err) {
+            toast.error(err.message || 'Could not deny this exam.')
+        }
     }
 
     const clearFilters = () => {
@@ -79,7 +99,7 @@ const ExamApprovals = () => {
                         Clear Filters
                     </button>
                     <p className='text-sm text-[#667085]'>
-                        Examination timetables submitted by the Principal for Director approval.
+                        Examination timetables submitted by a Teacher, Coordinator or Principal for Director approval.
                     </p>
                 </div>
                 <div className='grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:mt-6 mt-2'>

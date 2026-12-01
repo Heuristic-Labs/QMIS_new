@@ -1,6 +1,7 @@
 import { getClasses, getSections, getSectionsForClass, getSubjects } from '../../../Common/RBAC/academicsCatalogData'
 import { getTeacherNames } from '../TeacherAllocation/teacherAllocationData'
 import { getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
+import { canUseExamsApi, createExamApi, listExamsApi, submitExamApi } from '../../../services/examsApi'
 import { liveArray } from '../../../Common/RBAC/liveArray'
 
 const STORAGE_KEY = 'principal-examination-timetables'
@@ -10,6 +11,22 @@ export const CREATE_ROUTE = '/principal/create-examination-timetable'
 export const EDIT_ROUTE = (id) => `/principal/edit-examination-timetable/${id}`
 
 export const getExamTimetableRoutes = (pathname = '') => {
+    if (String(pathname).startsWith('/teacher')) {
+        return {
+            listPath: '/teacher/student-evaluation/exam-schedule',
+            createPath: '/teacher/student-evaluation/exam-schedule/create',
+            editPath: (id) => `/teacher/student-evaluation/exam-schedule`,
+            canEdit: true,
+        }
+    }
+    if (String(pathname).startsWith('/coordinator')) {
+        return {
+            listPath: '/coordinator/student-evaluation/exam-schedule',
+            createPath: '/coordinator/student-evaluation/exam-schedule/create',
+            editPath: (id) => `/coordinator/student-evaluation/exam-schedule`,
+            canEdit: true,
+        }
+    }
     if (String(pathname).startsWith('/director')) {
         return {
             listPath: '/director/examination-approvals',
@@ -148,9 +165,58 @@ export const mapExamApiToTimetableRecord = (exam) => {
         endDate: exam.endDate || exam.end_date || '',
         createdDate: '',
         approvalStatus,
+        approvalId: exam.approvalId || exam.approval_id || null,
         timelines: Array.isArray(exam.timelines) ? exam.timelines : [],
         source: 'api',
     }
+}
+
+const toIsoDate = (value) => {
+    if (!value) return ''
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        const month = String(value.getMonth() + 1).padStart(2, '0')
+        const day = String(value.getDate()).padStart(2, '0')
+        return `${value.getFullYear()}-${month}-${day}`
+    }
+    const text = String(value).trim()
+    const dmy = text.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/)
+    if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`
+    return text.slice(0, 10)
+}
+
+/** Replace the browser copy with the campus exam schedules. */
+export async function hydrateExamTimetablesFromApi() {
+    if (!canUseExamsApi()) return getExamTimetables()
+    const rows = await listExamsApi()
+    const mapped = (Array.isArray(rows) ? rows : []).map(mapExamApiToTimetableRecord)
+    saveExamTimetables(mapped)
+    return mapped
+}
+
+/** Create the exam on the server and submit it for Director approval. */
+export async function createCampusExamTimetable(form) {
+    const className = String(form.className || '').trim()
+    const created = await createExamApi({
+        name: form.examName,
+        examType: form.examType || 'MIDTERM',
+        className: /^grade\b/i.test(className) || !/^\d/.test(className) ? className : `Grade ${className}`,
+        section: form.section || '',
+        teacherName: form.teacherName || '',
+        academicYear: form.academicYear || '',
+        startDate: toIsoDate(form.startDate),
+        endDate: toIsoDate(form.endDate),
+        timelines: (form.timelines || [])
+            .filter((row) => row && row.day && row.subject && row.startTime && row.endTime)
+            .map((row) => ({
+                day: row.day,
+                subject: row.subject,
+                examDate: toIsoDate(row.examDate || form.startDate),
+                startTime: row.startTime,
+                endTime: row.endTime,
+            })),
+    })
+    await submitExamApi(created.id)
+    return created
 }
 
 export const getExamTimetables = () => {

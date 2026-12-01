@@ -1,7 +1,10 @@
 import React from 'react'
 import { Navigate, Route, Routes as ReactRoutes } from 'react-router-dom'
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
-import ReportCardGenerator from '../Common/Academic/ReportCardGenerator'
+import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
+import LiveClassAttendance from '../Pages/Teacher/Attendance/LiveClassAttendance'
+import CoordinatorGradeBands from '../Pages/Principal/CoordinatorGradeBands/CoordinatorGradeBands'
+import { PlacementRoutes } from './placementRoutes'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
 import AdmissionList from '../Pages/Admin/FrontOffice/AdminssionList/AdminssionList'
 import AdmissionEnquiry from '../Pages/Admin/FrontOffice/AdmissionEnquiry/AdmissionEnquiry'
@@ -13,7 +16,6 @@ import LibrarianList from '../Pages/Admin/FrontOffice/LibrarianList/LibrarianLis
 import AddLibrarian from '../Pages/Admin/FrontOffice/LibrarianList/AddLibrarian'
 import DriverList from '../Pages/Admin/FrontOffice/DriverList/DriverList'
 import AddDriverList from '../Pages/Admin/FrontOffice/DriverList/AddDriverList'
-import StudentsList from '../Pages/Admin/Attendance/Students/StudentsList'
 import EmployeesList from '../Pages/Admin/Attendance/Employees/EmployeesList'
 import ClassDetails from '../Pages/Admin/Class/ClassDetails/ClassDetails'
 import AddClassDetails from '../Pages/Admin/Class/ClassDetails/AddClassDetails'
@@ -105,7 +107,7 @@ const AdminRoutes = () => {
             <Route path="/admin/front-office/add-driver" element={<AddDriverList />} />
 
             {/* Attendance */}
-            <Route path="/admin/attendance/students-list" element={<StudentsList />} />
+            <Route path="/admin/attendance/students-list" element={<LiveClassAttendance />} />
             <Route path="/admin/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             <Route path="/admin/attendance/employees-list" element={<AttendanceAndLeaveWorkspace defaultTab="records" />} />
             <Route path="/admin/attendance/leave-request-list" element={<Navigate to='/admin/leave-request/my-requests' replace />} />
@@ -128,7 +130,13 @@ const AdminRoutes = () => {
             <Route path="/admin/class/add-timetable" element={<AddTimeTable />} />
             <Route path="/admin/class/subjects" element={<Subjects />} />
             <Route path="/admin/class/add-subjects" element={<AddSubjects />} />
-            <Route path="/admin/student-evaluation/report-cards" element={<ReportCardGenerator />} />
+            <Route path="/admin/student-evaluation/report-cards" element={<ReportCardsPage />} />
+            <Route path="/admin/academic/coordinator-grade-bands" element={<CoordinatorGradeBands />} />
+            {PlacementRoutes({
+                basePath: '/admin/student-placement',
+                title: 'Student section assignment',
+                subtitle: 'Place any enrolled student in a section. Roll number is automatic.',
+            })}
 
             {/* Library Details */}
             <Route path="/admin/library-details/book-list" element={<BookList />} />

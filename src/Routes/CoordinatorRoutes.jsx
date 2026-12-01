@@ -5,8 +5,14 @@ import CentralActivitiesWorkspace from '../Common/Activities/CentralActivitiesWo
 import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
 import Dashboard from '../Pages/Coordinator/Dashboard/Dashboard'
 import MyAttendance from '../Pages/Coordinator/Attendance/MyAttendance'
-import ClassAttendance from '../Pages/Coordinator/Attendance/ClassAttendance'
-import ClassRoutine from '../Pages/Coordinator/ClassRoutine/ClassRoutine'
+import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetableList'
+import CreateClassTimetable from '../Pages/Principal/ClassTimetable/CreateClassTimetable'
+import CoordinatorGradeBands from '../Pages/Principal/CoordinatorGradeBands/CoordinatorGradeBands'
+import PendingPlacementList from '../Pages/Coordinator/StudentPlacement/PendingPlacementList'
+import PlaceStudent from '../Pages/Coordinator/StudentPlacement/PlaceStudent'
+import PromoteStudents from '../Pages/Coordinator/StudentPlacement/PromoteStudents'
+import LiveClassAttendance from '../Pages/Teacher/Attendance/LiveClassAttendance'
+import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import ExtraClass from '../Pages/Coordinator/ExtraClass/ExtraClass'
 import { BiometricAttendancePage, ExamTypesPage, MyProfilePage, StudentAnalyticsPage } from '../Common/demoDomain/DemoScreens'
 import AddExtraClass from '../Pages/Coordinator/ExtraClass/AddExtraClass'
@@ -37,7 +43,6 @@ import ViewSampleQuestion from '../Pages/Coordinator/StudentDeliverables/SampleQ
 import UnitTests from '../Pages/Coordinator/UnitTests/UnitTests'
 import AddUnitTest from '../Pages/Coordinator/UnitTests/AddUnitTest'
 import ViewUnitTest from '../Pages/Coordinator/UnitTests/ViewUnitTest'
-import ReportCardGenerator from '../Common/Academic/ReportCardGenerator'
 import EscalationList from '../Pages/Coordinator/EscalationManagement/EscalationList'
 import AddEscalation from '../Pages/Coordinator/EscalationManagement/AddEscalation'
 import ViewEscalation from '../Pages/Coordinator/EscalationManagement/ViewEscalation'
@@ -53,11 +58,11 @@ import ViewAnnouncement from '../Pages/Coordinator/Announcement/ViewAnnouncement
 import MarkEntry from '../Pages/Coordinator/StudentEvaluation/MarkEntry/MarkEntry'
 import CoordinatorMarkEntryApproval from '../Pages/Coordinator/StudentEvaluation/MarkEntryApproval/CoordinatorMarkEntryApproval'
 import CoordinatorMarkEntryReview from '../Pages/Coordinator/StudentEvaluation/MarkEntryApproval/CoordinatorMarkEntryReview'
-import ExamSchedule from '../Pages/Coordinator/StudentEvaluation/ExamSchedule/ExamSchedule'
+import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
+import CreateExaminationTimetable from '../Pages/Principal/ExaminationTimetable/CreateExaminationTimetable'
 import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecognitionPage'
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'
 import { StudentStarRatingsRoutes } from '../Common/StudentStarRatings/StudentStarRatingsRoutes'
-import UnavailableWorkflowPage from '../Common/ui/UnavailableWorkflowPage'
 
 const CoordinatorRoutes = () => {
     return (
@@ -68,8 +73,11 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/attendance-history" element={<Navigate to="/coordinator/attendance/my-attendance" replace />} />
             <Route path="/coordinator/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             <Route path="/coordinator/attendance/my-attendance" element={<AttendanceAndLeaveWorkspace defaultTab="records" />} />
-            <Route path="/coordinator/attendance/class-attendance" element={<ClassAttendance />} />
-            <Route path="/coordinator/class/class-routine" element={<ClassRoutine />} />
+            <Route path="/coordinator/attendance/class-attendance" element={<LiveClassAttendance />} />
+            <Route path="/coordinator/class/class-routine" element={<ClassTimetableList />} />
+            <Route path="/coordinator/class/class-timetable" element={<ClassTimetableList />} />
+            <Route path="/coordinator/class/create-class-timetable" element={<CreateClassTimetable />} />
+            <Route path="/coordinator/class/edit-class-timetable/:id" element={<ClassTimetableList />} />
             <Route path="/coordinator/class/extra-class" element={<ExtraClass />} />
             <Route path="/coordinator/class/extra-class/add" element={<AddExtraClass />} />
             <Route path="/coordinator/class/extra-class/view/:id" element={<ViewExtraClass />} />
@@ -98,8 +106,9 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/student-evaluation/mark-entry" element={<MarkEntry />} />
             <Route path="/coordinator/student-evaluation/mark-entry-approval" element={<CoordinatorMarkEntryApproval />} />
             <Route path="/coordinator/student-evaluation/mark-entry-approval/review/:contextKey" element={<CoordinatorMarkEntryReview />} />
-            <Route path="/coordinator/student-evaluation/exam-schedule" element={<ExamSchedule />} />
-            <Route path="/coordinator/student-evaluation/report-cards" element={<ReportCardGenerator />} />
+            <Route path="/coordinator/student-evaluation/exam-schedule" element={<ExaminationTimetableList />} />
+            <Route path="/coordinator/student-evaluation/exam-schedule/create" element={<CreateExaminationTimetable />} />
+            <Route path="/coordinator/student-evaluation/report-cards" element={<ReportCardsPage />} />
             <Route path="/coordinator/star-ratings" element={<EnterpriseRecognitionPage view="som" defaultDomain="academic" />} />
             <Route path="/coordinator/user-management/students-list" element={<StudentsList />} />
             <Route path="/coordinator/user-management/students-list/view/:id" element={<ViewStudent />} />
@@ -115,8 +124,13 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/lesson-plan-approval/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />
             <Route path="/coordinator/lesson-plan/my-lesson-plan" element={<MyLessonPlan />} />
             <Route path="/coordinator/lesson-plan/my-lesson-plan/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />
-            <Route path="/coordinator/student-allocation" element={<UnavailableWorkflowPage title="Student allocation" />} />
-            <Route path="/coordinator/student-allocation/allocate/:id" element={<UnavailableWorkflowPage title="Allocate student" />} />
+            <Route path="/coordinator/academic/coordinator-grade-bands" element={<CoordinatorGradeBands />} />
+            <Route path="/coordinator/student-placement" element={<PendingPlacementList basePath="/coordinator/student-placement" title="Section assignment" subtitle="Assign enrolled students in your grade band to a section. Roll number is assigned automatically." />} />
+            <Route path="/coordinator/student-placement/place/:id" element={<PlaceStudent basePath="/coordinator/student-placement" />} />
+            <Route path="/coordinator/student-placement/promote" element={<PromoteStudents basePath="/coordinator/student-placement" />} />
+            <Route path="/coordinator/student-allocation" element={<PendingPlacementList basePath="/coordinator/student-placement" title="Section assignment" subtitle="Assign enrolled students in your grade band to a section. Roll number is assigned automatically." />} />
+            <Route path="/coordinator/student-allocation/place/:id" element={<PlaceStudent basePath="/coordinator/student-placement" />} />
+            <Route path="/coordinator/student-allocation/promote" element={<PromoteStudents basePath="/coordinator/student-placement" />} />
             {TaskManagementRoutes({ basePath: '/coordinator' })}
             {StudentStarRatingsRoutes({ basePath: '/coordinator' })}
             <Route path="/coordinator/communication" element={<Navigate to="/coordinator/communication/inbox" replace />} />

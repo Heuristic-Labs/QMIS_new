@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar } from 'lucide-react'
@@ -13,9 +13,10 @@ import {
     ROUTE_BASE,
     SECTIONS,
     TEACHERS,
-    addExamTimetable,
+    createCampusExamTimetable,
     defaultExamTimetableForm,
     generateExamId,
+    getExamTimetableRoutes,
 } from './examinationTimetableData'
 
 const inputClass =
@@ -26,6 +27,8 @@ const selectClass =
 
 const CreateExaminationTimetable = () => {
     const navigate = useNavigate()
+    const location = useLocation()
+    const listPath = getExamTimetableRoutes(location.pathname).listPath || ROUTE_BASE
     useClassCatalogVersion()
     useTeacherRoster()
     const [form, setForm] = useState(() => ({
@@ -50,14 +53,14 @@ const CreateExaminationTimetable = () => {
         return nextErrors.length === 0
     }
 
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
         if (!validate()) return
         try {
-            addExamTimetable(form)
-            toast.success('Examination timetable created successfully!')
-            navigate(ROUTE_BASE)
+            await createCampusExamTimetable(form)
+            toast.success('Examination timetable submitted for Director approval.')
+            navigate(listPath)
         } catch (err) {
-            toast.error('Failed to create examination timetable: ' + err.message)
+            toast.error(err.message || 'Failed to create examination timetable.')
         }
     }
 
@@ -176,7 +179,7 @@ const CreateExaminationTimetable = () => {
             <div className='flex sm:justify-end justify-center gap-x-4 mt-6'>
                 <button
                     type='button'
-                    onClick={() => navigate(ROUTE_BASE)}
+                    onClick={() => navigate(listPath)}
                     className='bg-white text-[#515DEF] text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:bg-[#515DEF] hover:text-white hover:border-[#515DEF] transition-all duration-200 cursor-pointer md:w-auto w-full'
                 >
                     Discard Changes

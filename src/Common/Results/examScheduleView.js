@@ -29,6 +29,24 @@ export const inDateRange = (value, from, to) => {
     return (!start || date >= start) && (!end || date <= end)
 }
 
+/** Director-approved exams for one child's class. */
+export const filterPortalExams = (records, { className, section, search, fromDate, toDate } = {}) => {
+    const key = classKeyOf(className)
+    const query = String(search || '').trim().toLowerCase()
+    return (Array.isArray(records) ? records : []).filter((record) => {
+        const approval = String(record.approvalStatus || record.status || '').toLowerCase()
+        if (approval !== 'approved' && approval !== 'published') return false
+        if (key && classKeyOf(record.className) !== key) return false
+        if (section && record.section && String(record.section).toLowerCase() !== String(section).toLowerCase()) return false
+        if (!inDateRange(record.startDate, fromDate, toDate)) return false
+        if (query) {
+            const haystack = `${record.examId || record.id || ''} ${record.examName || record.name || ''} ${record.teacherName || ''}`.toLowerCase()
+            if (!haystack.includes(query)) return false
+        }
+        return true
+    })
+}
+
 /** Approved server exams for the active child's class, earliest first. */
 export const examRowsForStudent = (exams, studentClass) => {
     const key = classKeyOf(studentClass)

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useParams } from 'react-router-dom'
 import { ChevronRight, Download, Eye, Plus, EllipsisIcon } from 'lucide-react'
 import EditRequestModal from '../../../Common/CommonComponents/EditRequestModal'
 import DeleteRequestModal from '../../../Common/CommonComponents/DeleteRequestModal'
@@ -26,6 +26,7 @@ const ClassTimetableList = () => {
     const { role } = useAuth()
     const canDelete = canRoleDelete(role)
     const location = useLocation()
+    const { id: editId } = useParams()
     const routes = getTimetableRoutes(location.pathname)
     const [records, setRecords] = useState(() => getClassTimetables())
     const [changes, setChanges] = useState(() => getTimetableChangeRequests())
@@ -48,9 +49,15 @@ const ClassTimetableList = () => {
             setChanges(getTimetableChangeRequests())
         }
         window.addEventListener(CLASS_TIMETABLES_UPDATED_EVENT, refresh)
-        hydrateClassTimetablesFromApi().catch(() => {})
+        hydrateClassTimetablesFromApi()
+            .then(() => {
+                if (!editId) return
+                const match = getClassTimetables().find((row) => String(row.id) === String(editId))
+                if (match) setRecordToEdit(match)
+            })
+            .catch(() => {})
         return () => window.removeEventListener(CLASS_TIMETABLES_UPDATED_EVENT, refresh)
-    }, [])
+    }, [editId])
 
     const reviewChange = async (id, approved) => {
         if (!routes.canApprove) return

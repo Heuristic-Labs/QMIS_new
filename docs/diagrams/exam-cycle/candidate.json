@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Exam cycle: schedule, marks, results and promotion",
+    "quality_profile": "showcase",
+    "output": "docs/diagrams/exam-cycle/exam-cycle.html",
+    "legend": {
+      "entries": {
+        "frontend": { "label": "Teacher screen" },
+        "backend": { "label": "A step in the school system" },
+        "security": { "label": "Approval or gate" },
+        "external": { "label": "Parent and child view" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "teacher", "label": "Teacher" },
+    { "id": "campus", "label": "Coordinator & Principal" },
+    { "id": "director", "label": "Director" },
+    { "id": "family", "label": "Parent & Student" }
+  ],
+  "phases": [
+    { "id": "schedule", "label": "Schedule", "fromCol": 0, "toCol": 1 },
+    { "id": "marks", "label": "Marks and review", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "publish", "label": "Publish and year end", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": ["draft", "approve", "marks", "review", "publish", "results"],
+  "nodes": [
+    { "id": "draft", "lane": "teacher", "col": 0, "type": "frontend", "label": "Exam schedule", "sublabel": "draft, then submit" },
+    { "id": "marks", "lane": "teacher", "col": 2, "type": "frontend", "label": "Mark entry", "sublabel": "approved exam, placed students" },
+    { "id": "revise", "lane": "teacher", "col": 4, "type": "backend", "label": "Revise", "sublabel": "new version v+1", "tag": "after denial" },
+    { "id": "review", "lane": "campus", "col": 3, "type": "security", "label": "Review", "sublabel": "Coordinator, then Principal", "tag": "approval gate" },
+    { "id": "promo", "lane": "campus", "col": 5, "type": "backend", "label": "Promotion", "sublabel": "one grade up, no approval" },
+    { "id": "approve", "lane": "director", "col": 1, "type": "security", "label": "Approve schedule", "sublabel": "Director only", "tag": "approval gate" },
+    { "id": "publish", "lane": "director", "col": 4, "type": "security", "label": "Approve and publish", "sublabel": "Director", "tag": "approval gate" },
+    { "id": "results", "lane": "family", "col": 5, "type": "external", "label": "Results", "sublabel": "parent notified, report card" }
+  ],
+  "edges": [
+    { "id": "e-submit", "from": "draft", "to": "approve", "label": "submit", "variant": "emphasis" },
+    { "id": "e-approved", "from": "approve", "to": "marks", "label": "approved", "variant": "emphasis" },
+    { "id": "e-marks", "from": "marks", "to": "review", "label": "submit marks", "variant": "emphasis" },
+    { "id": "e-forward", "from": "review", "to": "publish", "label": "forward", "variant": "emphasis" },
+    { "id": "e-published", "from": "publish", "to": "results", "label": "published", "variant": "emphasis" },
+    { "id": "e-denied", "from": "publish", "to": "revise", "label": "denied", "variant": "security", "role": "error" },
+    { "id": "e-resubmit", "from": "revise", "to": "marks", "label": "resubmit", "variant": "dashed", "role": "return" },
+    { "id": "e-yearend", "from": "results", "to": "promo", "label": "year end", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Rules the server enforces",
+      "items": [
+        "Students and parents see only Director-approved exams",
+        "Marks need an approved exam and placed students",
+        "A coordinator who submits skips their own review step",
+        "A denied batch is frozen; the teacher makes a new version",
+        "After publishing, an edit needs a correction request: Principal, then Director"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Not connected on the screens yet",
+      "items": [
+        "Mark entry and mark approval screens save in the browser only",
+        "The live report card page is not mounted on a route",
+        "Promotion screens are not mounted; Pre-KG, LKG and UKG cannot be promoted"
+      ]
+    }
+  ]
+}

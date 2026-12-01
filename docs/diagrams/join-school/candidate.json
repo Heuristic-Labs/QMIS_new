@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Joining the school: enquiry to first timetable",
+    "quality_profile": "showcase",
+    "output": "docs/diagrams/join-school/join-school.html",
+    "legend": {
+      "entries": {
+        "frontend": { "label": "Where it starts" },
+        "backend": { "label": "A step in the school system" },
+        "security": { "label": "Approval or gate" },
+        "external": { "label": "Parent and child view" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "front", "label": "Front Office" },
+    { "id": "family", "label": "Parent & Student" },
+    { "id": "accounts", "label": "Accounts" },
+    { "id": "campus", "label": "Coordinator & Principal" }
+  ],
+  "phases": [
+    { "id": "admit", "label": "Admit", "fromCol": 0, "toCol": 1 },
+    { "id": "enroll", "label": "Fee gate and enroll", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "join", "label": "Join a class", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "mainPath": ["enquiry", "admission", "feegate", "enroll", "placement", "setup", "child"],
+  "nodes": [
+    { "id": "enquiry", "lane": "front", "col": 0, "type": "frontend", "label": "Enquiry", "sublabel": "AE-xxxx, Active" },
+    { "id": "admission", "lane": "front", "col": 1, "type": "backend", "label": "Admission", "sublabel": "ADM-xxxx, Active" },
+    { "id": "enroll", "lane": "front", "col": 3, "type": "backend", "label": "Enroll", "sublabel": "student, guardian, logins" },
+    { "id": "parent", "lane": "family", "col": 4, "type": "external", "label": "Parent login", "sublabel": "linked to the child" },
+    { "id": "child", "lane": "family", "col": 5, "type": "external", "label": "Child in class", "sublabel": "sees approved timetable only" },
+    { "id": "feegate", "lane": "accounts", "col": 2, "type": "security", "label": "Fee gate", "sublabel": "paid, waived or receipted", "tag": "blocks enroll" },
+    { "id": "collect", "lane": "accounts", "col": 3, "type": "backend", "label": "Collect or waive", "sublabel": "Account Head" },
+    { "id": "placement", "lane": "campus", "col": 4, "type": "backend", "label": "Placement", "sublabel": "section, roll no., capacity", "tag": "grade band" },
+    { "id": "setup", "lane": "campus", "col": 5, "type": "security", "label": "Teachers and timetable", "sublabel": "Principal approves", "tag": "approval gate" }
+  ],
+  "edges": [
+    { "id": "e-convert", "from": "enquiry", "to": "admission", "label": "convert", "variant": "emphasis" },
+    { "id": "e-request", "from": "admission", "to": "feegate", "label": "enroll request", "variant": "emphasis" },
+    { "id": "e-cleared", "from": "feegate", "to": "enroll", "label": "cleared", "variant": "emphasis" },
+    { "id": "e-notcleared", "from": "feegate", "to": "collect", "label": "not cleared", "variant": "security", "role": "branch" },
+    { "id": "e-logins", "from": "enroll", "to": "parent", "label": "creates", "variant": "default" },
+    { "id": "e-pending", "from": "enroll", "to": "placement", "label": "placement pending", "variant": "emphasis" },
+    { "id": "e-placed", "from": "placement", "to": "setup", "label": "placed", "variant": "emphasis" },
+    { "id": "e-approved", "from": "setup", "to": "child", "label": "approved only", "variant": "emphasis" },
+    { "id": "e-views", "from": "parent", "to": "child", "label": "views", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Gates the server enforces",
+      "items": [
+        "Enroll is refused until the registration fee is zero, waived, or has a verified receipt",
+        "Placement checks the coordinator's grade band and the section's capacity",
+        "Students and parents only ever see an Approved timetable"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Not reachable from the screens yet",
+      "items": [
+        "Placement and grade-band screens are not mounted on any route",
+        "The Principal allocation approval page saves in the browser only",
+        "Parent login: one parent can be linked to several children"
+      ]
+    }
+  ]
+}

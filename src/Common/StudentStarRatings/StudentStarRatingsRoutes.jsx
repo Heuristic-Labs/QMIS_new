@@ -7,7 +7,7 @@ import SomMatrixPage from './SomMatrixPage'
 export const StudentStarRatingsRoutes = ({ basePath }) => (
     <>
         <Route path={`${basePath}/star-ratings`} element={<EnterpriseRecognitionPage view="som" defaultDomain="academic" />} />
-        <Route path={`${basePath}/star-ratings/som-matrix`} element={<EnterpriseRecognitionPage view="som" defaultDomain="academic" />} />
+        <Route path={`${basePath}/star-ratings/som-matrix`} element={<SomMatrixPage />} />
         <Route path={`${basePath}/star-ratings/star-of-month`} element={<EnterpriseRecognitionPage view="som" defaultDomain="academic" />} />
         <Route path={`${basePath}/star-ratings/star-of-year`} element={<EnterpriseRecognitionPage view="soy" defaultDomain="academic" />} />
         <Route path={`${basePath}/star-ratings/add-ratings`} element={<AddRatings />} />

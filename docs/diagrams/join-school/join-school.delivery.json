@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "d0214118-13a0-4cd3-92fe-05f31f61f511",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\karan\\irul\\docs\\diagrams\\join-school\\candidate.json",
+  "output": "C:\\karan\\irul\\docs\\diagrams\\join-school\\join-school.html",
+  "specification": {
+    "sha256": "8c468669fc8ec74004d172f92261d50e0b70d201f854568aa16aa86eb71fb8ef",
+    "bytes": 4170
+  },
+  "artifact": {
+    "sha256": "b699c276dcbacc2bad800d81beec6dbb7426d299f1a1d2687671e0458b63cf80",
+    "bytes": 823619
+  }
+}

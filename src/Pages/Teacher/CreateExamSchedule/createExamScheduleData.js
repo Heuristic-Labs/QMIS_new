@@ -333,7 +333,7 @@ export const addExamSchedule = async (payload) => {
             const message = String(err?.message || '')
             if (/403|forbidden|permission|not allowed/i.test(message)) {
                 throw new Error(
-                    'Teachers cannot create the official examination timetable. Ask the Principal or Coordinator (exams.write).',
+                    'You do not have permission to create an examination timetable.',
                 )
             }
             throw err

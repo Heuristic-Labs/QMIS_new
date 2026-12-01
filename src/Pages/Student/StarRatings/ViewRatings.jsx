@@ -1,18 +1,11 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Star } from 'lucide-react'
 import mo_user from '../../../assets/images/no-profile.png'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
 import { formatGradeSection } from '../studentPortalConfig'
+import { hydrateSomRatingsFromApi } from '../../../Common/StudentStarRatings/studentStarRatingsData'
 
 const MAX_STARS = 3
-
-const MOCK_RATING = {
-    month: 'June 2025',
-    academicYear: '2025-2026',
-    ratedBy: 'Mrs. Priya Nair',
-    rating: 2,
-    remarks: 'Good attendance and consistent participation in class activities.',
-}
 
 const StarRatingDisplay = ({ rating, size = 24 }) => {
     const clampedRating = Math.min(Math.max(rating, 0), MAX_STARS)
@@ -49,11 +42,28 @@ const InfoField = ({ label, value }) => (
 
 const ViewRatings = () => {
     const { activeStudent } = useActiveStudent()
-    const rating = MOCK_RATING
+    const [rating, setRating] = useState(null)
+    useEffect(() => {
+        let cancelled = false
+        hydrateSomRatingsFromApi()
+            .then((rows) => {
+                if (cancelled) return
+                const mine = (rows || []).filter((row) => (
+                    !activeStudent?.id || String(row.studentId) === String(activeStudent.id)
+                ))
+                setRating(mine[0] || null)
+            })
+            .catch(() => {
+                if (!cancelled) setRating(null)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [activeStudent?.id])
     const student = {
         name: activeStudent.name,
         classSection: formatGradeSection(activeStudent),
-        classTeacher: 'Mrs. Priya Nair',
+        classTeacher: rating?.ratedByRole || 'Class teacher',
         rollNumber: activeStudent.rollNumber,
     }
 
@@ -91,22 +101,26 @@ const ViewRatings = () => {
                     Your monthly star rating on a 1–3 scale.
                 </p>
 
-                <div className='border border-[#EDEEF5] rounded-xl p-6 max-w-2xl'>
-                    <div className='grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6'>
-                        <InfoField label='Month' value={rating.month} />
-                        <InfoField label='Academic Year' value={rating.academicYear} />
-                        <InfoField label='Rated By' value={rating.ratedBy} />
-                    </div>
+                {rating ? (
+                    <div className='border border-[#EDEEF5] rounded-xl p-6 max-w-2xl'>
+                        <div className='grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6'>
+                            <InfoField label='Month' value={rating.month} />
+                            <InfoField label='Academic Year' value={rating.academicYear} />
+                            <InfoField label='Rated By' value={rating.ratedByRole || 'Teacher'} />
+                        </div>
 
-                    <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 py-4 border-t border-[#f2f4f7]'>
-                        <span className='text-base font-medium text-[#808080]'>Rating (1–3)</span>
-                        <StarRatingDisplay rating={rating.rating} />
-                    </div>
+                        <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 py-4 border-t border-[#f2f4f7]'>
+                            <span className='text-base font-medium text-[#808080]'>Rating (1–3)</span>
+                            <StarRatingDisplay rating={rating.rating} />
+                        </div>
 
-                    <div className='pt-4 border-t border-[#f2f4f7]'>
-                        <InfoField label='Remarks' value={rating.remarks} />
+                        <div className='pt-4 border-t border-[#f2f4f7]'>
+                            <InfoField label='Remarks' value={rating.description || '—'} />
+                        </div>
                     </div>
-                </div>
+                ) : (
+                    <p className='text-sm text-[#667085]'>No star rating has been recorded for this student yet.</p>
+                )}
             </div>
         </section>
     )

@@ -64,7 +64,8 @@ const PromoteStudents = ({ basePath = '/coordinator/student-placement' }) => {
     const canPromote = Boolean(
         selectedId
         && promoteOpts?.classId
-        && promoteOpts?.nextGrade
+        && promoteOpts?.className
+        && !promoteOpts?.message
         && targetSectionId,
     )
 
@@ -155,9 +156,9 @@ const PromoteStudents = ({ basePath = '/coordinator/student-placement' }) => {
                             }
                             className='mt-2 text-sm border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-[#F5F5F5]'
                         />
-                        {promoteOpts?.currentGrade != null && promoteOpts?.nextGrade != null && (
+                        {promoteOpts?.className && !promoteOpts?.message && (
                             <p className='text-sm text-[#515DEF] mt-2'>
-                                Grade {promoteOpts.currentGrade} → Grade {promoteOpts.nextGrade}
+                                {promoteOpts.currentClassName} → {promoteOpts.className}
                             </p>
                         )}
                     </div>

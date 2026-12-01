@@ -4,38 +4,39 @@ import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
 import ExamTimeTableModal from '../../Teacher/CreateExamSchedule/Components/ExamTimeTableModal'
-import { getExamSchedules } from '../../Teacher/CreateExamSchedule/createExamScheduleData'
-
-const STUDENT_CLASS = '10'
-const STUDENT_SECTION = 'A'
+import { loadMergedExamRecords } from '../../../Common/ExamSchedule/examScheduleData'
+import { filterPortalExams } from '../../../Common/Results/examScheduleView'
+import { useActiveStudent } from '../../../context/ActiveStudentContext'
 
 const ExamSchedule = () => {
     const location = useLocation()
-    const [schedules, setSchedules] = useState(() => getExamSchedules())
+    const { activeStudent } = useActiveStudent()
+    const [schedules, setSchedules] = useState([])
     const [fromDate, setFromDate] = useState(null)
     const [toDate, setToDate] = useState(null)
     const [search, setSearch] = useState('')
     const [timeTableModal, setTimeTableModal] = useState(null)
 
     useEffect(() => {
-        setSchedules(getExamSchedules())
+        let cancelled = false
+        loadMergedExamRecords().then((rows) => {
+            if (!cancelled) setSchedules(rows)
+        })
+        return () => {
+            cancelled = true
+        }
     }, [location.pathname])
 
-    const filteredSchedules = useMemo(() => {
-        const query = search.trim().toLowerCase()
-
-        return schedules.filter((record) => {
-            if (record.approvalStatus !== 'Approved') return false
-            if (record.className !== STUDENT_CLASS || record.section !== STUDENT_SECTION) return false
-
-            if (query) {
-                const haystack = `${record.examId} ${record.examName} ${record.teacherName}`.toLowerCase()
-                if (!haystack.includes(query)) return false
-            }
-
-            return true
-        })
-    }, [schedules, search])
+    const filteredSchedules = useMemo(
+        () => filterPortalExams(schedules, {
+            className: activeStudent?.className,
+            section: activeStudent?.section,
+            search,
+            fromDate,
+            toDate,
+        }),
+        [schedules, search, fromDate, toDate, activeStudent],
+    )
 
     return (
         <section>

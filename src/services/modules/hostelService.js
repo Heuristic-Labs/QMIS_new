@@ -7,6 +7,16 @@
 import { apiClient } from '../api/apiClient.js';
 import { validateRequired } from '../models/index.js';
 import { createErrorResponse } from '../api/responseEnvelope.js';
+import { canUseOpsApi, listOpsCollectionApi, replaceOpsCollectionApi } from '../opsApi.js';
+
+const ok = (data) => ({ success: true, data, meta: null, error: null });
+
+const asList = (payload) => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.items)) return payload.items;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+};
 
 export const hostelService = {
   // ==========================================================================
@@ -14,10 +24,12 @@ export const hostelService = {
   // ==========================================================================
 
   async getBlocks(params = {}) {
+    if (canUseOpsApi()) return ok([]);
     return apiClient.get('/api/v1/hostel/blocks', { params });
   },
 
   async getRooms(params = {}) {
+    if (canUseOpsApi()) return ok([]);
     return apiClient.get('/api/v1/hostel/rooms', { params });
   },
 
@@ -30,6 +42,10 @@ export const hostelService = {
   // ==========================================================================
 
   async getEnrolments(params = {}) {
+    if (canUseOpsApi()) {
+      const rows = asList(await listOpsCollectionApi('hostel-assignments'));
+      return ok(rows);
+    }
     return apiClient.get('/api/v1/hostel/enrolments', { params });
   },
 
@@ -67,6 +83,29 @@ export const hostelService = {
       ...allocationData,
     };
 
+    if (canUseOpsApi()) {
+      const rows = asList(await listOpsCollectionApi('hostel-assignments'));
+      const record = {
+        id: `HST-${Date.now()}`,
+        status: 'Active',
+        checkInDate: new Date().toISOString().slice(0, 10),
+        ...payload,
+      };
+      await replaceOpsCollectionApi('hostel-assignments', [record, ...rows]);
+      const fee = Number(allocationData.feeAmount || allocationData.amount || 0);
+      if (fee > 0) {
+        const payments = asList(await listOpsCollectionApi('hostel-payments'));
+        await replaceOpsCollectionApi('hostel-payments', [{
+          id: `HSP-${Date.now()}`,
+          studentId,
+          amount: fee,
+          status: 'Due',
+          assignmentId: record.id,
+        }, ...payments]);
+      }
+      return ok(record);
+    }
+
     return apiClient.post('/api/v1/hostel/enrol', payload);
   },
 
@@ -74,6 +113,21 @@ export const hostelService = {
    * Vacates a student from their allocated hostel bed.
    */
   async vacateBed(enrolmentId, vacateData = {}) {
+    if (canUseOpsApi()) {
+      const rows = asList(await listOpsCollectionApi('hostel-assignments'));
+      const next = rows.map((row) => (
+        String(row.id) === String(enrolmentId)
+          ? {
+              ...row,
+              status: 'Vacated',
+              checkOutDate: vacateData.checkOutDate || new Date().toISOString().slice(0, 10),
+              vacateRemarks: vacateData.remarks || 'Standard vacation',
+            }
+          : row
+      ));
+      await replaceOpsCollectionApi('hostel-assignments', next);
+      return ok(next.find((row) => String(row.id) === String(enrolmentId)) || null);
+    }
     const enrRes = await apiClient.get(`/api/v1/hostel/enrolments/${enrolmentId}`);
     if (!enrRes.success || !enrRes.data) return enrRes;
 
