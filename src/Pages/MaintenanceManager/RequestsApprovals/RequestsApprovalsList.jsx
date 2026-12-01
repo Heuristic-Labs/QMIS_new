@@ -1,48 +1,34 @@
-import OperationsRecordRegister from '../../../Common/operations/OperationsRecordRegister'
-import { StatusBadge } from '../../../Common/ui'
-import { REQUESTS, REQUEST_TYPE_OPTIONS } from './requestsData'
+import RegisterPage from '../../../Common/demoDomain/RegisterPage'
+import { MAINT_REQUEST_KEY } from '../maintenanceOpsData'
 
-const columns = [
-    { key: 'requestId', label: 'Request', required: true },
-    {
-        key: 'title',
-        label: 'Requirement',
-        required: true,
-        render: (request) => (
-            <div>
-                <p className='font-semibold text-[var(--erp-ink)]'>{request.title}</p>
-                <p className='mt-0.5 text-xs text-[var(--erp-muted)]'>
-                    {request.requestType} · {request.budgetCategory}
-                </p>
-            </div>
-        ),
-    },
-    { key: 'amount', label: 'Amount', required: true },
-    { key: 'vendor', label: 'Proposed vendor' },
-    { key: 'priority', label: 'Priority', required: true, render: (request) => <StatusBadge status={request.priority} /> },
-    { key: 'submittedDate', label: 'Submitted' },
-    { key: 'currentStage', label: 'Current owner', required: true, render: (request) => <StatusBadge status={request.currentStage} /> },
-    { key: 'status', label: 'Decision', required: true, render: (request) => <StatusBadge status={request.status} /> },
-]
-
+/** Department requests stored in maint-requests. Empty seed so API mode never uploads sample rows. */
 const RequestsApprovalsList = () => (
-    <OperationsRecordRegister
-        rows={REQUESTS}
-        columns={columns}
-        rowKey='requestId'
-        title='Maintenance Requests & Approvals'
-        description='Submit and track campus infrastructure requisitions, vendor AMC renewals, major equipment repairs, and spares indents through Joint Director Operations and Finance.'
-        caption='Maintenance approval request register'
-        searchPlaceholder='Search request, title, vendor or budget category…'
-        integrationTitle='Maintenance approval workflow active'
-        integrationDescription='Requisitions follow the documented institutional SOP: Maintenance Manager → Joint Director Operations → Finance approval.'
-        primaryFilter={{ key: 'requestType', label: 'Request type', options: REQUEST_TYPE_OPTIONS }}
-        secondaryFilter={{ key: 'status', label: 'Decision status' }}
-        createPath='/maintenance-manager/requests-approvals/add-request'
-        createLabel='Add request'
-        viewPath={(request) => `/maintenance-manager/requests-approvals/view-request/${request.requestId}`}
+    <RegisterPage
+        title="Maintenance requests"
+        description="Saved to the campus maint-requests collection. A failed save stays on this form and does not count as submitted."
+        storageKey={MAINT_REQUEST_KEY}
+        seed={[]}
+        idPrefix="MRQ-2026-"
+        statusKey="status"
+        columns={[
+            { key: 'id', label: 'Request' },
+            { key: 'requestType', label: 'Type' },
+            { key: 'item', label: 'Item' },
+            { key: 'quantity', label: 'Qty' },
+            { key: 'status', label: 'Status' },
+            { key: 'requestedBy', label: 'Requested by' },
+        ]}
+        fields={[
+            { key: 'requestType', label: 'Request type', type: 'select', options: ['Store Issue', 'Repair', 'Purchase', 'Other'], required: true },
+            { key: 'item', label: 'Item', required: true },
+            { key: 'quantity', label: 'Quantity', type: 'number', required: true },
+            { key: 'requestedBy', label: 'Requested by' },
+            { key: 'department', label: 'Department' },
+            { key: 'approver', label: 'Approver' },
+            { key: 'status', label: 'Status', type: 'select', options: ['Pending', 'Submitted', 'Approved', 'Rejected'] },
+            { key: 'remarks', label: 'Remarks', type: 'textarea' },
+        ]}
     />
 )
 
 export default RequestsApprovalsList
-

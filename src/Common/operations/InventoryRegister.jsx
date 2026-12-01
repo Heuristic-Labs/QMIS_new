@@ -17,6 +17,7 @@ const InventoryRegister = ({
     categories = [],
     createPath = '',
     createPending = false,
+    connected = false,
     viewPath,
 }) => {
     const [query, setQuery] = useState('')
@@ -52,12 +53,14 @@ const InventoryRegister = ({
             <div className='rounded-2xl bg-white p-4 shadow-md sm:p-5'>
                 <h2 className='text-xl font-semibold text-[var(--erp-ink)]'>{title}</h2>
                 <p className='mt-1 text-sm text-[var(--erp-slate)]'>{description || 'Review quantity, reorder thresholds, ownership and stock state before requesting a movement.'}</p>
-                <IntegrationNotice
-                    state='demo'
-                    className='mt-4'
-                    title='Inventory service not connected'
-                    description='These records are frontend reference data. Production quantities, valuation, reservations, batches and adjustments must come from the inventory API with an immutable movement ledger.'
-                />
+                {!connected && (
+                    <IntegrationNotice
+                        state='demo'
+                        className='mt-4'
+                        title='Inventory service not connected'
+                        description='These records are frontend reference data. Production quantities, valuation, reservations, batches and adjustments must come from the inventory API with an immutable movement ledger.'
+                    />
+                )}
             </div>
 
             <div className='overflow-hidden rounded-2xl bg-white shadow-md'>
@@ -114,7 +117,7 @@ const InventoryRegister = ({
                     ) : undefined}
                 />
             </div>
-            <p className='px-1 text-xs text-[var(--erp-muted)]'>Showing {visibleRecords.length} of {records.length} items. Authoritative stock changes are intentionally unavailable until the backend service is connected.</p>
+            <p className='px-1 text-xs text-[var(--erp-muted)]'>Showing {visibleRecords.length} of {records.length} items. {connected ? 'Stock changes from this page are saved to the campus inventory collection. A rejected save is not applied.' : 'Authoritative stock changes are unavailable until the inventory collection is connected.'}</p>
         </section>
     )
 }

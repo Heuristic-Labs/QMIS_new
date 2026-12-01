@@ -27,7 +27,7 @@ const AuditExecutionContract = ({ header, sections, responses, observations, aud
                     <ContractLine icon={<ShieldAlert aria-hidden='true' size={18} />} title='Evidence and finding policy'>Every non-conforming check needs a comment, evidence, finding title and description, accountable owner, due date, and submitted finding record.</ContractLine>
                 </div>
                 <div className='border-t border-[var(--erp-line)] bg-[var(--erp-canvas)] p-4 sm:p-6 xl:border-l xl:border-t-0'>
-                    <IntegrationNotice state='demo' title='Browser audit draft' description='Responses and evidence filenames are browser-stored demonstration data. Authoritative evidence files, immutable audit logs, assignment notifications and reviewer verification require backend services.' />
+                    <IntegrationNotice state='connected' title='Campus execute-draft collection' description='The checklist is a template until Save Draft is confirmed. A rejected save is not recorded. Evidence file upload and a reviewer decision are separate services.' />
                     <dl className='mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm'><div><dt className='text-xs text-[var(--erp-muted)]'>Checklist sections</dt><dd className='mt-1 font-semibold text-[var(--erp-ink)]'>{sections.length}</dd></div><div><dt className='text-xs text-[var(--erp-muted)]'>Submission blockers</dt><dd className='mt-1 font-semibold text-[var(--erp-ink)]'>{summary.total}</dd></div></dl>
                 </div>
             </div>

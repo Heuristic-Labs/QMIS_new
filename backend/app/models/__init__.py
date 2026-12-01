@@ -1,5 +1,6 @@
 from app.models.academics import AcademicYear, FinancialYear, SchoolClass, Section, Subject
 from app.models.academics_record import AcademicsRecord
+from app.models.audit_review_decision import AuditReviewDecision
 from app.models.campus_audit_record import CampusAuditRecord
 from app.models.ops_record import OpsRecord
 from app.models.admission import (
@@ -53,6 +54,7 @@ __all__ = [
     "ApprovalEvent",
     "ApprovalRequest",
     "AuditLog",
+    "AuditReviewDecision",
     "Base",
     "CalendarEvent",
     "Campus",

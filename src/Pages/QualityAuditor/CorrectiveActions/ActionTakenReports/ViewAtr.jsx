@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import {
@@ -7,7 +7,7 @@ import {
     VerificationDetailsSection,
     AtrStatusTimeline,
 } from './Components/AtrSections'
-import { getAtrById, statusBadgeColor } from './atrData'
+import { getAtrById, hydrateFromApi, statusBadgeColor } from './atrData'
 import AuditReviewPanel from '../../../../Common/AuditReview/AuditReviewPanel'
 
 const Field = ({ label, value }) => (
@@ -20,7 +20,17 @@ const Field = ({ label, value }) => (
 const ViewAtr = () => {
     const { id } = useParams()
     const navigate = useNavigate()
-    const record = getAtrById(id)
+    const [record, setRecord] = useState(() => getAtrById(id))
+
+    const refreshRecord = () => hydrateFromApi().finally(() => setRecord(getAtrById(id)))
+
+    useEffect(() => {
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setRecord(getAtrById(id))
+        })
+        return () => { cancelled = true }
+    }, [id])
 
     if (!record) {
         return (
@@ -90,7 +100,7 @@ const ViewAtr = () => {
             <BeforeAfterEvidencePanel evidence={record.evidence} />
             <VerificationDetailsSection verification={record.verification} />
             <AtrStatusTimeline timeline={record.statusTimeline} />
-            <AuditReviewPanel recordId={record.id} kind="ATR" stream="QUALITY" originalSummary={record.actionTaken?.description || record.observationTitle} />
+            <AuditReviewPanel recordId={record.id} kind="ATR" stream="QUALITY" onRecorded={refreshRecord} />
         </section>
     )
 }

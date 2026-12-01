@@ -1,4 +1,4 @@
-import { getAnnouncementsForRole } from '../../../Common/Announcement/announcementData'
+import { getAnnouncementsForRole, hydrateAnnouncementsFromApi } from '../../../Common/Announcement/announcementData'
 import { getDuties } from '../../../Common/demoDomain/housekeeping'
 import { ensureSeed } from '../../../Common/demoDomain/storage'
 import { hydrateCampusKey, usesCampusApiForKey } from '../../../services/campusJsonStore'
@@ -127,6 +127,7 @@ export async function hydrateHousekeepingDashboardFromApi() {
         hydrateHousekeepingTasksFromApi(),
         hydrateRequestsFromApi(),
         hydrateSupportTicketsFromApi(),
+        hydrateAnnouncementsFromApi().catch(() => []),
     ]
     if (usesCampusApiForKey(DUTY_KEY)) tasks.push(hydrateCampusKey(DUTY_KEY, []))
     if (usesCampusApiForKey(CHECKLIST_KEY)) tasks.push(hydrateCampusKey(CHECKLIST_KEY, []))

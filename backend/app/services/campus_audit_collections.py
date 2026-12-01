@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.deps import role_code_for
-from app.models import CampusAuditRecord, Notification, User
+from app.models import AuditReviewDecision, CampusAuditRecord, Notification, User
 from app.services.errors import fail
 
 COLLECTIONS: dict[str, str] = {
@@ -96,7 +96,10 @@ RECIPIENT_ROLES: dict[str, str] = {
 _OBSERVATION_COLLECTIONS = {"process-observations", "quality-observations"}
 _ATR_COLLECTIONS = {"process-atr", "quality-atr"}
 # Written only by the recipient endpoint; auditors' whole-list saves cannot change or drop them.
-_SERVER_OWNED_FIELDS = ("departmentResponse", "responseHistory")
+_SERVER_OWNED_FIELDS = ("departmentResponse", "responseHistory", "reviewDecision")
+_REVIEW_KINDS = {"atr": "ATR", "rca": "RCA"}
+_REVIEW_STATUS = {"accept": "Approved", "decline": "Rejected", "resubmit": "Returned"}
+_OPEN_FOR_REVIEW = {"Submitted", "Under Review", "RCA Submitted"}
 _OWNER_FIELDS = ("createdByEmail", "createdByRole")
 
 
@@ -323,6 +326,10 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
                 payload.pop(field, None)
                 if before is not None and field in before:
                     payload[field] = before[field]
+        lock = _latest_review_decision(db, actor.campus_id, collection, public_id)
+        if lock is not None:
+            payload["status"] = lock.resulting_status
+            payload["reviewDecision"] = _decision_stamp(lock)
         payloads.append((public_id, payload))
 
     if tracks_response:
@@ -334,6 +341,14 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
                     f"Record {public_id} has a department corrective action and cannot be removed. "
                     "Refresh to load the latest records.",
                 )
+    for public_id in previous_by_id:
+        if public_id not in seen and _latest_review_decision(db, actor.campus_id, collection, public_id):
+            fail(
+                409,
+                "review_recorded",
+                f"Record {public_id} has an auditor decision and cannot be removed. "
+                "Refresh to load the latest records.",
+            )
 
     condition = [
         CampusAuditRecord.campus_id == actor.campus_id,
@@ -705,3 +720,155 @@ def can_download_audit_file(db: Session, actor: User, resource_type: str) -> boo
     if key is None:
         return False
     return _code(db, actor) in _readers_for(f"{key}-observations")
+
+
+# ---------- Auditor ATR / RCA decisions ----------
+
+
+def _review_collection(stream: str, kind: str) -> tuple[str, str, str]:
+    key = _require_stream(stream)
+    kind_key = str(kind or "").strip().lower()
+    label = _REVIEW_KINDS.get(kind_key)
+    if label is None:
+        fail(404, "not_found", "That review kind does not exist.")
+    return key, label, f"{key}-{kind_key}"
+
+
+def _latest_review_decision(db: Session, campus_id, collection: str, record_id: str) -> AuditReviewDecision | None:
+    stream = _stream_for_collection(collection)
+    if collection.endswith("-atr"):
+        kind = "ATR"
+    elif collection.endswith("-rca"):
+        kind = "RCA"
+    else:
+        return None
+    if stream is None:
+        return None
+    return db.scalar(
+        select(AuditReviewDecision)
+        .where(
+            AuditReviewDecision.campus_id == campus_id,
+            AuditReviewDecision.stream == stream,
+            AuditReviewDecision.kind == kind,
+            AuditReviewDecision.record_id == record_id,
+        )
+        .order_by(AuditReviewDecision.created_at.desc())
+    )
+
+
+def _decision_stamp(row: AuditReviewDecision) -> dict:
+    return {
+        "decision": row.decision,
+        "status": row.resulting_status,
+        "remarks": row.remarks or "",
+        "actorEmail": row.actor_email,
+        "actorRole": row.actor_role,
+        "decidedAt": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+def _decision_rows(db: Session, campus_id, stream_name: str, kind: str, record_id: str) -> list[AuditReviewDecision]:
+    return list(
+        db.scalars(
+            select(AuditReviewDecision)
+            .where(
+                AuditReviewDecision.campus_id == campus_id,
+                AuditReviewDecision.stream == stream_name,
+                AuditReviewDecision.kind == kind,
+                AuditReviewDecision.record_id == record_id,
+            )
+            .order_by(AuditReviewDecision.created_at.desc())
+        ).all()
+    )
+
+
+def _review_payload(record: CampusAuditRecord, kind: str, stream_name: str, decisions: list[AuditReviewDecision]) -> dict:
+    latest = decisions[0] if decisions else None
+    body = record.body or {}
+    return {
+        "recordId": record.public_id,
+        "kind": kind,
+        "stream": stream_name,
+        "status": (latest.resulting_status if latest else body.get("status")) or "",
+        "decision": latest.decision if latest else None,
+        "remarks": (latest.remarks or "") if latest else "",
+        "actorRole": latest.actor_role if latest else None,
+        "actorEmail": latest.actor_email if latest else None,
+        "decidedAt": latest.created_at.isoformat() if latest and latest.created_at else None,
+        "decisions": [_decision_stamp(row) for row in decisions],
+    }
+
+
+def _find_review_record(db: Session, actor: User, collection: str, record_id: str) -> CampusAuditRecord:
+    wanted = str(record_id or "").strip()
+    if not wanted:
+        fail(404, "not_found", "That record was not found.")
+    for row in _campus_rows(db, actor.campus_id, collection):
+        if row.public_id == wanted:
+            return row
+    fail(404, "not_found", "That record was not found.")
+
+
+def list_review_decisions(db: Session, actor: User, stream: str, kind: str, record_id: str) -> dict:
+    key, label, collection = _review_collection(stream, kind)
+    if not _can_read(db, actor, collection):
+        fail(403, "forbidden", "You are not allowed to view this audit stream.")
+    record = _find_review_record(db, actor, collection, record_id)
+    decisions = _decision_rows(db, actor.campus_id, _STREAMS[key], label, record.public_id)
+    return _review_payload(record, label, _STREAMS[key], decisions)
+
+
+def record_review_decision(db: Session, actor: User, stream: str, kind: str, record_id: str, body: dict) -> dict:
+    key, label, collection = _review_collection(stream, kind)
+    if not _can_write(db, actor, collection):
+        fail(403, "forbidden", "You are not allowed to decide records in this audit stream.")
+    if not isinstance(body, dict):
+        fail(422, "invalid_body", "Body must be a JSON object.")
+    action = str(body.get("decision") or "").strip().lower()
+    if action not in _REVIEW_STATUS:
+        fail(422, "invalid_body", "Decision must be accept, decline, or resubmit.")
+    remarks = _clean_text(body.get("remarks"), "Remarks", required=action in {"decline", "resubmit"})
+    record = _find_review_record(db, actor, collection, record_id)
+    current = str((record.body or {}).get("status") or "")
+    if current not in _OPEN_FOR_REVIEW:
+        fail(409, "not_awaiting_review", f"A {label} in status {current or 'unknown'} is not awaiting a decision.")
+
+    now = datetime.now(timezone.utc)
+    code = _code(db, actor)
+    decision = AuditReviewDecision(
+        id=uuid.uuid4(),
+        campus_id=actor.campus_id,
+        stream=_STREAMS[key],
+        kind=label,
+        record_id=record.public_id,
+        decision=action,
+        resulting_status=_REVIEW_STATUS[action],
+        remarks=remarks or None,
+        actor_id=actor.id,
+        actor_role=code,
+        actor_email=actor.email,
+        created_at=now,
+    )
+    db.add(decision)
+    payload = dict(record.body or {})
+    payload["status"] = decision.resulting_status
+    payload["reviewDecision"] = _decision_stamp(decision)
+    record.body = payload
+    record.updated_at = now
+
+    owner = str(payload.get("ownerRole") or "").strip().lower()
+    if action in {"decline", "resubmit"} and owner and owner != code:
+        db.add(
+            Notification(
+                campus_id=actor.campus_id,
+                role_code=owner,
+                title=f"{label} {decision.resulting_status}"[:200],
+                body=f"{label} {record.public_id} was marked {decision.resulting_status}.",
+                entity_type="audit_review_decision",
+                entity_id=str(decision.id),
+            )
+        )
+    db.commit()
+    db.refresh(record)
+    decisions = _decision_rows(db, actor.campus_id, _STREAMS[key], label, record.public_id)
+    return _review_payload(record, label, _STREAMS[key], decisions)

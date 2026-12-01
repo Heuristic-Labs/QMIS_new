@@ -1,6 +1,8 @@
 import CanteenOperationsRegister from '../../../Common/operations/CanteenOperationsRegister'
 import { StatusBadge } from '../../../Common/ui'
-import { MENU_ITEMS } from './menuData'
+import { useHydratedRows } from '../../../services/useHydratedRows'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { getMenuItems, hydrateMenuItemsFromApi, MENU_ITEMS_STORAGE_KEY } from './menuData'
 
 const columns = [
     { key: 'menuId', label: 'Menu ID', required: true },
@@ -19,9 +21,13 @@ const columns = [
     { key: 'lastUpdated', label: 'Last updated' },
 ]
 
-const MenuManagement = () => (
+const MenuManagement = () => {
+    const rows = useHydratedRows(getMenuItems, hydrateMenuItemsFromApi)
+    const connected = usesCampusApiForKey(MENU_ITEMS_STORAGE_KEY)
+    return (
     <CanteenOperationsRegister
-        rows={MENU_ITEMS}
+        connected={connected}
+        rows={rows}
         columns={columns}
         rowKey='menuId'
         title='Menu management'
@@ -35,6 +41,7 @@ const MenuManagement = () => (
         createLabel='Add menu item'
         viewPath={(item) => `/canteen-manager/menu-management/view-menu/${item.menuId}`}
     />
-)
+    )
+}
 
 export default MenuManagement

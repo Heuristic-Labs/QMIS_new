@@ -1,4 +1,4 @@
-import { ensureCampusSeed, saveCampusJson, hydrateCampusKey, usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { ensureCampusSeed, hydrateCampusKey, persistCampusJson, saveCampusJson, usesCampusApiForKey } from '../../../services/campusJsonStore'
 import { liveArray } from '../../../Common/RBAC/liveArray'
 
 const DEFAULT_MENU_ITEMS = [
@@ -114,6 +114,45 @@ export function saveMenuItems(rows) {
 export function hydrateMenuItemsFromApi() {
     if (!usesCampusApiForKey(MENU_ITEMS_STORAGE_KEY)) return Promise.resolve(false)
     return hydrateCampusKey(MENU_ITEMS_STORAGE_KEY, [])
+}
+
+const todayDmy = () => {
+    const now = new Date()
+    return `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}`
+}
+
+/** Append one catalogue row through the canteen-menu collection. Does not invent a price-approval workflow. */
+export async function publishMenuItem(item) {
+    if (usesCampusApiForKey(MENU_ITEMS_STORAGE_KEY)) {
+        const loaded = await hydrateMenuItemsFromApi()
+        if (!loaded) return { success: false, message: 'Could not load the current menu. Nothing was published.' }
+    }
+    const rows = getMenuItems()
+    const itemCode = String(item.itemCode || '').trim()
+    const duplicate = rows.some((row) => String(row.itemCode || '').trim().toLowerCase() === itemCode.toLowerCase())
+    if (duplicate) return { success: false, message: 'That item code is already on the menu.' }
+    const menuId = itemCode
+    const stamp = todayDmy()
+    const record = {
+        id: menuId,
+        menuId,
+        itemName: String(item.itemName || '').trim(),
+        category: item.category || '',
+        itemCode,
+        price: `₹${Number(item.price)}`,
+        dietaryType: item.dietaryType || '',
+        allergenDeclaration: item.allergenDeclaration || '',
+        availability: item.availability || 'Available',
+        isCombo: item.isCombo || 'No',
+        comboContents: item.comboContents || '',
+        status: item.status || 'Active',
+        description: item.description || '',
+        createdDate: stamp,
+        lastUpdated: stamp,
+    }
+    const result = await persistCampusJson(MENU_ITEMS_STORAGE_KEY, [record, ...rows])
+    if (!result?.success) return { success: false, message: result?.message || 'The menu item was not published.' }
+    return { success: true, record }
 }
 /** Prefer getMenuItems() after hydrate — empty seed when API mode is on. */
 export const MENU_ITEMS = liveArray(getMenuItems)

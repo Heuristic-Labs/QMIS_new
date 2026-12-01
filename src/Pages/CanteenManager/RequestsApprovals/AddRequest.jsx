@@ -1,5 +1,5 @@
 import OperationsRequestWorkspace from '../../../Common/operations/OperationsRequestWorkspace'
-import { AUTO_FILLED, BUDGET_CATEGORIES, PRIORITY_OPTIONS, REQUEST_TYPE_OPTIONS } from './requestsData'
+import { addRequest, AUTO_FILLED, BUDGET_CATEGORIES, PRIORITY_OPTIONS, REQUEST_TYPE_OPTIONS } from './requestsData'
 
 const AddRequest = () => (
     <OperationsRequestWorkspace
@@ -15,6 +15,15 @@ const AddRequest = () => (
         workflow={['Canteen Manager', 'Operations Head', 'Finance review', 'Approved / Rejected']}
         showRequiredByDate
         storageKey='erp:canteen:request-draft'
+        onSubmit={(request) => addRequest({
+            requestTypeFull: request.requestType,
+            title: request.title,
+            description: request.description,
+            priority: request.priority,
+            estimatedAmount: String(request.estimatedAmount || ''),
+            budgetCategory: request.budgetCategory,
+            requiredByDate: request.requiredByDate,
+        }, { requestedBy: AUTO_FILLED.requestedBy })}
     />
 )
 

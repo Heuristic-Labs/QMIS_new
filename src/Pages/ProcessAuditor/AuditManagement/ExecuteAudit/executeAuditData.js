@@ -683,7 +683,7 @@ export const loadExecuteAuditDraft = (auditId) => {
     try {
         // loadCampusJson already returns a parsed object/array — do not JSON.parse again.
         const stored = loadCampusJson(STORAGE_KEY, null)
-        const parsed = findDraftInStore(stored, auditId || header.auditId || header.auditNumber)
+        const parsed = findDraftInStore(stored, auditId || null)
         if (parsed) {
             const mergedSections = parsed.sections ?? sections
             const mergedHeader = {
@@ -702,11 +702,43 @@ export const loadExecuteAuditDraft = (auditId) => {
                 ),
                 recommendations: migrateRecommendations(parsed.recommendations),
                 generalRemarks: parsed.generalRemarks ?? '',
-                lastSavedAt: parsed.lastSavedAt ?? null,
+                lastSavedAt: parsed.serverUpdatedAt || parsed.lastSavedAt || null,
+                persisted: true,
+                serverUpdatedAt: parsed.serverUpdatedAt || null,
             }
         }
     } catch {
         /* ignore */
+    }
+
+    if (usesCampusApiForKey(STORAGE_KEY)) {
+        return {
+            header: {
+                auditNumber: '',
+                auditName: 'New process audit',
+                department: 'Academic',
+                campus: 'Main Campus',
+                building: '',
+                floor: '',
+                area: '',
+                auditorName: '',
+                auditDate: '',
+                auditTime: '',
+                version: 'v1.2',
+                templateName: 'Academic Audit Checklist',
+                templateVersion: '1.2',
+                status: 'Not saved',
+            },
+            sections,
+            responses: buildEmptyResponses(sections),
+            observations: [],
+            timeline: buildDefaultTimeline(''),
+            recommendations: emptyStructuredRecommendations(),
+            generalRemarks: '',
+            lastSavedAt: null,
+            persisted: false,
+            serverUpdatedAt: null,
+        }
     }
 
     return {
@@ -732,11 +764,31 @@ export const saveExecuteAuditDraft = (draft) => {
 
 /** Awaitable draft save for API mode (surfaces failures to the caller). */
 export const persistExecuteAuditDraft = async (draft) => {
-    const payload = { ...draft, lastSavedAt: new Date().toISOString() }
+    const header = { ...(draft.header || {}) }
+    if (!String(header.auditNumber || '').trim()) {
+        const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14)
+        header.auditNumber = `AUD-PA-${stamp}`
+        header.auditId = header.auditNumber
+        header.auditName = 'VERIFY process audit 2026-12-01'
+    }
+    const payload = { ...draft, header, id: header.auditId || header.auditNumber, persisted: true }
     const stored = loadCampusJson(STORAGE_KEY, [])
     const { list, payload: withId } = upsertDraftInStore(stored, payload)
     const result = await persistCampusJson(STORAGE_KEY, list)
-    return { ...result, draft: withId }
+    if (!result?.success) return { ...result, draft: null }
+    const savedRow = (result.records || []).find((row) => String(row.id) === String(withId.id)) || withId
+    const clock = savedRow.serverUpdatedAt || null
+    return {
+        success: true,
+        api: true,
+        draft: {
+            ...savedRow,
+            persisted: true,
+            serverUpdatedAt: clock,
+            lastSavedAt: clock,
+            header: { ...(savedRow.header || header), status: savedRow.header?.status || header.status },
+        },
+    }
 }
 
 export const getScoreResult = (responseType, value) => {

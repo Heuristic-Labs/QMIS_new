@@ -1,3 +1,61 @@
+import { getAnnouncementsForRole, hydrateAnnouncementsFromApi } from '../../../Common/Announcement/announcementData'
+import { hydrateCampusKey, loadCampusJson } from '../../../services/campusJsonStore'
+import { MAINT_DUTY_KEY, MAINT_INVENTORY_KEY, MAINT_REQUEST_KEY, MAINT_SCHEDULE_KEY } from '../maintenanceOpsData'
+
+export async function loadMaintenanceDashboard() {
+    await Promise.all([
+        hydrateCampusKey(MAINT_REQUEST_KEY),
+        hydrateCampusKey(MAINT_INVENTORY_KEY),
+        hydrateCampusKey(MAINT_SCHEDULE_KEY),
+        hydrateCampusKey(MAINT_DUTY_KEY),
+        hydrateAnnouncementsFromApi().catch(() => []),
+    ])
+    const requests = loadCampusJson(MAINT_REQUEST_KEY, [])
+    const inventory = loadCampusJson(MAINT_INVENTORY_KEY, [])
+    const schedules = loadCampusJson(MAINT_SCHEDULE_KEY, [])
+    const duties = loadCampusJson(MAINT_DUTY_KEY, [])
+    const notices = getAnnouncementsForRole('maintenancemanager') || []
+    const low = inventory.filter((row) => {
+        const qty = Number(row.quantity ?? row.availableQuantity)
+        const min = Number(row.minStock ?? row.reorderLevel)
+        return Number.isFinite(qty) && Number.isFinite(min) && qty <= min
+    })
+    const pending = requests.filter((row) => String(row.status || '').toLowerCase() === 'pending')
+    const openOrders = requests.filter((row) => !['completed', 'closed', 'rejected'].includes(String(row.status || '').toLowerCase()))
+    return {
+        summaryCards: [
+            { label: 'Active Work Orders', value: String(openOrders.length), sub: 'Open maintenance requests' },
+            { label: 'Preventive Schedules Due', value: String(schedules.filter((row) => String(row.status || '').toLowerCase() !== 'paused').length), sub: 'Active schedules' },
+            { label: 'DG GenSet Fuel Level', value: '—', sub: 'Not recorded on the work order' },
+            { label: 'Open Helpdesk Tickets', value: String(openOrders.length), sub: 'Same open requests' },
+            { label: 'Technicians On Duty', value: String(duties.filter((row) => String(row.status || '').toLowerCase() !== 'completed').length), sub: 'Duty allotments' },
+            { label: 'Pending Approvals', value: String(pending.length), sub: 'Awaiting a decision' },
+            { label: 'Equipment Inspected', value: String(inventory.length), sub: 'Materials on the register' },
+        ],
+        recentWorkOrders: requests.slice(0, 8).map((row) => ({
+            orderId: row.id || row.requestId,
+            serviceType: row.serviceType || row.type || row.title || 'Work',
+            block: row.area || row.block || row.location || '—',
+            technician: row.technician || row.staff || row.assignedTo || '—',
+            status: row.status || '—',
+        })),
+        lowStockSpares: low.slice(0, 8).map((row) => ({
+            item: row.item || row.name,
+            availableQty: String(row.quantity ?? row.availableQuantity ?? ''),
+            reorderLevel: String(row.minStock ?? row.reorderLevel ?? ''),
+        })),
+        pendingRequests: pending.slice(0, 8).map((row) => ({
+            requestId: row.id || row.requestId,
+            type: row.type || row.title || 'Request',
+            status: row.status,
+        })),
+        recentAnnouncements: notices.slice(0, 4).map((row) => ({
+            title: row.title,
+            date: row.announcementDate || row.date || '',
+        })),
+    }
+}
+
 export const SUMMARY_CARDS = [
     { label: 'Active Work Orders', value: '8', sub: 'Electrical, plumbing, civil' },
     { label: 'Preventive Schedules Due', value: '4', sub: 'Substation, DG, pumps' },

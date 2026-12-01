@@ -7,6 +7,7 @@ import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import {
     getEscalations,
+    hydrateFromApi,
     DEPARTMENTS,
     PRIORITIES,
     ESCALATION_STATUSES,
@@ -23,7 +24,11 @@ const Escalations = () => {
     const [exportModal, setExportModal] = useState(false)
 
     useEffect(() => {
-        setRecords(getEscalations())
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setRecords(getEscalations())
+        })
+        return () => { cancelled = true }
     }, [location.pathname])
 
     return (

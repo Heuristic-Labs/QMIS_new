@@ -1,6 +1,8 @@
 import CanteenOperationsRegister from '../../../Common/operations/CanteenOperationsRegister'
 import { StatusBadge } from '../../../Common/ui'
-import { REQUESTS } from './requestsData'
+import { useHydratedRows } from '../../../services/useHydratedRows'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { getRequests, hydrateRequestsFromApi, REQUESTS_STORAGE_KEY } from './requestsData'
 
 const columns = [
     { key: 'requestId', label: 'Request', required: true },
@@ -19,9 +21,12 @@ const columns = [
     { key: 'approvalDate', label: 'Decision date' },
 ]
 
-const RequestsApprovalsList = () => (
+const RequestsApprovalsList = () => {
+    const rows = useHydratedRows(getRequests, hydrateRequestsFromApi)
+    return (
     <CanteenOperationsRegister
-        rows={REQUESTS}
+        connected={usesCampusApiForKey(REQUESTS_STORAGE_KEY)}
+        rows={rows}
         columns={columns}
         rowKey='requestId'
         title='Requests and approvals'
@@ -35,6 +40,7 @@ const RequestsApprovalsList = () => (
         createLabel='Add request'
         viewPath={(request) => `/canteen-manager/requests-approvals/view-request/${request.requestId}`}
     />
-)
+    )
+}
 
 export default RequestsApprovalsList

@@ -7,11 +7,19 @@ import { emptyEscalationForm, createEscalation } from './escalationsData'
 const CreateEscalation = () => {
     const navigate = useNavigate()
     const [form, setForm] = useState(() => emptyEscalationForm())
+    const [error, setError] = useState('')
+    const [saving, setSaving] = useState(false)
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault()
-        const record = createEscalation(form)
-        navigate(`/process-auditor/corrective-actions/escalations/view/${record.id}`)
+        setSaving(true)
+        const result = await createEscalation(form)
+        setSaving(false)
+        if (!result?.success) {
+            setError(result?.message || 'The escalation was not saved.')
+            return
+        }
+        navigate(`/process-auditor/corrective-actions/escalations/view/${result.record.id}`)
     }
 
     return (
@@ -30,6 +38,7 @@ const CreateEscalation = () => {
                 <p className='text-sm text-[#667085] mb-6'>
                     Escalate an unresolved observation to the appropriate authority for corrective action.
                 </p>
+                {error && <p role='alert' className='mb-4 text-sm text-[#FF0000]'>{error}</p>}
                 <form onSubmit={handleSubmit}>
                     <EscalationForm form={form} onChange={setForm} />
                     <div className='flex justify-end gap-3 mt-6 pt-6 border-t border-[#EDEEF5]'>
@@ -44,7 +53,7 @@ const CreateEscalation = () => {
                             type='submit'
                             className='bg-[#515DEF] text-white text-sm px-6 py-2.5 rounded-md hover:opacity-90 cursor-pointer'
                         >
-                            Submit Escalation
+                            {saving ? 'Saving…' : 'Submit Escalation'}
                         </button>
                     </div>
                 </form>

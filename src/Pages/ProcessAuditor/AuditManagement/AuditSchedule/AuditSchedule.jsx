@@ -8,7 +8,9 @@ import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import AuditScheduleCalendar from './AuditScheduleCalendar'
 import {
     getAuditSchedules,
+    hydrateFromApi,
     saveAuditSchedules,
+    addAuditSchedule,
     DEPARTMENTS,
     FREQUENCIES,
     SCHEDULE_STATUSES,
@@ -22,21 +24,59 @@ const AuditSchedule = () => {
     const [fromDate, setFromDate] = useState(new Date())
     const [toDate, setToDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
+    const [recurring, setRecurring] = useState(false)
+    const [recurrenceType, setRecurrenceType] = useState('Weekly')
+    const [scheduleError, setScheduleError] = useState('')
 
     useEffect(() => {
-        setSchedules(getAuditSchedules())
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setSchedules(getAuditSchedules())
+        })
+        return () => { cancelled = true }
     }, [location.pathname])
 
-    const handleStatusChange = (scheduleId, newStatus) => {
+    const handleStatusChange = async (scheduleId, newStatus) => {
+        const previous = schedules
         const next = schedules.map((item) => {
             if ((item.scheduleId || item.id) === scheduleId) {
                 return { ...item, status: newStatus }
             }
             return item
         })
-        setSchedules(next)
-        saveAuditSchedules(next)
+        const saved = await saveAuditSchedules(next)
+        if (saved === false) {
+            setSchedules(previous)
+            toast.error('Schedule status was not saved.')
+            return
+        }
+        setSchedules(getAuditSchedules())
         toast.success(`Schedule ${scheduleId} marked as "${newStatus}"`)
+    }
+
+    const createSchedule = async (event) => {
+        event.preventDefault()
+        const form = event.currentTarget
+        const data = new FormData(form)
+        const iso = String(data.get('startDate') || '')
+        const [year, month, day] = iso.split('-')
+        const result = await addAuditSchedule({
+            auditName: data.get('auditName'),
+            department: data.get('department'),
+            isRecurring: data.get('isRecurring') === 'yes',
+            recurrenceType: data.get('recurrenceType'),
+            dayOfWeek: Number(data.get('dayOfWeek')),
+            dayOfMonth: Number(data.get('dayOfMonth')),
+            startDate: day && month && year ? `${day}-${month}-${year}` : iso,
+            endDate: '',
+        })
+        if (!result?.success) {
+            setScheduleError(result?.message || 'Schedule was not saved.')
+            return
+        }
+        setScheduleError('')
+        setSchedules(getAuditSchedules())
+        form.reset()
     }
 
     return (
@@ -146,6 +186,31 @@ const AuditSchedule = () => {
                     </>
                 )}
             </div>
+
+            <form onSubmit={createSchedule} className='bg-white rounded-2xl shadow-md p-4 mt-8 grid md:grid-cols-3 gap-3'>
+                <h2 className='md:col-span-3 text-lg font-medium'>Create schedule</h2>
+                {scheduleError && <p role='alert' className='md:col-span-3 text-sm text-[#FF0000]'>{scheduleError}</p>}
+                <input name='auditName' required placeholder='Schedule name' className='border rounded-md px-2 py-2 text-sm' />
+                <select name='department' className='border rounded-md px-2 py-2 text-sm'>{DEPARTMENTS.map((item) => <option key={item}>{item}</option>)}</select>
+                <input name='startDate' type='date' required className='border rounded-md px-2 py-2 text-sm' />
+                <select name='isRecurring' value={recurring ? 'yes' : 'no'} onChange={(event) => setRecurring(event.target.value === 'yes')} className='border rounded-md px-2 py-2 text-sm'>
+                    <option value='no'>One-time</option>
+                    <option value='yes'>Recurring</option>
+                </select>
+                {recurring && (
+                    <select name='recurrenceType' value={recurrenceType} onChange={(event) => setRecurrenceType(event.target.value)} className='border rounded-md px-2 py-2 text-sm'>
+                        <option>Weekly</option>
+                        <option>Monthly</option>
+                    </select>
+                )}
+                {recurring && recurrenceType === 'Weekly' && (
+                    <select name='dayOfWeek' className='border rounded-md px-2 py-2 text-sm'>
+                        {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, index) => <option key={day} value={index}>{day}</option>)}
+                    </select>
+                )}
+                {recurring && recurrenceType === 'Monthly' && <input name='dayOfMonth' type='number' min='1' max='31' required placeholder='Day of month' className='border rounded-md px-2 py-2 text-sm' />}
+                <button type='submit' className='bg-[#515DEF] text-white text-sm rounded-md cursor-pointer'>Save schedule</button>
+            </form>
 
             {viewMode === 'list' ? (
                 <>

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { FileText, Plus, Save, Send, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { toast } from 'react-toastify'
 import { Dialog, FormField, IntegrationNotice, PageHeader, StatusBadge, Surface } from '../ui'
 import {
     createEmptyOperationsRequest,
@@ -52,13 +54,17 @@ const OperationsRequestWorkspace = ({
     showRequiredByDate = false,
     enableLineItems = false,
     storageKey,
+    onSubmit,
 }) => {
     const emptyRequest = useMemo(() => createEmptyOperationsRequest({ lineItems: enableLineItems }), [enableLineItems])
     const [initialState] = useState(() => loadBrowserDraft({ emptyRequest, storageKey }))
     const [request, setRequest] = useState(initialState.request)
     const [errors, setErrors] = useState({})
     const [reviewOpen, setReviewOpen] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
+    const [submitError, setSubmitError] = useState('')
     const [draftMessage, setDraftMessage] = useState(initialState.message)
+    const navigate = useNavigate()
 
     const updateField = (field, value) => {
         setRequest((current) => ({ ...current, [field]: value }))
@@ -113,7 +119,29 @@ const OperationsRequestWorkspace = ({
             })
             return
         }
+        setSubmitError('')
         setReviewOpen(true)
+    }
+
+    const submitRequest = async () => {
+        if (!onSubmit) return
+        setSubmitting(true)
+        setSubmitError('')
+        try {
+            const result = await onSubmit(request)
+            if (result?.success === false) {
+                setSubmitError(result.message || 'The request was not saved.')
+                return
+            }
+            try { if (storageKey) window.localStorage.removeItem(storageKey) } catch { /* draft cleanup is optional */ }
+            toast.success('Request saved. Approval is still pending.')
+            setReviewOpen(false)
+            navigate(backPath)
+        } catch (err) {
+            setSubmitError(err?.message || 'The request was not saved.')
+        } finally {
+            setSubmitting(false)
+        }
     }
 
     return (
@@ -125,9 +153,9 @@ const OperationsRequestWorkspace = ({
             />
 
             <IntegrationNotice
-                state='disconnected'
-                title='Request submission API pending'
-                description='You can validate, review and save this form as a browser draft. Final submission, attachment upload, budget checks, notifications and audit evidence require the separately managed backend service.'
+                state={onSubmit ? 'connected' : 'disconnected'}
+                title={onSubmit ? 'Pending request collection' : 'Request submission API pending'}
+                description={onSubmit ? 'Review, then submit. The row is stored as Pending. A browser draft is not submitted, and a rejected save is not recorded. Approval is a separate decision.' : 'You can validate, review and save this form as a browser draft. Final submission requires the department request collection.'}
             />
 
             {draftMessage && <p role='status' className='rounded-lg border border-[var(--erp-line)] bg-white px-4 py-3 text-sm text-[var(--erp-slate)]'>{draftMessage}</p>}
@@ -262,14 +290,25 @@ const OperationsRequestWorkspace = ({
                 size='lg'
                 footer={(
                     <>
-                        <button type='button' onClick={() => setReviewOpen(false)} className='min-h-10 rounded-lg border border-[var(--erp-line)] px-4 text-sm font-semibold text-[var(--erp-slate)] hover:bg-[var(--erp-canvas)]'>Return to form</button>
-                        <button type='button' disabled className='inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-lg bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white opacity-50' title='Connect the request submission API to enable this action'>
-                            <Send aria-hidden='true' size={16} /> API submission unavailable
-                        </button>
+                        <button type='button' onClick={() => setReviewOpen(false)} disabled={submitting} className='min-h-10 rounded-lg border border-[var(--erp-line)] px-4 text-sm font-semibold text-[var(--erp-slate)] hover:bg-[var(--erp-canvas)]'>Return to form</button>
+                        {onSubmit ? (
+                            <button type='button' onClick={submitRequest} disabled={submitting} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white disabled:opacity-60'>
+                                <Send aria-hidden='true' size={16} /> {submitting ? 'Saving…' : 'Submit request'}
+                            </button>
+                        ) : (
+                            <button type='button' disabled className='inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-lg bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white opacity-50' title='Connect the request submission API to enable this action'>
+                                <Send aria-hidden='true' size={16} /> API submission unavailable
+                            </button>
+                        )}
                     </>
                 )}
             >
-                <IntegrationNotice state='disconnected' title='Not yet submitted' description='Reviewing this form does not create an approval record. The final action remains disabled until the request API and authenticated actor context are connected.' />
+                {onSubmit ? (
+                    <IntegrationNotice state='connected' title='Submission writes a pending request' description='The campus request collection stores this row as Pending. Joint Director approval uses a separate decision endpoint and is not completed here.' />
+                ) : (
+                    <IntegrationNotice state='disconnected' title='Not yet submitted' description='Reviewing this form does not create an approval record. The final action remains disabled until the request API and authenticated actor context are connected.' />
+                )}
+                {submitError && <p className='mt-3 text-sm font-medium text-[#F44336]'>{submitError}</p>}
                 <dl className='mt-4 grid gap-3 sm:grid-cols-2'>
                     <SummaryItem label='Request type' value={request.requestType} />
                     <SummaryItem label='Priority' value={request.priority} />

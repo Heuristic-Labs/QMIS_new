@@ -1,6 +1,60 @@
 # Testing report
 
-## Latest run (1 December 2026, afternoon)
+## Latest run (1 December 2026, auditor decisions)
+
+| Check | Result |
+|---|---|
+| New table | `audit_review_decisions` created on `qmis_erp_staging`. Migration `0031_audit_review_decisions` |
+| Browser, process auditor | Empty decline showed "Remarks are required" and sent no request. Accept `POST /campus-audit/process/atr/ATR-PA-2026-001/decision` 200. Page shows Approved, server time, and the remark. Reload keeps Approved and hides the buttons |
+| PostgreSQL | One decision row: PROCESS, ATR, `ATR-PA-2026-001`, accept, Approved, `2026-12-01 21:27:10+05:30`. `process-atr` status Approved. `quality-atr` `ATR-QA-2026-001` still Submitted |
+| Isolation | Process `POST` of a quality ATR decision returned 403 |
+| `pytest` audit workflows, draft persistence, P1 isolation | 30 passed, 0 failed |
+| Not run | Full backend suite, `npm test`, production build |
+
+## Earlier run (1 December 2026, Process Auditor and Quality Auditor)
+
+| Check | Result |
+|---|---|
+| Browser, quality auditor on port 5175 | Schedule `PUT /campus-audit/quality-audit-schedule` 200. Save Draft `PUT /campus-audit/quality-execute-draft` 200 and `PUT /campus-audit/quality-audit-history` 200. Incomplete submit showed 18 blockers and sent no write. ATR `PUT /campus-audit/quality-atr` 200, Submitted. Escalation `PUT /campus-audit/quality-escalations` 200, Pending, id `ESC-PA-2026-001`. Empty ATR and empty escalation stayed on the form |
+| Browser, process auditor on port 5175 | Schedule `PUT /campus-audit/process-audit-schedule` 200. Save Draft `PUT /campus-audit/process-execute-draft` 200 and `PUT /campus-audit/process-audit-history` 200. Incomplete submit showed 18 blockers and sent no write. Reload of Execute Audit shows `VERIFY process audit 2026-12-01`, status Draft. ATR `PUT /campus-audit/process-atr` 200. Escalation `PUT /campus-audit/process-escalations` 200, id `ESC-PA-2026-001`, Pending. History reload shows that audit and not `AUD-PA-2026-041` |
+| Isolation | Quality `GET /campus-audit/process-audit-history` 403 and `PUT /campus-audit/process-execute-draft` 403. Process `GET /campus-audit/quality-audit-history` 403 and `PUT /campus-audit/quality-execute-draft` 403. The quality rows were still present afterward |
+| PostgreSQL `audit_records` | One VERIFY row in each of the ten process and quality collections listed above. Server times are the `updated_at` values from those rows. No sample `AUD-*-2026-041` row |
+| PostgreSQL `ops_records` | The eight verified rows remain: `MINV-2026-0001`, `MRQ-2026-0001`, `MPC-2026-0001`, `MIR-2026-0001`, `LF-2026-0001`, `VERIFY-POH-001`, `INV-001`, `REQ-CN-2026-001`. `canteen-orders` has no row |
+| `pytest` draft persistence, audit workflows, P1 isolation | 29 passed, 0 failed |
+| API MISSING | Auditor accept, decline, and resubmit. Evidence file upload and a separate reviewer decision were not added |
+| Not run | Full backend suite, `npm test`, production build |
+
+## Earlier run (1 December 2026, remediation verification)
+
+| Check | Result |
+|---|---|
+| Browser, maintenance manager on port 5175 | Spares, requests, purchase, and requirements saved through the UI. `PUT` 200 on `maint-inventory`, `maint-requests`, `maint-procurement`, `maint-inventory-requirements`. Campus maintenance shows API MISSING and has no save |
+| Browser, housekeeping manager | Lost-and-found empty save stayed on the form. Complete save `POST /ops/lost-found` 201, id `LF-2026-0001`. `PUT /ops/hk-lost-found` 400. `PUT /ops/maint-inventory` 403 |
+| Browser, canteen manager | Menu `PUT /ops/canteen-menu` 200. Inventory empty name blocked, then `PUT /ops/canteen-inventory` 200. Request `PUT /ops/canteen-requests` 200, status Pending. Order review blocked; no order request. Cross-role `GET`/`PUT` of maintenance and lost-and-found returned 403 |
+| PostgreSQL `ops_records` | One VERIFY row each in the seven collections above, plus `LF-2026-0001` in `hk-lost-found`. `canteen-orders` has no row. Rows were created by the UI, not by SQL |
+| Refresh | Menu, inventory, and requests still show the saved rows after a full page load |
+| `pytest` ops collections, lost-found, role-portal | 38 passed, 2 failed. Both failures are the existing CCTV home path, outside this pass |
+| Not run | Full backend suite, `npm test`, production build |
+
+## Earlier run (1 December 2026, evening verification)
+
+| Check | Result |
+|---|---|
+| Browser, signed in on port 5175 | Canteen, Housekeeping, Maintenance, Process Auditor, Quality Auditor screens opened against the running API |
+| PostgreSQL `qmis_erp_staging` | No `canteen-*`, `hk-*`, `maint-*`, `process-*`, or `quality-*` rows after the walk. Announcements table count 0. The rejected housekeeping save did not insert a row |
+| `pytest` ops, audit, announcements, role-portal suites | 30 passed, 2 failed. Both failures are the CCTV home path, outside these five roles |
+| `npm test` | 391 passed, 2 failed. Failures are student report-card routing and student-allocation unavailable-workflow copy |
+| `npm run build` | Passed in 1m 19s, with existing chunk and directive warnings |
+
+## Earlier run (1 December 2026, evening)
+
+| Check | Result |
+|---|---|
+| Backend pytest | Not run. This pass only changed frontend screens for canteen, housekeeping, maintenance, and the two auditor roles |
+| Editor diagnostics on the edited screens | No linter errors |
+| Not verified | Signed-in click-through of those five roles |
+
+## Earlier run (1 December 2026, afternoon)
 
 | Check | Result |
 |---|---|

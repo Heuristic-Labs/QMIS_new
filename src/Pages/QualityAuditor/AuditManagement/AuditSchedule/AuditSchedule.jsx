@@ -8,6 +8,7 @@ import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import AuditScheduleCalendar from './AuditScheduleCalendar'
 import {
     getAuditSchedules,
+    hydrateFromApi,
     saveAuditSchedules,
     addAuditSchedule,
     DEPARTMENTS,
@@ -27,24 +28,33 @@ const AuditSchedule = () => {
     const [recurring, setRecurring] = useState(false)
     const [recurrenceType, setRecurrenceType] = useState('Weekly')
 
-    const handleStatusChange = (scheduleId, newStatus) => {
+    const [scheduleError, setScheduleError] = useState('')
+
+    const handleStatusChange = async (scheduleId, newStatus) => {
+        const previous = schedules
         const next = schedules.map((item) => {
             if ((item.scheduleId || item.id) === scheduleId) {
                 return { ...item, status: newStatus }
             }
             return item
         })
-        setSchedules(next)
-        saveAuditSchedules(next)
+        const saved = await saveAuditSchedules(next)
+        if (saved === false) {
+            setSchedules(previous)
+            toast.error('Schedule status was not saved.')
+            return
+        }
+        setSchedules(getAuditSchedules())
         toast.success(`Schedule ${scheduleId} marked as "${newStatus}"`)
     }
 
-    const createSchedule = (event) => {
+    const createSchedule = async (event) => {
         event.preventDefault()
-        const data = new FormData(event.currentTarget)
+        const form = event.currentTarget
+        const data = new FormData(form)
         const iso = String(data.get('startDate') || '')
         const [year, month, day] = iso.split('-')
-        addAuditSchedule({
+        const result = await addAuditSchedule({
             auditName: data.get('auditName'),
             department: data.get('department'),
             isRecurring: data.get('isRecurring') === 'yes',
@@ -54,12 +64,21 @@ const AuditSchedule = () => {
             startDate: day && month && year ? `${day}-${month}-${year}` : iso,
             endDate: '',
         })
+        if (!result?.success) {
+            setScheduleError(result?.message || 'Schedule was not saved.')
+            return
+        }
+        setScheduleError('')
         setSchedules(getAuditSchedules())
-        event.currentTarget.reset()
+        form.reset()
     }
 
     useEffect(() => {
-        setSchedules(getAuditSchedules())
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setSchedules(getAuditSchedules())
+        })
+        return () => { cancelled = true }
     }, [location.pathname])
 
     return (
@@ -172,6 +191,7 @@ const AuditSchedule = () => {
 
             <form onSubmit={createSchedule} className='bg-white rounded-2xl shadow-md p-4 mt-8 grid md:grid-cols-3 gap-3'>
                 <h2 className='md:col-span-3 text-lg font-medium'>Create schedule</h2>
+                {scheduleError && <p role='alert' className='md:col-span-3 text-sm text-[#FF0000]'>{scheduleError}</p>}
                 <input name='auditName' required placeholder='Schedule name' className='border rounded-md px-2 py-2 text-sm' />
                 <select name='department' className='border rounded-md px-2 py-2 text-sm'>{DEPARTMENTS.map((item) => <option key={item}>{item}</option>)}</select>
                 <input name='startDate' type='date' required className='border rounded-md px-2 py-2 text-sm' />

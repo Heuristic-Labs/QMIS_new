@@ -74,6 +74,7 @@ const EscalationForm = ({ form, onChange, readOnly = false }) => {
                         </option>
                     ))}
                 </select>
+                <input value={form.observationId} onChange={(e) => update('observationId', e.target.value)} placeholder='Observation id' className={`${inputClass} mt-2`} />
             </Field>
             <Field label='Department'>
                 <select value={form.department} onChange={(e) => update('department', e.target.value)} className={inputClass}>

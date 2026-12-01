@@ -4,7 +4,7 @@ import { MAINT_INVENTORY_KEY, MAINT_INVENTORY_SEED } from '../maintenanceOpsData
 
 const MaterialsInventory = () => (
     <SimpleRegister
-        title="Maintenance Materials"
+        title="Spares inventory"
         description="Department-held repair materials, spare parts, and equipment. Product master and issue approval remain with the Store Officer (PDF §4.2 / §4.4). This is not a parallel Store ledger."
         storageKey={MAINT_INVENTORY_KEY}
         seed={MAINT_INVENTORY_SEED}

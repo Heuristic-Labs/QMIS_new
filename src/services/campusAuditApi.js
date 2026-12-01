@@ -16,6 +16,15 @@ export const listCampusAuditCollectionApi = (collection) =>
 export const replaceCampusAuditCollectionApi = (collection, items) =>
     apiRequest(`/campus-audit/${enc(collection)}`, { method: 'PUT', body: items })
 
+export const listAuditReviewDecisionsApi = (stream, kind, recordId) =>
+    apiRequest(`/campus-audit/${enc(stream)}/${enc(kind)}/${enc(recordId)}/decisions`)
+
+export const recordAuditReviewDecisionApi = (stream, kind, recordId, decision, remarks) =>
+    apiRequest(`/campus-audit/${enc(stream)}/${enc(kind)}/${enc(recordId)}/decision`, {
+        method: 'POST',
+        body: { decision, remarks },
+    })
+
 export const stripCampusAuditMeta = (row) => {
     if (!row || typeof row !== 'object') return row
     const next = { ...row }

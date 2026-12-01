@@ -1,5 +1,7 @@
 import InventoryRegister from '../../../Common/operations/InventoryRegister'
-import { CATEGORIES, INVENTORY_ITEMS } from './inventoryData'
+import { useHydratedRows } from '../../../services/useHydratedRows'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { CATEGORIES, getInventoryItems, hydrateInventoryItemsFromApi, INVENTORY_ITEMS_STORAGE_KEY } from './inventoryData'
 
 const columns = [
     { key: 'productId', label: 'Product ID', required: true },
@@ -13,9 +15,12 @@ const columns = [
     { key: 'status', label: 'Status', required: true },
 ]
 
-const Inventory = () => (
+const Inventory = () => {
+    const records = useHydratedRows(getInventoryItems, hydrateInventoryItemsFromApi)
+    return (
     <InventoryRegister
-        records={INVENTORY_ITEMS}
+        connected={usesCampusApiForKey(INVENTORY_ITEMS_STORAGE_KEY)}
+        records={records}
         columns={columns}
         categories={CATEGORIES}
         caption='Housekeeping inventory register'
@@ -24,6 +29,7 @@ const Inventory = () => (
         rowKey='productId'
         viewPath={(item) => `/housekeeping-manager/inventory/view-item/${item.productId}`}
     />
-)
+    )
+}
 
 export default Inventory

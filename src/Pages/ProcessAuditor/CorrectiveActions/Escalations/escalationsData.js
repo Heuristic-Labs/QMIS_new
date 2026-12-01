@@ -1,6 +1,6 @@
 import { DEPARTMENTS, PRIORITIES } from '../../Observations/observationsData'
 
-import { loadCampusJson, saveCampusJson, hydrateCampusKey, usesCampusApiForKey } from '../../../../services/campusJsonStore'
+import { loadCampusJson, saveCampusJson, persistCampusJson, hydrateCampusKey, usesCampusApiForKey } from '../../../../services/campusJsonStore'
 export { DEPARTMENTS, PRIORITIES }
 
 export const ESCALATION_STATUSES = ['Pending', 'Accepted', 'Rejected', 'Resolved', 'Closed']
@@ -149,10 +149,11 @@ export const saveEscalations = (records) => {
 export const getEscalations = () => {
     try {
         const stored = loadCampusJson(STORAGE_KEY, null)
-    if (stored) return stored
+        if (Array.isArray(stored)) return stored
     } catch {
         /* ignore */
     }
+    if (usesCampusApiForKey(STORAGE_KEY)) return []
     saveEscalations(DEFAULT_ESCALATIONS)
     return DEFAULT_ESCALATIONS
 }
@@ -181,7 +182,10 @@ export const emptyEscalationForm = () => ({
     status: 'Pending',
 })
 
-export const createEscalation = (form) => {
+export const createEscalation = async (form) => {
+    if (!String(form?.reason || '').trim()) return { success: false, message: 'A reason is required.' }
+    if (!String(form?.observationId || '').trim()) return { success: false, message: 'An observation id is required.' }
+    if (usesCampusApiForKey(STORAGE_KEY)) await hydrateCampusKey(STORAGE_KEY, [])
     const escalationId = generateEscalationId()
     const now = new Date()
     const escalationDate = form.escalationDate || now.toLocaleDateString('en-GB').replace(/\//g, '-')
@@ -190,12 +194,14 @@ export const createEscalation = (form) => {
         escalationId,
         ...form,
         escalationDate,
-        status: form.status || 'Pending',
+        status: 'Pending',
     })
 
     const next = [record, ...getEscalations()]
-    saveEscalations(next)
-    return record
+    const result = await persistCampusJson(STORAGE_KEY, next)
+    if (result?.success === false) return { success: false, message: result.message || 'The escalation was not saved.' }
+    const saved = (result.records || []).find((item) => item.id === record.id) || record
+    return { success: true, record: saved }
 }
 
 export const hydrateFromApi = (seed = DEFAULT_ESCALATIONS) => hydrateCampusKey(STORAGE_KEY, seed)

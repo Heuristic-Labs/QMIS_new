@@ -14,6 +14,7 @@ const OperationsRecordRegister = ({
     description,
     caption,
     searchPlaceholder,
+    connected = false,
     integrationState = 'demo',
     integrationTitle = 'Operational service not connected',
     integrationDescription,
@@ -63,7 +64,9 @@ const OperationsRecordRegister = ({
             <div className='rounded-2xl bg-white p-4 shadow-md sm:p-5'>
                 <h2 className='text-xl font-semibold text-[var(--erp-ink)]'>{title}</h2>
                 <p className='mt-1 max-w-3xl text-sm text-[var(--erp-slate)]'>{description}</p>
-                <IntegrationNotice state={integrationState} className='mt-4' title={integrationTitle} description={integrationDescription} />
+                {!connected && (
+                    <IntegrationNotice state={integrationState} className='mt-4' title={integrationTitle} description={integrationDescription} />
+                )}
             </div>
             <div className='overflow-hidden rounded-2xl bg-white shadow-md'>
                 <DataToolbar

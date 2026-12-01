@@ -1,6 +1,8 @@
 import CanteenOperationsRegister from '../../../Common/operations/CanteenOperationsRegister'
 import { StatusBadge } from '../../../Common/ui'
-import { ORDERS } from './ordersData'
+import { useHydratedRows } from '../../../services/useHydratedRows'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { getOrders, hydrateOrdersFromApi, ORDERS_STORAGE_KEY } from './ordersData'
 
 const columns = [
     { key: 'orderId', label: 'Order', required: true },
@@ -19,9 +21,12 @@ const columns = [
     { key: 'orderDateTime', label: 'Ordered at' },
 ]
 
-const Orders = () => (
+const Orders = () => {
+    const rows = useHydratedRows(getOrders, hydrateOrdersFromApi)
+    return (
     <CanteenOperationsRegister
-        rows={ORDERS}
+        connected={usesCampusApiForKey(ORDERS_STORAGE_KEY)}
+        rows={rows}
         columns={columns}
         rowKey='orderId'
         title='Order fulfilment'
@@ -35,6 +40,7 @@ const Orders = () => (
         createLabel='Add counter order'
         viewPath={(order) => `/canteen-manager/orders/view-order/${order.orderId}`}
     />
-)
+    )
+}
 
 export default Orders

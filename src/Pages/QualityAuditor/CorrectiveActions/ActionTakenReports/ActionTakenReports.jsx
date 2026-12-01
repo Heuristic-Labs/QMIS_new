@@ -5,7 +5,7 @@ import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download, EllipsisIcon } from 'lucide-react'
 import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
-import { getAtrRecords, DEPARTMENTS, ATR_STATUSES, statusBadgeColor } from './atrData'
+import { getAtrRecords, hydrateFromApi, upsertCapaRecord, DEPARTMENTS, ATR_STATUSES, statusBadgeColor } from './atrData'
 
 const ActionTakenReports = () => {
     const location = useLocation()
@@ -13,13 +13,55 @@ const ActionTakenReports = () => {
     const [fromDate, setFromDate] = useState(new Date())
     const [toDate, setToDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
+    const [atrError, setAtrError] = useState('')
+    const [atrSaving, setAtrSaving] = useState(false)
+
+    const recordAtr = async (event) => {
+        event.preventDefault()
+        const data = new FormData(event.currentTarget)
+        const observationId = String(data.get('observationId') || '').trim()
+        const actionTaken = String(data.get('actionTaken') || '').trim()
+        if (!observationId || !actionTaken) {
+            setAtrError('Observation id and action taken are required.')
+            return
+        }
+        setAtrSaving(true)
+        const result = await upsertCapaRecord({
+            observationId,
+            auditNumber: String(data.get('auditNumber') || '').trim(),
+            department: 'Academic',
+            title: actionTaken,
+            dueDate: '',
+        })
+        setAtrSaving(false)
+        if (!result?.success) {
+            setAtrError(result?.message || 'Action taken report was not saved.')
+            return
+        }
+        setAtrError('')
+        setRecords(getAtrRecords())
+        event.currentTarget.reset()
+    }
 
     useEffect(() => {
-        setRecords(getAtrRecords())
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setRecords(getAtrRecords())
+        })
+        return () => { cancelled = true }
     }, [location.pathname])
 
     return (
         <section>
+            <form onSubmit={recordAtr} className='bg-white rounded-2xl shadow-md p-4 mb-4 grid md:grid-cols-4 gap-3'>
+                <h2 className='md:col-span-4 text-lg font-medium'>Record action taken report</h2>
+                <p className='md:col-span-4 text-sm text-[#667085]'>Stored on the quality ATR collection as Submitted. Accept and decline are not available.</p>
+                {atrError && <p role='alert' className='md:col-span-4 text-sm text-[#FF0000]'>{atrError}</p>}
+                <input name='observationId' placeholder='Observation id' className='border rounded-md px-2 py-2 text-sm' />
+                <input name='auditNumber' placeholder='Audit number' className='border rounded-md px-2 py-2 text-sm' />
+                <input name='actionTaken' placeholder='Action taken' className='border rounded-md px-2 py-2 text-sm' />
+                <button type='submit' disabled={atrSaving} className='bg-[#515DEF] text-white text-sm rounded-md cursor-pointer disabled:opacity-60'>{atrSaving ? 'Saving…' : 'Save report'}</button>
+            </form>
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <p className='text-sm text-[#667085] mb-4'>
                     Review actions actually performed by employees after RCA approval.

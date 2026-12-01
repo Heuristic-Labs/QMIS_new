@@ -3,6 +3,7 @@ import { Download, Plus } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { useSearchParams } from 'react-router-dom'
 import { ensureSeed, nextSerial, saveJson } from './storage'
+import { hydrateCampusKey, loadCampusJson, persistCampusJson, usesCampusApiForKey } from '../../services/campusJsonStore'
 import { logActivity } from './activityLog'
 import { StatusBadge } from './statusBadge.jsx'
 import Dialog from '../ui/Dialog'
@@ -43,6 +44,16 @@ export default function RegisterPage({
     const [draft, setDraft] = useState({})
     const generatedId = useId().replace(/:/g, '')
     const formId = `register-form-${generatedId}`
+    const live = usesCampusApiForKey(storageKey)
+
+    useEffect(() => {
+        if (!live) return undefined
+        let cancelled = false
+        hydrateCampusKey(storageKey).finally(() => {
+            if (!cancelled) setItems(loadCampusJson(storageKey, []))
+        })
+        return () => { cancelled = true }
+    }, [live, storageKey])
 
     const statuses = useMemo(() => {
         if (!statusKey) return []
@@ -86,13 +97,22 @@ export default function RegisterPage({
         setPage(1)
     }
 
-    const persist = (next, action, recordId, details) => {
+    const persist = async (next, action, recordId, details) => {
+        if (live) {
+            const result = await persistCampusJson(storageKey, next)
+            if (!result?.success) {
+                toast.error(result?.message || 'Could not save this record to the server.')
+                return false
+            }
+        } else {
+            saveJson(storageKey, next)
+        }
         setItems(next)
-        saveJson(storageKey, next)
         logActivity({ action, module: title, recordId, details })
+        return true
     }
 
-    const submit = (event) => {
+    const submit = async (event) => {
         event.preventDefault()
         for (const field of fields) {
             if (field.required && !String(draft[field.key] ?? '').trim()) {
@@ -106,7 +126,8 @@ export default function RegisterPage({
             ...draft,
             createdAt: new Date().toISOString(),
         }
-        persist([record, ...items], 'CREATE', id, title)
+        const saved = await persist([record, ...items], 'CREATE', id, title)
+        if (!saved) return
         toast.success(`${title} saved.`)
         setOpen(false)
         setDraft({})
@@ -193,7 +214,7 @@ export default function RegisterPage({
                 open={open}
                 onClose={() => setOpen(false)}
                 title={`Add ${title}`}
-                description='Complete the required fields before saving this browser-demo record.'
+                description={live ? 'Required fields are saved to this campus collection. A rejected save is not recorded.' : 'Complete the required fields before saving this browser-demo record.'}
                 size='lg'
                 footer={(
                     <>

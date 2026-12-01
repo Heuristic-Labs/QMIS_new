@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { updateAuditStatus } from '../MyAudits/myAuditsData'
+import { appendAuditHistory } from '../AuditHistory/auditHistoryData'
 import AuditWorkspaceHeader from './Components/AuditWorkspaceHeader'
 import DepartmentInfoCard from './Components/DepartmentInfoCard'
 import ChecklistSection from './Components/ChecklistSection'
@@ -14,8 +15,9 @@ import SopPopup from './Components/SopPopup'
 import AuditExecutionContract from '../../../../Common/AuditGovernance/AuditExecutionContract'
 import { getAuditSubmissionGaps } from '../../../../Common/AuditGovernance/auditGovernanceState.js'
 import {
+    hydrateFromApi,
     loadExecuteAuditDraft,
-    saveExecuteAuditDraft,
+    persistExecuteAuditDraft,
     computeScores,
     computeFindings,
     computeProgress,
@@ -36,6 +38,8 @@ const ExecuteAudit = () => {
     const [draft, setDraft] = useState(() => loadExecuteAuditDraft(auditId))
     const [sopCode, setSopCode] = useState(null)
     const [submitModal, setSubmitModal] = useState(false)
+    const [saveError, setSaveError] = useState('')
+    const [saving, setSaving] = useState(false)
     const [activeSectionId, setActiveSectionId] = useState(() => loadExecuteAuditDraft(auditId).sections?.[0]?.id ?? null)
     const checklistRef = useRef(null)
     const draftRef = useRef(draft)
@@ -48,6 +52,17 @@ const ExecuteAudit = () => {
     useEffect(() => {
         draftRef.current = draft
     }, [draft])
+
+    useEffect(() => {
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (cancelled) return
+            const next = loadExecuteAuditDraft(auditId)
+            setDraft(next)
+            setActiveSectionId(next.sections?.[0]?.id ?? null)
+        })
+        return () => { cancelled = true }
+    }, [auditId])
 
     const scores = useMemo(
         () => computeScores(draft.sections, draft.responses),
@@ -74,16 +89,25 @@ const ExecuteAudit = () => {
         [draft],
     )
 
-    const persist = useCallback((nextDraft) => {
-        const saved = saveExecuteAuditDraft(nextDraft)
-        setDraft(saved)
-        return saved
+    const persist = useCallback(async (nextDraft) => {
+        setSaving(true)
+        const result = await persistExecuteAuditDraft(nextDraft)
+        setSaving(false)
+        if (!result?.success || !result.draft) {
+            setSaveError(result?.message || 'The audit was not saved.')
+            return null
+        }
+        setSaveError('')
+        setDraft(result.draft)
+        return result.draft
     }, [])
 
     useEffect(() => {
         const interval = setInterval(() => {
             const current = draftRef.current
-            if (current.header.status === 'Submitted' || current.header.status === 'Closed') return
+            if (!current?.persisted) return
+            if (saving) return
+            if (current.header.status === 'Submitted' || current.header.status === 'Closed' || current.header.status === 'Not saved') return
             persist({
                 ...current,
                 header: {
@@ -94,7 +118,7 @@ const ExecuteAudit = () => {
         }, AUTO_SAVE_INTERVAL_MS)
 
         return () => clearInterval(interval)
-    }, [persist])
+    }, [persist, saving])
 
     const handleParameterChange = (parameterId, value, parameter, sectionTitle) => {
         setDraft((prev) => {
@@ -166,26 +190,57 @@ const ExecuteAudit = () => {
         })
     }
 
-    const handleSaveDraft = () => {
+    const handleSaveDraft = async () => {
         const next = {
             ...draft,
             header: { ...draft.header, status: 'Draft' },
             timeline: markTimelineStage(draft.timeline, 'Saved Draft'),
         }
-        persist(next)
+        const saved = await persist(next)
+        if (!saved) return
+        const history = await appendAuditHistory({
+            auditNumber: saved.header.auditNumber,
+            auditName: saved.header.auditName,
+            department: saved.header.department,
+            campus: saved.header.campus,
+            status: saved.header.status,
+            auditDate: saved.header.auditDate,
+            completedOn: saved.serverUpdatedAt || '',
+            compliancePercent: computeScores(saved.sections, saved.responses).overallCompliance,
+            observations: saved.observations?.length || 0,
+            result: 'Partial',
+        })
+        if (!history?.success) {
+            setSaveError(history?.message || 'The draft was saved. History was not updated.')
+        }
     }
 
-    const finalizeSubmit = () => {
+    const finalizeSubmit = async () => {
         const next = {
             ...draft,
             header: { ...draft.header, status: 'Submitted' },
             timeline: markTimelineStage(draft.timeline, 'Submitted'),
         }
-        persist(next)
-        if (draft.header.auditId) {
-            updateAuditStatus(draft.header.auditId, 'Submitted')
+        const saved = await persist(next)
+        if (!saved) return
+        const history = await appendAuditHistory({
+            auditNumber: saved.header.auditNumber,
+            auditName: saved.header.auditName,
+            department: saved.header.department,
+            campus: saved.header.campus,
+            status: saved.header.status,
+            auditDate: saved.header.auditDate,
+            completedOn: saved.serverUpdatedAt || '',
+            compliancePercent: computeScores(saved.sections, saved.responses).overallCompliance,
+            observations: saved.observations?.length || 0,
+            result: 'Partial',
+        })
+        if (!history?.success) {
+            setSaveError(history?.message || 'The audit was saved. History was not updated.')
+            return
         }
-        navigate('/process-auditor/audit-management/my-audits')
+        if (saved.header.auditId) updateAuditStatus(saved.header.auditId, 'Submitted')
+        navigate('/process-auditor/audit-management/audit-history')
     }
 
     const handleSubmit = () => {
@@ -217,8 +272,10 @@ const ExecuteAudit = () => {
             <AuditWorkspaceHeader
                 header={draft.header}
                 timeline={draft.timeline}
-                lastSavedAt={draft.lastSavedAt}
+                lastSavedAt={draft.serverUpdatedAt || draft.lastSavedAt}
             />
+            {saveError && <p role='alert' className='rounded-lg border border-[#FF0000] bg-white px-4 py-3 text-sm text-[#FF0000]'>{saveError}</p>}
+            {saving && <p role='status' className='text-sm text-[#667085]'>Saving to the campus audit collection…</p>}
 
             <AuditExecutionContract header={draft.header} sections={draft.sections} responses={draft.responses} observations={draft.observations} auditMode='process' />
 

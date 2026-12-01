@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, ClipboardCheck, ClipboardList, Clock, Fuel, ShieldCheck, Users, Wrench, Zap } from 'lucide-react'
 import { DataTable, IntegrationNotice, StatusBadge } from '../../../Common/ui'
-import { SUMMARY_CARDS, RECENT_WORK_ORDERS, LOW_STOCK_SPARES, PENDING_REQUESTS, RECENT_ANNOUNCEMENTS } from './dashboardData'
+import { loadMaintenanceDashboard, SUMMARY_CARDS, RECENT_WORK_ORDERS, LOW_STOCK_SPARES, PENDING_REQUESTS, RECENT_ANNOUNCEMENTS } from './dashboardData'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
 
 const CARD_ICONS = {
     'Active Work Orders': Wrench,
@@ -51,7 +53,23 @@ const QueuePanel = ({ title, description, action, children }) => (
     </article>
 )
 
-const Dashboard = () => (
+const Dashboard = () => {
+    const live = usesCampusApiForKey('schoolerp-maintenance-requests-v1')
+    const [liveData, setLiveData] = useState(null)
+    useEffect(() => {
+        if (!live) return undefined
+        let cancelled = false
+        loadMaintenanceDashboard().then((data) => {
+            if (!cancelled) setLiveData(data)
+        })
+        return () => { cancelled = true }
+    }, [live])
+    const cards = live ? (liveData?.summaryCards || []) : SUMMARY_CARDS
+    const orders = live ? (liveData?.recentWorkOrders || []) : RECENT_WORK_ORDERS
+    const spares = live ? (liveData?.lowStockSpares || []) : LOW_STOCK_SPARES
+    const requests = live ? (liveData?.pendingRequests || []) : PENDING_REQUESTS
+    const notices = live ? (liveData?.recentAnnouncements || []) : RECENT_ANNOUNCEMENTS
+    return (
     <section className='space-y-5'>
         <div className='rounded-2xl bg-white p-4 shadow-md sm:p-5'>
             <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
@@ -63,16 +81,18 @@ const Dashboard = () => (
                 </div>
                 <StatusBadge status='Department portal' />
             </div>
+            {!live && (
             <IntegrationNotice
                 state='demo'
                 className='mt-4'
                 title='Maintenance operational telemetry'
                 description='Real-time equipment logs, work orders, preventive checklists, spares movements and duty rosters are synchronized across Operations and Stores.'
             />
+            )}
         </div>
 
         <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-            {SUMMARY_CARDS.map((card) => {
+            {cards.map((card) => {
                 const Icon = CARD_ICONS[card.label] ?? Wrench
                 return (
                     <article key={card.label} className='rounded-2xl bg-white p-4 shadow-md'>
@@ -106,7 +126,7 @@ const Dashboard = () => (
             >
                 <DataTable
                     columns={workOrderColumns}
-                    data={RECENT_WORK_ORDERS}
+                    rows={orders}
                     caption='Recent work orders'
                 />
             </QueuePanel>
@@ -125,7 +145,7 @@ const Dashboard = () => (
             >
                 <DataTable
                     columns={spareColumns}
-                    data={LOW_STOCK_SPARES}
+                    rows={spares}
                     caption='Low stock spares'
                 />
             </QueuePanel>
@@ -146,7 +166,7 @@ const Dashboard = () => (
             >
                 <DataTable
                     columns={requestColumns}
-                    data={PENDING_REQUESTS}
+                    rows={requests}
                     caption='Pending maintenance requests'
                 />
             </QueuePanel>
@@ -165,13 +185,14 @@ const Dashboard = () => (
             >
                 <DataTable
                     columns={announcementColumns}
-                    data={RECENT_ANNOUNCEMENTS}
+                    rows={notices}
                     caption='Recent maintenance announcements'
                 />
             </QueuePanel>
         </div>
     </section>
-)
+    )
+}
 
 export default Dashboard
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ClipboardCheck, Save, Send, Utensils } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'react-toastify'
 import { Dialog, FormField, IntegrationNotice, PageHeader, StatusBadge, Surface } from '../ui'
 import {
     createEmptyCanteenMenuItem,
@@ -27,13 +28,16 @@ const ReviewField = ({ label, value }) => (
     </div>
 )
 
-const CanteenMenuWorkspace = ({ backPath, storageKey }) => {
+const CanteenMenuWorkspace = ({ backPath, storageKey, onPublish }) => {
     const emptyItem = useMemo(() => createEmptyCanteenMenuItem(), [])
     const [initialState] = useState(() => loadDraft(storageKey, emptyItem))
     const [item, setItem] = useState(initialState.item)
     const [errors, setErrors] = useState({})
     const [message, setMessage] = useState(initialState.message)
     const [reviewOpen, setReviewOpen] = useState(false)
+    const [publishing, setPublishing] = useState(false)
+    const [publishError, setPublishError] = useState('')
+    const navigate = useNavigate()
     const readiness = getMenuReadiness(item)
 
     const updateField = (field, value) => {
@@ -66,7 +70,29 @@ const CanteenMenuWorkspace = ({ backPath, storageKey }) => {
             })
             return
         }
+        setPublishError('')
         setReviewOpen(true)
+    }
+
+    const publishItem = async () => {
+        if (!onPublish) return
+        setPublishing(true)
+        setPublishError('')
+        try {
+            const result = await onPublish(item)
+            if (result?.success === false) {
+                setPublishError(result.message || 'The menu item was not published.')
+                return
+            }
+            try { window.localStorage.removeItem(storageKey) } catch { /* draft cleanup is optional */ }
+            toast.success('Menu item published to the campus menu.')
+            setReviewOpen(false)
+            navigate(backPath)
+        } catch (err) {
+            setPublishError(err?.message || 'The menu item was not published.')
+        } finally {
+            setPublishing(false)
+        }
     }
 
     return (
@@ -77,7 +103,7 @@ const CanteenMenuWorkspace = ({ backPath, storageKey }) => {
                 status={readiness}
                 actions={<Link to={backPath} className='inline-flex min-h-10 items-center rounded-lg border border-[var(--erp-line)] bg-white px-3 text-sm font-semibold text-[var(--erp-primary)] hover:bg-[var(--erp-primary-soft)]'>Back to menu</Link>}
             />
-            <IntegrationNotice state='disconnected' title='Menu catalogue API pending' description='You can validate, review and save a browser draft. Publishing, item-code uniqueness, pricing history and audit evidence require the canteen backend.' />
+            <IntegrationNotice state={onPublish ? 'connected' : 'disconnected'} title={onPublish ? 'Campus menu collection' : 'Menu catalogue API pending'} description={onPublish ? 'Review, then publish. The item is stored on the campus menu. A browser draft is not the live menu, and a rejected publish is not saved.' : 'You can validate, review and save a browser draft. Publishing requires the canteen menu collection.'} />
             {message && <p role='status' className='rounded-lg border border-[var(--erp-line)] bg-white px-4 py-3 text-sm text-[var(--erp-slate)]'>{message}</p>}
 
             <form className='space-y-5' onSubmit={reviewItem} noValidate>
@@ -114,8 +140,13 @@ const CanteenMenuWorkspace = ({ backPath, storageKey }) => {
                 </div>
             </form>
 
-            <Dialog open={reviewOpen} onClose={() => setReviewOpen(false)} title='Review menu item' description='Verify price, availability and safety information before connecting catalogue publishing.' size='lg' footer={<><button type='button' onClick={() => setReviewOpen(false)} className='min-h-10 rounded-lg border border-[var(--erp-line)] px-4 text-sm font-semibold text-[var(--erp-slate)]'>Return to form</button><button type='button' disabled className='inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-lg bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white opacity-50'><Send aria-hidden='true' size={16} /> API publishing unavailable</button></>}>
-                <IntegrationNotice state='disconnected' title='Menu item not published' description='The final action remains disabled until authenticated menu catalogue and audit APIs are connected.' />
+            <Dialog open={reviewOpen} onClose={() => !publishing && setReviewOpen(false)} title='Review menu item' description='Publishing writes this item to the campus canteen menu collection.' size='lg' footer={<><button type='button' onClick={() => setReviewOpen(false)} disabled={publishing} className='min-h-10 rounded-lg border border-[var(--erp-line)] px-4 text-sm font-semibold text-[var(--erp-slate)]'>Return to form</button>{onPublish ? <button type='button' onClick={publishItem} disabled={publishing} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white disabled:opacity-60'><Send aria-hidden='true' size={16} /> {publishing ? 'Publishing…' : 'Publish menu item'}</button> : <button type='button' disabled className='inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-lg bg-[var(--erp-primary)] px-4 text-sm font-semibold text-white opacity-50'><Send aria-hidden='true' size={16} /> API publishing unavailable</button>}</>}>
+                {onPublish ? (
+                    <IntegrationNotice state='connected' title='Catalogue save' description='Publish stores this item on the campus menu. There is no separate price-approval or channel-publication endpoint.' />
+                ) : (
+                    <IntegrationNotice state='disconnected' title='Menu item not published' description='The final action remains disabled until authenticated menu catalogue and audit APIs are connected.' />
+                )}
+                {publishError && <p className='mt-3 text-sm font-medium text-[#F44336]'>{publishError}</p>}
                 <dl className='mt-4 grid gap-3 sm:grid-cols-2'><ReviewField label='Item' value={item.itemName} /><ReviewField label='Item code' value={item.itemCode} /><ReviewField label='Category' value={item.category} /><ReviewField label='Price' value={`₹${Number(item.price).toLocaleString('en-IN')}`} /><ReviewField label='Dietary class' value={item.dietaryType} /><ReviewField label='Allergens' value={item.allergenDeclaration} /><ReviewField label='Availability' value={item.availability} /><ReviewField label='Status' value={item.status} />{item.isCombo === 'Yes' && <ReviewField label='Combo contents' value={item.comboContents} />}</dl>
             </Dialog>
         </section>

@@ -1,105 +1,137 @@
-import { useState } from 'react'
-import { toast } from 'react-toastify'
-import { ensureSeed, saveJson } from '../demoDomain/storage'
-import { logActivity } from '../demoDomain/activityLog'
+import { useEffect, useState } from 'react'
+import { listAuditReviewDecisionsApi, recordAuditReviewDecisionApi } from '../../services/campusAuditApi'
 
-const KEY = 'schoolerp-audit-rework-v1'
+const ACTIONS = [
+    { id: 'accept', label: 'Accept' },
+    { id: 'decline', label: 'Decline' },
+    { id: 'resubmit', label: 'Resubmit' },
+]
 
-export default function AuditReviewPanel({ recordId, kind, stream, originalSummary = 'Original submission remains on the audit record.' }) {
-    const [reason, setReason] = useState('')
-    const [rework, setRework] = useState('')
-    const [history, setHistory] = useState(() => ensureSeed(KEY, []).filter((item) => item.recordId === recordId && item.kind === kind && item.stream === stream))
+const OPEN_STATUSES = new Set(['Submitted', 'Under Review', 'RCA Submitted'])
 
-    const persist = (entry) => {
-        const all = ensureSeed(KEY, [])
-        const next = [entry, ...all]
-        saveJson(KEY, next)
-        setHistory(next.filter((item) => item.recordId === recordId && item.kind === kind && item.stream === stream))
-    }
+const streamKey = (stream) => (stream === 'QUALITY' ? 'quality' : 'process')
+const kindKey = (kind) => (String(kind || '').toLowerCase() === 'rca' ? 'rca' : 'atr')
 
-    const latest = history[0]
-    const waitingForRework = latest?.status === 'DECLINED'
-    const accepted = latest?.status === 'ACCEPTED'
+export default function AuditReviewPanel({ recordId, kind, stream, onRecorded }) {
+    const [review, setReview] = useState(null)
+    const [remarks, setRemarks] = useState('')
+    const [error, setError] = useState('')
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
 
-    const decide = (decision) => {
-        if (decision === 'DECLINE' && !reason.trim()) {
-            toast.error('Decline reason is required.')
+    useEffect(() => {
+        let cancelled = false
+        if (!recordId) {
+            setLoading(false)
+            return undefined
+        }
+        setLoading(true)
+        listAuditReviewDecisionsApi(streamKey(stream), kindKey(kind), recordId)
+            .then((payload) => {
+                if (!cancelled) {
+                    setReview(payload)
+                    setError('')
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) setError(err?.message || 'The decision history could not be loaded.')
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
+        return () => { cancelled = true }
+    }, [recordId, kind, stream])
+
+    const status = review?.status || ''
+    const canDecide = OPEN_STATUSES.has(status)
+
+    const submit = async (decision) => {
+        if (saving) return
+        if ((decision === 'decline' || decision === 'resubmit') && !remarks.trim()) {
+            setError('Remarks are required to decline or resubmit.')
             return
         }
-        const entry = {
-            id: `${stream}-${kind}-${recordId}-${Date.now()}`,
-            recordId,
-            kind,
-            stream,
-            decision,
-            status: decision === 'ACCEPT' ? 'ACCEPTED' : 'DECLINED',
-            reworkRequired: decision === 'DECLINE',
-            reason: reason.trim(),
-            reviewedBy: stream === 'QUALITY' ? 'Quality Auditor' : 'Process Auditor',
-            reviewedAt: new Date().toISOString(),
-            originalSummary,
+        setSaving(true)
+        setError('')
+        try {
+            const payload = await recordAuditReviewDecisionApi(
+                streamKey(stream),
+                kindKey(kind),
+                recordId,
+                decision,
+                remarks.trim(),
+            )
+            setReview(payload)
+            setRemarks('')
+            if (onRecorded) await onRecorded()
+        } catch (err) {
+            setError(err?.message || 'The decision was not recorded.')
+        } finally {
+            setSaving(false)
         }
-        persist(entry)
-        logActivity({ action: decision === 'ACCEPT' ? 'APPROVE' : 'REJECT', module: `${stream} ${kind}`, recordId, reason: entry.reason })
-        setReason('')
-        toast.success(decision === 'ACCEPT' ? `${kind} accepted.` : `${kind} declined. The previous response is kept and rework is required.`)
-    }
-
-    const resubmit = () => {
-        if (!rework.trim()) {
-            toast.error('Enter the reworked response.')
-            return
-        }
-        persist({
-            id: `${stream}-${kind}-${recordId}-rework-${Date.now()}`,
-            recordId,
-            kind,
-            stream,
-            status: 'RESUBMITTED',
-            reworkRequired: false,
-            response: rework.trim(),
-            reviewedBy: latest?.reviewedBy || '',
-            reviewedAt: new Date().toISOString(),
-            originalSummary,
-        })
-        setRework('')
-        toast.success('Rework resubmitted. The declined response is still in the history.')
     }
 
     return (
-        <div className='bg-white rounded-2xl shadow-md p-4 space-y-3'>
-            <h3 className='text-base font-semibold'>{kind} review · {stream === 'QUALITY' ? 'Quality' : 'Process'}</h3>
-            <p className='text-sm text-[#667085]'>Original submission: {originalSummary}</p>
-            {!accepted && !waitingForRework && (
-                <>
-                    <textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder='Decline reason' className='w-full border border-[#D9D9D9] rounded-md px-2 py-2 text-sm' />
-                    <div className='flex gap-2'>
-                        <button type='button' onClick={() => decide('ACCEPT')} className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md cursor-pointer'>Accept</button>
-                        <button type='button' onClick={() => decide('DECLINE')} className='border border-[#FF5722] text-[#FF5722] text-sm px-4 py-2 rounded-md cursor-pointer'>Decline</button>
+        <div className='bg-white rounded-2xl shadow-md p-4 space-y-4'>
+            <div>
+                <h3 className='text-base font-semibold'>{kind} decision</h3>
+                <p className='text-sm text-[#667085]'>
+                    Accept, decline, and resubmit are stored as auditor decisions. The status below is the one returned by the server.
+                </p>
+            </div>
+            {loading ? <p className='text-sm text-[#667085]'>Loading the recorded decision…</p> : null}
+            {error ? <p className='text-sm text-[#B42318]' role='alert'>{error}</p> : null}
+            {review ? (
+                <p className='text-sm text-[#1E1E1E]'>
+                    Status: <span className='font-semibold'>{review.status || '—'}</span>
+                    {review.decidedAt ? ` · Server time ${review.decidedAt}` : ''}
+                </p>
+            ) : null}
+            {canDecide ? (
+                <div className='space-y-3'>
+                    <label className='block text-sm text-[#344054]'>
+                        Remarks
+                        <textarea
+                            value={remarks}
+                            onChange={(event) => setRemarks(event.target.value)}
+                            rows={3}
+                            className='mt-1 w-full rounded-lg border border-[#D0D5DD] px-3 py-2 text-sm'
+                            placeholder='Required for decline and resubmit'
+                        />
+                    </label>
+                    <div className='flex flex-wrap gap-2'>
+                        {ACTIONS.map((action) => (
+                            <button
+                                key={action.id}
+                                type='button'
+                                disabled={saving}
+                                onClick={() => submit(action.id)}
+                                className='rounded-md border border-[#515DEF] px-4 py-2 text-sm text-[#515DEF] disabled:opacity-60'
+                            >
+                                {saving ? 'Saving…' : action.label}
+                            </button>
+                        ))}
                     </div>
-                </>
-            )}
-            {waitingForRework && (
-                <div className='space-y-2'>
-                    <p className='text-sm text-[#B54708]'>Rework required. Add a new response. The declined submission stays in history.</p>
-                    <textarea value={rework} onChange={(event) => setRework(event.target.value)} rows={3} placeholder='Reworked response' className='w-full border border-[#D9D9D9] rounded-md px-2 py-2 text-sm' />
-                    <button type='button' onClick={resubmit} className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md cursor-pointer'>Resubmit</button>
                 </div>
-            )}
-            {history.length > 0 && (
-                <ol className='text-sm text-[#667085] space-y-2'>
-                    {[...history].reverse().map((item) => (
-                        <li key={item.id} className='border border-[#EDEEF5] rounded-md px-3 py-2'>
-                            <span className='font-medium text-[#1E1E1E]'>{item.status}</span>
-                            {item.reviewedBy ? ` · ${item.reviewedBy}` : ''}
-                            {item.reviewedAt ? ` · ${item.reviewedAt}` : ''}
-                            {item.reason ? ` · ${item.reason}` : ''}
-                            {item.response ? ` · ${item.response}` : ''}
-                            {item.reworkRequired ? ' · Rework required' : ''}
+            ) : review ? (
+                <p className='text-sm text-[#667085]'>
+                    This {kind} is {status || 'not open'}. Another decision waits until it is submitted again.
+                </p>
+            ) : null}
+            {review?.decisions?.length ? (
+                <ul className='space-y-2'>
+                    {review.decisions.map((item) => (
+                        <li key={`${item.decidedAt}-${item.decision}`} className='rounded-lg bg-[#F8F9FC] px-3 py-2 text-sm'>
+                            <span className='font-medium'>{item.status}</span>
+                            {' · '}
+                            {item.decision}
+                            {item.actorEmail ? ` · ${item.actorEmail}` : ''}
+                            {item.decidedAt ? ` · ${item.decidedAt}` : ''}
+                            {item.remarks ? <span className='block text-[#667085]'>{item.remarks}</span> : null}
                         </li>
                     ))}
-                </ol>
-            )}
+                </ul>
+            ) : null}
         </div>
     )
 }

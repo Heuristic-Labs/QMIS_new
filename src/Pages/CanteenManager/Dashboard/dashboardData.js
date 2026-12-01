@@ -1,3 +1,69 @@
+import { getAnnouncementsForRole, hydrateAnnouncementsFromApi } from '../../../Common/Announcement/announcementData'
+import { getInventoryItems, hydrateInventoryItemsFromApi } from '../Inventory/inventoryData'
+import { getMenuItems, hydrateMenuItemsFromApi } from '../MenuManagement/menuData'
+import { getOrders, hydrateOrdersFromApi } from '../Orders/ordersData'
+import { getRequests, hydrateRequestsFromApi } from '../RequestsApprovals/requestsData'
+
+const money = (row) => {
+    const value = Number(String(row.totalAmount || row.amount || '').replace(/[^\d.]/g, ''))
+    return Number.isFinite(value) ? value : 0
+}
+
+export async function loadCanteenDashboard() {
+    await Promise.all([
+        hydrateOrdersFromApi(),
+        hydrateInventoryItemsFromApi(),
+        hydrateRequestsFromApi(),
+        hydrateMenuItemsFromApi(),
+        hydrateAnnouncementsFromApi().catch(() => []),
+    ])
+    const orders = getOrders()
+    const inventory = getInventoryItems()
+    const requests = getRequests()
+    const menu = getMenuItems()
+    const notices = getAnnouncementsForRole('canteenmanager') || []
+    const low = inventory.filter((item) => item.status === 'Low Stock' || item.status === 'Critical')
+    const pending = requests.filter((row) => String(row.status || '').toLowerCase() === 'pending')
+    const sales = orders.reduce((sum, row) => sum + money(row), 0)
+    return {
+        summaryCards: [
+            { label: 'Orders Today', value: String(orders.length), sub: 'Campus orders' },
+            { label: "Today's Sales", value: `₹${sales.toLocaleString('en-IN')}`, sub: 'From saved orders' },
+            { label: 'Inventory Items', value: String(inventory.length), sub: 'Canteen stock' },
+            { label: 'Low Stock Alerts', value: String(low.length), sub: 'At or below reorder' },
+            { label: 'Pending Approvals', value: String(pending.length), sub: 'Awaiting a decision' },
+            { label: 'Active Announcements', value: String(notices.length), sub: 'Published notices' },
+        ],
+        recentOrders: orders.slice(0, 8).map((row) => ({
+            orderId: row.orderId || row.id,
+            customer: row.customerName || row.customer || '—',
+            type: row.customerType || row.type || '—',
+            amount: row.totalAmount || row.amount || '—',
+            status: row.orderStatus || row.status || '—',
+        })),
+        lowStock: low.slice(0, 8).map((row) => ({
+            item: row.name,
+            currentStock: `${row.quantity} ${row.unit || ''}`.trim(),
+            reorderLevel: row.reorderLevel,
+        })),
+        pendingRequests: pending.slice(0, 8).map((row) => ({
+            requestId: row.requestId || row.id,
+            type: row.requestType || row.title || 'Request',
+            amount: row.requestedAmount || row.amount || '—',
+            status: row.status,
+        })),
+        topSelling: menu.slice(0, 5).map((row) => ({
+            item: row.itemName,
+            quantity: row.availability || row.status || '',
+        })),
+        announcements: notices.slice(0, 4).map((row) => ({
+            title: row.title,
+            audience: row.audience || row.category || '',
+            date: row.announcementDate || row.date || '',
+        })),
+    }
+}
+
 export const SUMMARY_CARDS = [
     { label: 'Orders Today', value: '156', sub: '+12% from yesterday', trend: 'up' },
     { label: "Today's Sales", value: '₹18,450', sub: '126 completed orders', trend: 'up' },

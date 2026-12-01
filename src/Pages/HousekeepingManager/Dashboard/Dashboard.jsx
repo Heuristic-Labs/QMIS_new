@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, ClipboardCheck, ClipboardList, Clock, MapPin, Users } from 'lucide-react'
 import { DataTable, IntegrationNotice, StatusBadge } from '../../../Common/ui'
-import { SUMMARY_CARDS, RECENT_TASKS, LOW_STOCK_ITEMS, PENDING_REQUESTS, RECENT_ANNOUNCEMENTS } from './dashboardData'
+import { hydrateHousekeepingDashboardFromApi, SUMMARY_CARDS, RECENT_TASKS, LOW_STOCK_ITEMS, PENDING_REQUESTS, RECENT_ANNOUNCEMENTS } from './dashboardData'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
 
 const CARD_ICONS = {
     'Active Tasks Today': ClipboardList,
@@ -43,28 +45,46 @@ const QueuePanel = ({ title, description, action, children }) => (
     </article>
 )
 
-const Dashboard = () => (
+const Dashboard = () => {
+    const live = usesCampusApiForKey('schoolerp-hk-inventory-v1')
+    const [liveData, setLiveData] = useState(null)
+    useEffect(() => {
+        if (!live) return undefined
+        let cancelled = false
+        hydrateHousekeepingDashboardFromApi().then((data) => {
+            if (!cancelled) setLiveData(data)
+        })
+        return () => { cancelled = true }
+    }, [live])
+    const cards = live ? (liveData?.summaryCards || []) : SUMMARY_CARDS
+    const tasks = live ? (liveData?.recentTasks || []) : RECENT_TASKS
+    const stock = live ? (liveData?.lowStockItems || []) : LOW_STOCK_ITEMS
+    const requests = live ? (liveData?.pendingRequests || []) : PENDING_REQUESTS
+    const notices = live ? (liveData?.recentAnnouncements || []) : RECENT_ANNOUNCEMENTS
+    return (
     <section className='space-y-5'>
         <div className='rounded-2xl bg-white p-4 shadow-md sm:p-5'>
             <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
                 <div><h2 className='text-xl font-semibold text-[var(--erp-ink)]'>Housekeeping operations</h2><p className='mt-1 max-w-3xl text-sm text-[var(--erp-slate)]'>Review delegated work, zone readiness, supply risk and approvals before opening the owning workflow.</p></div>
-                <StatusBadge status='Reference dashboard' />
+                <StatusBadge status={live ? 'Campus records' : 'Reference dashboard'} />
             </div>
-            <IntegrationNotice state='demo' className='mt-4' title='Reference dashboard' description='KPIs and queues are frontend samples. Production totals must come from task evidence, duty rosters, inspected zones, immutable supply movements and approval events at a declared reporting cutoff.' />
+            {!live && (
+                <IntegrationNotice state='demo' className='mt-4' title='Reference dashboard' description='KPIs and queues are frontend samples. Production totals must come from task evidence, duty rosters, inspected zones, immutable supply movements and approval events at a declared reporting cutoff.' />
+            )}
         </div>
 
         <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-            {SUMMARY_CARDS.map((card) => {
+            {cards.map((card) => {
                 const Icon = CARD_ICONS[card.label] ?? ClipboardList
-                return <article key={card.label} className='rounded-2xl bg-white p-4 shadow-md'><div className='flex items-start justify-between gap-3'><div className='min-w-0'><p className='text-xs text-[var(--erp-muted)]'>{card.label}</p><p className='mt-1 text-xl font-semibold text-[var(--erp-ink)]'>{card.value}</p><p className='mt-1 text-xs text-[var(--erp-slate)]'>{card.sub} · sample</p></div><span className='rounded-xl bg-[var(--erp-indigo-soft)] p-2 text-[var(--erp-indigo)]'><Icon aria-hidden='true' size={18} /></span></div></article>
+                return <article key={card.label} className='rounded-2xl bg-white p-4 shadow-md'><div className='flex items-start justify-between gap-3'><div className='min-w-0'><p className='text-xs text-[var(--erp-muted)]'>{card.label}</p><p className='mt-1 text-xl font-semibold text-[var(--erp-ink)]'>{card.value}</p><p className='mt-1 text-xs text-[var(--erp-slate)]'>{card.sub}{live ? '' : ' · sample'}</p></div><span className='rounded-xl bg-[var(--erp-indigo-soft)] p-2 text-[var(--erp-indigo)]'><Icon aria-hidden='true' size={18} /></span></div></article>
             })}
         </div>
 
         <div className='grid grid-cols-1 gap-5 xl:grid-cols-2'>
-            <QueuePanel title='Recent task queue' description='Reference assignments; live status updates remain in My tasks.' action={<NavLink to='/housekeeping-manager/task-management/my-tasks' className='text-sm font-semibold text-[var(--erp-indigo)]'>Open my tasks</NavLink>}><DataTable caption='Recent task queue' rows={RECENT_TASKS} columns={taskColumns} rowKey='taskId' /></QueuePanel>
-            <QueuePanel title='Low-stock supply watchlist' description='Supplies below their sample reorder threshold.' action={<NavLink to='/housekeeping-manager/requests-approvals/add-request' className='text-sm font-semibold text-[var(--erp-indigo)]'>Create request</NavLink>}><DataTable caption='Low-stock supply watchlist' rows={LOW_STOCK_ITEMS} columns={stockColumns} rowKey='item' /></QueuePanel>
-            <QueuePanel title='Pending request queue' description='Requests awaiting a governed decision.' action={<NavLink to='/housekeeping-manager/requests-approvals' className='text-sm font-semibold text-[var(--erp-indigo)]'>Open requests</NavLink>}><DataTable caption='Pending request queue' rows={PENDING_REQUESTS} columns={requestColumns} rowKey='requestId' /></QueuePanel>
-            <QueuePanel title='Recent housekeeping announcements' description='Reference communications for the operating team.' action={<NavLink to='/housekeeping-manager/broadcast' className='text-sm font-semibold text-[var(--erp-indigo)]'>Open announcements</NavLink>}><DataTable caption='Recent housekeeping announcements' rows={RECENT_ANNOUNCEMENTS} columns={announcementColumns} rowKey='title' /></QueuePanel>
+            <QueuePanel title='Recent task queue' description='Assignments saved for this campus.' action={<NavLink to='/housekeeping-manager/task-management/my-tasks' className='text-sm font-semibold text-[var(--erp-indigo)]'>Open my tasks</NavLink>}><DataTable caption='Recent task queue' rows={tasks} columns={taskColumns} rowKey='taskId' /></QueuePanel>
+            <QueuePanel title='Low-stock supply watchlist' description='Supplies at or below their reorder level.' action={<NavLink to='/housekeeping-manager/requests-approvals/add-request' className='text-sm font-semibold text-[var(--erp-indigo)]'>Create request</NavLink>}><DataTable caption='Low-stock supply watchlist' rows={stock} columns={stockColumns} rowKey='item' /></QueuePanel>
+            <QueuePanel title='Pending request queue' description='Requests awaiting a decision.' action={<NavLink to='/housekeeping-manager/requests-approvals' className='text-sm font-semibold text-[var(--erp-indigo)]'>Open requests</NavLink>}><DataTable caption='Pending request queue' rows={requests} columns={requestColumns} rowKey='requestId' /></QueuePanel>
+            <QueuePanel title='Recent housekeeping announcements' description='Notices published for this campus.' action={<NavLink to='/housekeeping-manager/broadcast' className='text-sm font-semibold text-[var(--erp-indigo)]'>Open announcements</NavLink>}><DataTable caption='Recent housekeeping announcements' rows={notices} columns={announcementColumns} rowKey='title' /></QueuePanel>
         </div>
 
         <nav aria-label='Housekeeping quick actions' className='flex flex-wrap gap-2 rounded-2xl bg-white p-4 shadow-md'>
@@ -74,6 +94,7 @@ const Dashboard = () => (
             <NavLink to='/housekeeping-manager/reports' className='inline-flex min-h-10 items-center rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-indigo)]'>Open reports</NavLink>
         </nav>
     </section>
-)
+    )
+}
 
 export default Dashboard

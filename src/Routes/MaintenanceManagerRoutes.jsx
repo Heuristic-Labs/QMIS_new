@@ -2,7 +2,6 @@ import React from 'react'
 import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
 import Dashboard from '../Pages/MaintenanceManager/Dashboard/Dashboard'
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'
-import Inventory from '../Pages/MaintenanceManager/Inventory/Inventory'
 import AddInventory from '../Pages/MaintenanceManager/Inventory/AddInventory'
 import ViewInventoryItem from '../Pages/MaintenanceManager/Inventory/ViewInventoryItem'
 import RequestsApprovalsList from '../Pages/MaintenanceManager/RequestsApprovals/RequestsApprovalsList'
@@ -12,11 +11,13 @@ import Reports from '../Pages/MaintenanceManager/Reports/Reports'
 import AnnouncementList from '../Pages/MaintenanceManager/Announcement/AnnouncementList'
 import ViewAnnouncement from '../Pages/MaintenanceManager/Announcement/ViewAnnouncement'
 import AddAnnouncement from '../Pages/MaintenanceManager/Announcement/AddAnnouncement'
-import CampusMaintenance from '../Pages/Operations/Maintenance/CampusMaintenance'
-import { BuildingMaintenancePage, MaintenanceDutyPage, MovementTable, RequirementsPage, SimpleRegister } from '../Common/demoDomain/DemoScreens'
+import CampusMaintenance from '../Pages/MaintenanceManager/CampusMaintenance/CampusMaintenance'
+import MaterialsInventory from '../Pages/MaintenanceManager/Materials/MaterialsInventory'
+import InventoryRequirement from '../Pages/MaintenanceManager/InventoryRequirement/InventoryRequirement'
+import PurchaseWorkflow from '../Pages/MaintenanceManager/PurchaseWorkflow/PurchaseWorkflow'
+import { BuildingMaintenancePage, MaintenanceDutyPage, MovementTable, SimpleRegister } from '../Common/demoDomain/DemoScreens'
 import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecognitionPage'
 import { getMovements } from '../Common/demoDomain/inventory'
-import { ProcurementBoard } from '../Common/demoDomain/WorkflowScreens'
 import { EQUIPMENT_INSPECTION_SEED, MAINTENANCE_SCHEDULE_SEED } from '../Common/demoDomain/maintenance'
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
@@ -28,7 +29,7 @@ const MaintenanceManagerRoutes = () => {
             {TaskManagementRoutes({ basePath: '/maintenance-manager' })}
             <Route path="/maintenance-manager/campus-maintenance" element={<CampusMaintenance />} />
             <Route path="/maintenance-manager/building-maintenance" element={<BuildingMaintenancePage />} />
-            <Route path="/maintenance-manager/inventory" element={<Inventory />} />
+            <Route path="/maintenance-manager/inventory" element={<MaterialsInventory />} />
             <Route path="/maintenance-manager/inventory/add-item" element={<AddInventory />} />
             <Route path="/maintenance-manager/inventory/view-item/:id" element={<ViewInventoryItem />} />
             <Route path="/maintenance-manager/requests-approvals" element={<RequestsApprovalsList />} />
@@ -104,9 +105,9 @@ const MaintenanceManagerRoutes = () => {
                 }
             />
             <Route path="/maintenance-manager/star-of-the-month" element={<EnterpriseRecognitionPage view="som" defaultDomain="non_academic" />} />
-            <Route path="/maintenance-manager/inventory-requirement" element={<RequirementsPage department="Maintenance" requestedBy="Maintenance Manager" lockDepartment />} />
+            <Route path="/maintenance-manager/inventory-requirement" element={<InventoryRequirement />} />
             <Route path="/maintenance-manager/movements" element={<MovementTable rows={getMovements()} department="Maintenance" />} />
-            <Route path="/maintenance-manager/purchase-workflow" element={<ProcurementBoard department="Maintenance" requestedBy="Maintenance Manager" />} />
+            <Route path="/maintenance-manager/purchase-workflow" element={<PurchaseWorkflow />} />
             <Route path="/maintenance-manager/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             {EnterpriseOperationsRoutes({ basePath: '/maintenance-manager', role: 'maintenancemanager' })}
             <Route path="*" element={<Navigate to="/maintenance-manager/dashboard" replace />} />

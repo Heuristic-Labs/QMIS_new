@@ -4,6 +4,7 @@ import {
     getCampusLoadState,
     hydrateCampusKey,
     loadCampusJson,
+    persistCampusJson,
     saveCampusJson,
     usesCampusApiForKey,
 } from '../../../../services/campusJsonStore'
@@ -37,6 +38,7 @@ export const statusBadgeColor = {
     Rejected: 'bg-[#FF000033] text-[#FF0000]',
     Verified: 'bg-[#9C27B033] text-[#9C27B0]',
     Closed: 'bg-[#66708533] text-[#667085]',
+    Returned: 'bg-[#FF980033] text-[#FF9800]',
 }
 
 export const decisionBadgeColor = {
@@ -343,7 +345,7 @@ const generateCapaId = () => {
 }
 
 /** Create / upsert a CAPA stub (owner + deadline) linked to an observation. */
-export const upsertCapaRecord = ({
+export const upsertCapaRecord = async ({
     observationId,
     auditNumber,
     department,
@@ -418,8 +420,10 @@ export const upsertCapaRecord = ({
     }
 
     const next = [enriched, ...getAtrRecords().filter((item) => item.id !== enriched.id && item.atrNumber !== enriched.atrNumber)]
-    saveAtrRecords(next)
-    return enriched
+    const result = await persistCampusJson(STORAGE_KEY, next)
+    if (result?.success === false) return { success: false, message: result.message || 'Action taken report was not saved.' }
+    const saved = (result.records || []).find((item) => item.id === enriched.id) || enriched
+    return { success: true, record: { ...saved, status: saved.status || enriched.status, serverUpdatedAt: saved.serverUpdatedAt || null } }
 }
 
 export const hydrateFromApi = (seed = DEFAULT_ATR_RECORDS) => hydrateCampusKey(STORAGE_KEY, seed)

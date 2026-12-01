@@ -8,6 +8,86 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 1 December 2026 - Auditor accept, decline, and resubmit
+
+**Done.**
+- Accept, decline, and resubmit now use `POST /api/v1/campus-audit/{stream}/{kind}/{record_id}/decision`. The decision is stored in a new `audit_review_decisions` table. A whole-list save cannot create, change, or delete that decision, and it cannot change the status the decision recorded.
+- Decline and resubmit require remarks. Accept sets Approved, decline sets Rejected, and resubmit sets Returned. A record that is not Submitted, Under Review, or RCA Submitted returns HTTP 409.
+- Process Auditor accepted `ATR-PA-2026-001` in the browser. The server returned Approved at `2026-12-01 21:27:10+05:30`. A reload still shows that status and the remark. An empty decline stayed on the page and did not post. Quality Auditor's ATR stayed Submitted because a process decision on it returned HTTP 403.
+- `pytest` on the audit workflow, draft, and isolation suites: 30 passed, 0 failed.
+
+**Still open.**
+- Evidence file upload already uses the files service. A separate reviewer verification step beyond this decision was not added.
+- Canteen order creation and campus work orders remain API MISSING from the earlier pass.
+- A complete 18-answer audit submit was not exercised.
+
+---
+
+## 1 December 2026 - Process Auditor and Quality Auditor writes
+
+**Done.**
+- Both auditor roles now save a real audit only after the server accepts it. An empty execute-draft collection opens as an unsaved template (`Not saved`). The built-in `AUD-PA-2026-041` and `AUD-QA-2026-041` headers are not written. Save Draft assigns `AUD-PA-` or `AUD-QA-` plus the time stamp and the name `VERIFY process audit 2026-12-01` or `VERIFY quality audit 2026-12-01`.
+- Signed in as each role on port 5175. Schedule create, Save Draft, history, action-taken report, and escalation each returned HTTP 200 on that role's campus-audit collection. Incomplete Submit Audit opened the 18-blocker dialog and did not write.
+- PostgreSQL `audit_records` holds one VERIFY row in each of `process-audit-schedule`, `process-execute-draft`, `process-audit-history`, `process-atr`, `process-escalations`, and the five `quality-*` matches. Statuses are Scheduled, Draft, Draft, Submitted, and Pending. History after a full reload shows the saved audit and no sample fleet. Opening history did not add sample rows.
+- A saved draft reloads on Execute Audit. The lookup no longer searches for the built-in audit number, so the stored draft is the one shown.
+- Action-taken reports store Submitted through the existing list replace. Accept, decline, and resubmit stay API MISSING: there is no campus-audit decision endpoint, and the review panel does not store a local decision. Escalations save as Pending. The quality row already stored is `ESC-PA-2026-001` in `quality-escalations`; later quality ids use `ESC-QA-2026-`.
+- Quality cannot read process history or replace the process execute draft (HTTP 403). Process cannot read quality history or replace the quality execute draft (HTTP 403). The eight verified operations rows are still present. Nothing was inserted or deleted by SQL.
+
+**Still open.**
+- A complete 18-answer submit, evidence file upload, and a reviewer verification decision were not exercised. Those remain separate from Save Draft.
+- Department corrective action is the recipient endpoint, not an auditor action.
+- Canteen order creation and campus work orders stay API MISSING from the previous pass.
+
+---
+
+## 1 December 2026 - Maintenance, housekeeping lost-and-found, and canteen writes
+
+**Done.**
+- Maintenance Spares Inventory, Requests, Purchase Workflow, and Inventory Requirements now save to `maint-inventory`, `maint-requests`, `maint-procurement`, and `maint-inventory-requirements`. Each signed-in save returned HTTP 200, and the row is in PostgreSQL.
+- Campus Maintenance for the maintenance manager no longer shows sample work orders. There is no work-order or generator-log collection, so the page states API MISSING and does not save.
+- Housekeeping lost-and-found on both sidebar and register URLs uses `POST /ops/lost-found`. An empty form stayed on the page. A complete item returned HTTP 201 and `LF-2026-0001`. Whole-list `PUT /ops/hk-lost-found` still returns HTTP 400.
+- Canteen menu publish, inventory stock change, and request submit write `canteen-menu`, `canteen-inventory`, and `canteen-requests`. The request is stored Pending. Order creation stays API MISSING: the create control does not record an order, and `canteen-orders` has no new row.
+- Empty canteen stock and incomplete order review showed errors and did not write. Canteen and housekeeping writes to maintenance inventory returned HTTP 403, as did canteen reads of housekeeping and maintenance collections.
+- Rows created through the screens, all prefixed VERIFY or `LF-2026-0001`, remain after refresh. Nothing was inserted by SQL.
+
+**Still open.**
+- Canteen order creation needs `POST /api/v1/canteen/orders` with a real customer, menu item ids, payment, stock reservation, and a receipt. The list replace endpoint is not that contract.
+- Campus work orders need a maintenance collection for service type, block, reporter, technician, issue, priority, status, date, and cost. Generator logs need date, running hours, fuel added, power-cut reason, and operator.
+- Request approval is still the separate Joint Director decision. This pass only stores the pending row.
+- Process Auditor and Quality Auditor were not part of this pass.
+
+---
+
+## 1 December 2026 - Browser check of the five operational roles
+
+**Done.**
+- Signed in as each seeded role and opened the screens against the API on port 5175.
+- Lists that are wired re-fetched their campus collections and stayed empty. Opening audit history and escalations sent only reads.
+- A housekeeping lost-and-found save through the old register was refused by the server (HTTP 400). The row was not stored.
+- Production build passed. Focused backend tests: 30 passed, 2 failed on an unrelated CCTV path. Frontend tests: 391 passed, 2 failed on student routes.
+
+**Still open.**
+- Canteen menu, orders, requests, and inventory still cannot publish from their forms.
+- Maintenance spares, requests, and campus work orders still show sample rows.
+- Execute Audit still opens a built-in sample workspace after the empty server draft loads.
+- No successful create was refreshed, because none of the attempted writes was stored.
+
+---
+
+## 1 December 2026 - Canteen, housekeeping, maintenance, and auditor screens read the server
+
+**Done.**
+- Canteen menu, inventory, orders, requests, and the dashboard load the campus collections when the user is signed in. Sample rows stay only when there is no API session. Announcements already used the announcements API.
+- Housekeeping inventory, stock requirements, and purchase workflow use the housekeeping collections. Duty, schedules, RO testing, and lost-and-found refresh from the server after load and save back to it. The dashboard counts those records.
+- Maintenance registers (schedules, duties, materials, requests, procurement) use the same register save path, so a signed-in manager reads and writes `maint-*` collections. The dashboard counts those records.
+- Process Auditor and Quality Auditor schedule, execute, history, ATR, and escalation screens load their campus-audit collections. Opening history or escalations no longer writes the sample rows onto the server.
+
+**Still open.**
+- Not clicked through in the browser.
+- Student attendance view, hostel outings, and transport or hostel payment pages are still browser workflows from the earlier lifecycle pass.
+
+---
+
 ## 1 December 2026 - School lifecycle screens connected to the server
 
 **Done.**

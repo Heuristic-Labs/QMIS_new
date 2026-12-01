@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import {
@@ -6,7 +6,7 @@ import {
     RcaDetailsSection,
     RcaEvidencePanel,
 } from './Components/RcaSections'
-import { getRcaById, priorityBadgeColor, statusBadgeColor } from './rcaData'
+import { getRcaById, hydrateFromApi, priorityBadgeColor, statusBadgeColor } from './rcaData'
 import AuditReviewPanel from '../../../../Common/AuditReview/AuditReviewPanel'
 
 const Field = ({ label, value }) => (
@@ -19,7 +19,17 @@ const Field = ({ label, value }) => (
 const ViewRca = () => {
     const { id } = useParams()
     const navigate = useNavigate()
-    const record = getRcaById(id)
+    const [record, setRecord] = useState(() => getRcaById(id))
+
+    const refreshRecord = () => hydrateFromApi().finally(() => setRecord(getRcaById(id)))
+
+    useEffect(() => {
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setRecord(getRcaById(id))
+        })
+        return () => { cancelled = true }
+    }, [id])
 
     if (!record) {
         return (
@@ -101,7 +111,7 @@ const ViewRca = () => {
                 finalStatus={record.finalStatus}
                 statusBadgeColor={statusBadgeColor}
             />
-            <AuditReviewPanel recordId={record.id} kind="RCA" stream="PROCESS" originalSummary={record.rca?.rootCause || record.observationTitle} />
+            <AuditReviewPanel recordId={record.id} kind="RCA" stream="PROCESS" onRecorded={refreshRecord} />
         </section>
     )
 }

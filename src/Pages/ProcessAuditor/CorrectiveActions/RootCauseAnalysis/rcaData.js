@@ -29,6 +29,7 @@ export const statusBadgeColor = {
     Approved: 'bg-[#4CAF5033] text-[#4CAF50]',
     Rejected: 'bg-[#FF000033] text-[#FF0000]',
     'Pending Review': 'bg-[#FF980033] text-[#FF9800]',
+    Returned: 'bg-[#FF980033] text-[#FF9800]',
 }
 
 export const categoryBadgeColor = {

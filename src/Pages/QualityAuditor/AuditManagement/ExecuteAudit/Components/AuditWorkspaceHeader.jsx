@@ -6,6 +6,7 @@ import { formatRelativeTime } from '../executeAuditData'
 const statusColors = {
     Draft: 'bg-white/20 text-white',
     Assigned: 'bg-[#2196F3]/30 text-white',
+    'Not saved': 'bg-white/20 text-white',
     'In Progress': 'bg-[#FF9800]/30 text-white',
     Submitted: 'bg-[#4CAF50]/30 text-white',
     'Under Review': 'bg-[#9C27B0]/30 text-white',
@@ -53,7 +54,7 @@ const AuditWorkspaceHeader = ({ header, timeline, lastSavedAt }) => {
                     </span>
                     <span className='inline-flex items-center gap-1.5 text-xs font-medium text-white bg-white/15 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/20'>
                         <RefreshCw size={12} />
-                        Auto saved {formatRelativeTime(lastSavedAt)}
+                        {header.status === 'Not saved' ? 'Not saved to the campus collection' : `Server time ${lastSavedAt || 'pending'}`}
                     </span>
                 </div>
 

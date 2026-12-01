@@ -405,3 +405,82 @@ def test_auditor_evidence_upload_type_validation_and_stream_isolation(client):
     assert client.get(f"/api/v1/files/{png_id}/download", headers=_jd_audit(client)).status_code == 200
     assert client.get(f"/api/v1/files/{png_id}/download", headers=quality).status_code == 403
     assert client.get(f"/api/v1/files/{pdf_id}/download", headers=process).status_code == 403
+
+
+def test_auditor_decision_is_stored_and_survives_list_replace(client):
+    process, quality = _process(client), _quality(client)
+    created = _put(
+        client,
+        "process-atr",
+        [{"id": "ATR-PA-DEC-1", "observationId": "OBS-PA-1", "status": "Submitted", "department": "Academic"}],
+        process,
+    )
+    assert created.status_code == 200, created.text
+
+    blank = client.post(
+        "/api/v1/campus-audit/process/atr/ATR-PA-DEC-1/decision",
+        json={"decision": "decline", "remarks": "  "},
+        headers=process,
+    )
+    assert blank.status_code == 422
+
+    denied = client.post(
+        "/api/v1/campus-audit/process/atr/ATR-PA-DEC-1/decision",
+        json={"decision": "accept", "remarks": "cross stream"},
+        headers=quality,
+    )
+    assert denied.status_code == 403
+
+    accepted = client.post(
+        "/api/v1/campus-audit/process/atr/ATR-PA-DEC-1/decision",
+        json={"decision": "accept", "remarks": "Action confirmed."},
+        headers=process,
+    )
+    assert accepted.status_code == 200, accepted.text
+    payload = accepted.json()
+    assert payload["status"] == "Approved"
+    assert payload["decidedAt"]
+    assert payload["decisions"][0]["decision"] == "accept"
+    assert payload["decisions"][0]["decidedAt"] == payload["decidedAt"]
+
+    listed = _get(client, "process-atr", process).json()
+    assert listed[0]["status"] == "Approved"
+    assert listed[0]["reviewDecision"]["status"] == "Approved"
+
+    overwritten = _put(client, "process-atr", [{**listed[0], "status": "Submitted", "reviewDecision": {}}], process)
+    assert overwritten.status_code == 200
+    assert overwritten.json()[0]["status"] == "Approved"
+    assert overwritten.json()[0]["reviewDecision"]["decision"] == "accept"
+    assert _put(client, "process-atr", [], process).status_code == 409
+
+    again = client.post(
+        "/api/v1/campus-audit/process/atr/ATR-PA-DEC-1/decision",
+        json={"decision": "resubmit", "remarks": "Too late."},
+        headers=process,
+    )
+    assert again.status_code == 409
+
+    rca = _put(
+        client,
+        "quality-rca",
+        [{"id": "RCA-QA-DEC-1", "status": "RCA Submitted", "department": "Academic"}],
+        quality,
+    )
+    assert rca.status_code == 200, rca.text
+    sent_back = client.post(
+        "/api/v1/campus-audit/quality/rca/RCA-QA-DEC-1/decision",
+        json={"decision": "resubmit", "remarks": "Root cause is incomplete."},
+        headers=quality,
+    )
+    assert sent_back.status_code == 200, sent_back.text
+    assert sent_back.json()["status"] == "Returned"
+    assert client.get(
+        "/api/v1/campus-audit/quality/rca/RCA-QA-DEC-1/decisions",
+        headers=process,
+    ).status_code == 403
+    history = client.get(
+        "/api/v1/campus-audit/quality/rca/RCA-QA-DEC-1/decisions",
+        headers=quality,
+    )
+    assert history.status_code == 200
+    assert history.json()["decisions"][0]["remarks"] == "Root cause is incomplete."

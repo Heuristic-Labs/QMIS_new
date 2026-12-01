@@ -39,9 +39,17 @@ const recordIdForUpsert = (row) =>
             '',
     ).trim()
 
+const withServerClock = (row) => {
+    if (!row || typeof row !== 'object') return row
+    const next = { ...row }
+    if (next._updatedAt) next.serverUpdatedAt = next._updatedAt
+    if (next._createdAt) next.serverCreatedAt = next._createdAt
+    return next
+}
+
 const clean = (kind, rows) => {
     const strip = kind === 'audit' ? stripCampusAuditMeta : stripOpsMeta
-    return coerceCampusRows(rows).map(strip)
+    return coerceCampusRows(rows).map((row) => strip(kind === 'audit' ? withServerClock(row) : row))
 }
 
 const canUse = (kind) => (kind === 'audit' ? canUseCampusAuditApi() : canUseOpsApi())
@@ -209,7 +217,12 @@ export const persistCampusJson = async (storageKey, value) => {
                 }
                 return { success: true, api: true, mode: 'upsert' }
             }
-            await replaceApi(meta.kind, meta.collection, clean(meta.kind, list))
+            const saved = await replaceApi(meta.kind, meta.collection, clean(meta.kind, list))
+            if (meta.kind === 'audit') {
+                const records = clean('audit', saved)
+                memoryByKey.set(storageKey, records)
+                return { success: true, api: true, records }
+            }
             return { success: true, api: true }
         } catch (err) {
             if (previous === undefined) memoryByKey.delete(storageKey)

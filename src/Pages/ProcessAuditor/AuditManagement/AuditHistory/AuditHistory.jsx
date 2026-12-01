@@ -6,6 +6,7 @@ import { Calendar, ChevronLeft, ChevronRight, Download, FileDown } from 'lucide-
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import {
     getAuditHistory,
+    hydrateFromApi,
     DEPARTMENTS,
     CAMPUSES,
     HISTORY_STATUSES,
@@ -21,7 +22,11 @@ const AuditHistory = () => {
     const [exportModal, setExportModal] = useState(false)
 
     useEffect(() => {
-        setRecords(getAuditHistory())
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setRecords(getAuditHistory())
+        })
+        return () => { cancelled = true }
     }, [location.pathname])
 
     return (
@@ -137,11 +142,11 @@ const AuditHistory = () => {
                                     <td className='px-2 py-4'>{record.department}</td>
                                     <td className='px-2 py-4 whitespace-nowrap'>{record.campus}</td>
                                     <td className='px-2 py-4'>
-                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${statusBadgeColor[record.status]}`}>
+                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${statusBadgeColor[record.status] || 'bg-[#EDEEF5] text-[#667085]'}`}>
                                             {record.status}
                                         </span>
                                     </td>
-                                    <td className='px-2 py-4 whitespace-nowrap'>{record.completedOn}</td>
+                                    <td className='px-2 py-4 whitespace-nowrap'>{record.serverUpdatedAt || record.completedOn}</td>
                                     <td className='px-2 py-4'>
                                         <span className={`font-semibold ${
                                             record.compliancePercent >= 80

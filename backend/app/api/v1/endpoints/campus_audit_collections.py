@@ -33,6 +33,29 @@ def submit_corrective_action_route(
     return svc.submit_corrective_action(db, user, stream, observation_id, body)
 
 
+@router.get("/{stream}/{kind}/{record_id}/decisions")
+def list_review_decisions_route(
+    stream: str,
+    kind: str,
+    record_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("campus_audit.read")),
+) -> dict:
+    return svc.list_review_decisions(db, user, stream, kind, record_id)
+
+
+@router.post("/{stream}/{kind}/{record_id}/decision")
+def record_review_decision_route(
+    stream: str,
+    kind: str,
+    record_id: str,
+    body: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("campus_audit.write")),
+) -> dict:
+    return svc.record_review_decision(db, user, stream, kind, record_id, body)
+
+
 @router.get("/{collection}")
 def list_route(
     collection: str,

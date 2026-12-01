@@ -1,6 +1,6 @@
 import { DEPARTMENTS } from '../MyAudits/myAuditsData'
 
-import { loadCampusJson, saveCampusJson, hydrateCampusKey, usesCampusApiForKey } from '../../../../services/campusJsonStore'
+import { loadCampusJson, saveCampusJson, persistCampusJson, hydrateCampusKey, usesCampusApiForKey } from '../../../../services/campusJsonStore'
 export { DEPARTMENTS }
 
 export const CAMPUSES = ['Main Campus', 'North Campus', 'South Campus', 'East Campus']
@@ -178,10 +178,11 @@ export const saveAuditHistory = (records) => {
 export const getAuditHistory = () => {
     try {
         const stored = loadCampusJson(STORAGE_KEY, null)
-    if (stored) return stored
+        if (Array.isArray(stored)) return stored
     } catch {
         /* ignore */
     }
+    if (usesCampusApiForKey(STORAGE_KEY)) return []
     saveAuditHistory(DEFAULT_AUDIT_HISTORY)
     return DEFAULT_AUDIT_HISTORY
 }
@@ -189,7 +190,8 @@ export const getAuditHistory = () => {
 export const getHistoryById = (id) =>
     getAuditHistory().find((item) => item.id === id || item.auditNumber === id) ?? null
 
-export const appendAuditHistory = (entry) => {
+export const appendAuditHistory = async (entry) => {
+    if (usesCampusApiForKey(STORAGE_KEY)) await hydrateCampusKey(STORAGE_KEY, [])
     const record = buildHistory({
         auditNumber: entry.auditNumber,
         auditName: entry.auditName,
@@ -197,7 +199,7 @@ export const appendAuditHistory = (entry) => {
         campus: entry.campus,
         status: entry.status || 'Completed',
         auditDate: entry.auditDate,
-        completedOn: entry.completedOn || new Date().toLocaleDateString('en-GB').replace(/\//g, '-'),
+        completedOn: entry.completedOn || '',
         compliancePercent: entry.compliancePercent ?? 0,
         observations: entry.observations ?? 0,
         result: entry.result || 'Partial',
@@ -213,8 +215,10 @@ export const appendAuditHistory = (entry) => {
     }
     const current = Array.isArray(getAuditHistory()) ? getAuditHistory() : []
     const next = [enriched, ...current.filter((item) => item.id !== enriched.id && item.auditNumber !== enriched.auditNumber)]
-    saveAuditHistory(next)
-    return enriched
+    const result = await persistCampusJson(STORAGE_KEY, next)
+    if (result?.success === false) return { success: false, message: result.message || 'History was not saved.' }
+    const saved = (result.records || []).find((item) => item.auditNumber === enriched.auditNumber) || enriched
+    return { success: true, record: saved }
 }
 
 export const hydrateFromApi = (seed = DEFAULT_AUDIT_HISTORY) => hydrateCampusKey(STORAGE_KEY, seed)
