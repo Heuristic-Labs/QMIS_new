@@ -8,6 +8,29 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 2 December 2026 - Student attendance and the two academic test failures
+
+**Done.**
+- The student and parent attendance pages read `GET /attendance/students/{id}/calendar` for the signed-in student. The old sample present, absent, and subject rows are no longer shown. An empty month stays empty.
+- The report-card route test now expects the server report-card page. Teacher student-allocation still explains that the workflow is not available. Director and Coordinator allocation opens placement and does not bounce to the dashboard.
+- Those two frontend tests: 7 passed, 0 failed.
+
+**Still open.**
+- Canteen orders, campus work orders, generator logs, hostel outings, and transport or hostel payment still need a decision.
+- Signed in as the student on port 5175. The attendance page showed no sample subject rows. The calendar request returned HTTP 200 with no days recorded for this month.
+
+---
+
+## 2 December 2026 - Client completion note
+
+**Done.**
+- Wrote `docs/CLIENT_COMPLETION_STATUS.md` and `docs/CLIENT_COMPLETION_STATUS.pdf`: a short table of what is complete, what is partial, and which screens are still waiting for an API. It covers the school lifecycle, canteen, housekeeping, maintenance, and both auditor roles.
+
+**Still open.**
+- Canteen orders, campus work orders, and generator logs still have no API. Student attendance view, hostel outings, and transport or hostel payment pages are still browser workflows.
+
+---
+
 ## 1 December 2026 - Auditor accept, decline, and resubmit
 
 **Done.**

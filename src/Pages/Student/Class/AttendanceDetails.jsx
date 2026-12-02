@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import ReactECharts from 'echarts-for-react'
 import { CalendarRange, BadgePercent, CircleCheck, Download, Calendar, XCircle, ArrowRight } from 'lucide-react'
 import DatePicker from 'react-datepicker'
@@ -6,40 +6,68 @@ import 'react-datepicker/dist/react-datepicker.css'
 import AttendanceCalendar from './Components/AttendanceCalendar'
 import { NavLink } from 'react-router-dom'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
-
-const attendanceStats = {
-    percentage: 75,
-    totalClasses: 8,
-    classesAttended: 6,
-    classesMissed: 2,
-    minimumRequired: 75,
-}
-
-const subjectWiseAttendance = [
-    { subject: 'Mathematics', total: 8, present: 7, absent: 1, percentage: 87.5 },
-    { subject: 'Science', total: 7, present: 6, absent: 1, percentage: 85.71 },
-    { subject: 'English', total: 6, present: 5, absent: 1, percentage: 83.33 },
-    { subject: 'Social Science', total: 5, present: 3, absent: 2, percentage: 60 },
-    { subject: 'Hindi', total: 6, present: 5, absent: 1, percentage: 83.33 },
-]
-
-const recentAttendance = [
-    { status: 'P', date: '21 May 2025', subject: 'Science' },
-    { status: 'P', date: '20 May 2025', subject: 'Mathematics' },
-    { status: 'A', date: '19 May 2025', subject: 'English' },
-    { status: 'P', date: '18 May 2025', subject: 'Science' },
-    { status: 'H', date: '17 May 2025', subject: 'Holiday' },
-]
+import { isApiAttendanceEnabled } from '../../../services/apiClient'
+import { studentAttendanceCalendarApi } from '../../../services/attendanceApi'
+import { isStudentRecordId, recentAttendanceDays, summarizeAttendanceMonth } from './studentAttendanceMonth'
 
 const recentStatusStyles = {
     P: 'bg-[#E8F0FE] text-[#0C1E5B]',
     A: 'bg-[#FDF3F4] text-[#980E0F]',
     H: 'bg-[#EDEEF5] text-[#808080]',
+    HD: 'bg-amber-100 text-amber-800',
+    L: 'bg-blue-100 text-blue-800',
+    OD: 'bg-violet-100 text-violet-800',
 }
 
 const AttendanceDetails = () => {
-    const { routePrefix } = useActiveStudent()
-    const [selectMonth, setSelectMonth] = useState(new Date());
+    const { routePrefix, activeStudentId } = useActiveStudent()
+    const apiMode = isApiAttendanceEnabled()
+    const [selectMonth, setSelectMonth] = useState(new Date())
+    const [dayMap, setDayMap] = useState({})
+    const [loadError, setLoadError] = useState('')
+
+    const summary = useMemo(() => summarizeAttendanceMonth(dayMap), [dayMap])
+    const recent = useMemo(() => recentAttendanceDays(dayMap), [dayMap])
+    const percentage = apiMode ? (summary.percentage ?? 0) : 0
+
+    const fetchAttendance = useCallback(async (year, month) => {
+        if (!apiMode) return {}
+        if (!isStudentRecordId(activeStudentId)) {
+            throw new Error('Your student profile is not linked yet.')
+        }
+        const rows = await studentAttendanceCalendarApi(activeStudentId, year, month)
+        return rows && typeof rows === 'object' ? rows : {}
+    }, [apiMode, activeStudentId])
+
+    useEffect(() => {
+        if (!apiMode || !selectMonth) {
+            setDayMap({})
+            setLoadError('')
+            return undefined
+        }
+        let cancelled = false
+        fetchAttendance(selectMonth.getFullYear(), selectMonth.getMonth() + 1)
+            .then((rows) => {
+                if (!cancelled) {
+                    setDayMap(rows)
+                    setLoadError('')
+                }
+            })
+            .catch((error) => {
+                if (!cancelled) {
+                    setDayMap({})
+                    setLoadError(error?.message || 'Attendance could not be loaded.')
+                }
+            })
+        return () => { cancelled = true }
+    }, [apiMode, fetchAttendance, selectMonth])
+
+    const onCalendarMonth = useCallback((year, monthIndex) => {
+        setSelectMonth((current) => {
+            if (current && current.getFullYear() === year && current.getMonth() === monthIndex) return current
+            return new Date(year, monthIndex, 1)
+        })
+    }, [])
 
     const attendanceChartOption = useMemo(() => ({
         series: [{
@@ -64,10 +92,10 @@ const AttendanceDetails = () => {
                     color: [[1, 'rgba(255, 152, 0, 0.25)']],
                 },
             },
-            data: [{ value: attendanceStats.percentage }],
+            data: [{ value: percentage }],
             detail: { show: false },
         }],
-    }), [])
+    }), [percentage])
 
     return (
         <section>
@@ -121,7 +149,7 @@ const AttendanceDetails = () => {
                             </div>
                             <div className='flex flex-col items-center gap-y-2'>
                                 <h3 className='text-lg font-bold text-[#0C1E5B]'>Total Working Days</h3>
-                                <span className='text-4xl font-bold text-[#0C1E5B]'>22</span>
+                                <span className='text-4xl font-bold text-[#0C1E5B]'>{apiMode ? summary.working : '—'}</span>
                             </div>
                         </div>
                     </div>
@@ -132,7 +160,7 @@ const AttendanceDetails = () => {
                             </div>
                             <div className='flex flex-col items-center gap-y-2'>
                                 <h3 className='text-lg font-bold text-[#0B6D2C]'>Present Days</h3>
-                                <span className='text-4xl font-bold text-[#0B6D2C]'>18</span>
+                                <span className='text-4xl font-bold text-[#0B6D2C]'>{apiMode ? summary.present : '—'}</span>
                             </div>
                         </div>
                     </div>
@@ -143,7 +171,7 @@ const AttendanceDetails = () => {
                             </div>
                             <div className='flex flex-col items-center gap-y-2'>
                                 <h3 className='text-lg font-bold text-[#980E0F]'>Absent Days</h3>
-                                <span className='text-4xl font-bold text-[#980E0F]'>4</span>
+                                <span className='text-4xl font-bold text-[#980E0F]'>{apiMode ? summary.absent : '—'}</span>
                             </div>
                         </div>
                     </div>
@@ -154,7 +182,7 @@ const AttendanceDetails = () => {
                             </div>
                             <div className='flex flex-col items-center gap-y-2'>
                                 <h3 className='text-lg font-bold text-[#2515B4]'>Attendance Percentage</h3>
-                                <span className='text-4xl font-bold text-[#2515B4]'>81.82%</span>
+                                <span className='text-4xl font-bold text-[#2515B4]'>{apiMode && summary.percentage != null ? `${summary.percentage}%` : '—'}</span>
                                 <span className='text-sm font-medium text-[#008000]'>Good</span>
                             </div>
                         </div>
@@ -164,7 +192,12 @@ const AttendanceDetails = () => {
 
             <div className='grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-4 mt-6'>
                 <div className='col-span-4'>
-                    <AttendanceCalendar />
+                    <AttendanceCalendar
+                        fetchAttendance={apiMode ? fetchAttendance : async () => ({})}
+                        initialYear={selectMonth?.getFullYear()}
+                        initialMonth={selectMonth?.getMonth()}
+                        onMonthChange={onCalendarMonth}
+                    />
                 </div>
 
                 <div className='col-span-2'>
@@ -179,7 +212,7 @@ const AttendanceDetails = () => {
                             />
                             <div className='absolute inset-0 flex flex-col items-center justify-center pointer-events-none'>
                                 <span className='text-2xl font-bold text-[#0C1E5B]'>
-                                    {attendanceStats.percentage.toFixed(2)}%
+                                    {apiMode && summary.percentage != null ? `${summary.percentage.toFixed(2)}%` : '—'}
                                 </span>
                                 <span className='text-sm font-medium text-[#FF8C00] mt-1'>Average</span>
                             </div>
@@ -188,22 +221,22 @@ const AttendanceDetails = () => {
                         <div className='flex flex-col gap-4'>
                             <div className='flex items-center justify-between'>
                                 <span className='text-base font-bold text-[#0C1E5B]'>Total Classes</span>
-                                <span className='text-base font-bold text-[#0C1E5B]'>{attendanceStats.totalClasses}</span>
+                                <span className='text-base font-bold text-[#0C1E5B]'>{apiMode ? summary.working : '—'}</span>
                             </div>
                             <div className='flex items-center justify-between'>
                                 <span className='text-base font-bold text-[#0C1E5B]'>Classes Attended</span>
-                                <span className='text-base font-bold text-[#0C1E5B]'>{attendanceStats.classesAttended}</span>
+                                <span className='text-base font-bold text-[#0C1E5B]'>{apiMode ? summary.present : '—'}</span>
                             </div>
                             <div className='flex items-center justify-between'>
                                 <span className='text-base font-bold text-[#0C1E5B]'>Classes Missed</span>
-                                <span className='text-base font-bold text-[#0C1E5B]'>{attendanceStats.classesMissed}</span>
+                                <span className='text-base font-bold text-[#0C1E5B]'>{apiMode ? summary.absent : '—'}</span>
                             </div>
                         </div>
 
                         <hr className='border-t border-[#E0E0E0] rounded-full' />
 
                         <p className='text-sm text-[#808080]'>
-                            Note: Minimum {attendanceStats.minimumRequired}% attendance required
+                            Note: Percentage uses present and half days against working days. Holidays are not counted.
                         </p>
                     </div>
                 </div>
@@ -227,28 +260,11 @@ const AttendanceDetails = () => {
                                 </thead>
 
                                 <tbody>
-                                    {subjectWiseAttendance.map((row) => (
-                                        <tr
-                                            key={row.subject}
-                                            className="border-b text-[#0C1E5B] border-[#E0E0E0] hover:bg-[#f9fafb]"
-                                        >
-                                            <td className="px-4 py-4 font-medium rounded-s-lg">{row.subject}</td>
-                                            <td className="px-4 py-4 text-center">{row.total}</td>
-                                            <td className="px-4 py-4 text-center">{row.present}</td>
-                                            <td className="px-4 py-4 text-center">{row.absent}</td>
-                                            <td className="px-4 py-4 rounded-e-lg">
-                                                <div className="flex flex-col items-center gap-1.5 min-w-[90px] mx-auto">
-                                                    <span className="font-medium">{row.percentage.toFixed(2)}%</span>
-                                                    <div className="w-full h-1.5 bg-[#E0E0E0] rounded-full overflow-hidden">
-                                                        <div
-                                                            className="h-full bg-[#4CAF50] rounded-full"
-                                                            style={{ width: `${row.percentage}%` }}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                    <tr className="border-b text-[#667085] border-[#E0E0E0]">
+                                        <td className="px-4 py-4" colSpan={5}>
+                                            Attendance is stored by day for this student. Subject-wise rows are not on the server.
+                                        </td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>
@@ -259,17 +275,20 @@ const AttendanceDetails = () => {
                     <div className='bg-white rounded-2xl shadow-md p-6 flex flex-col h-full'>
                         <h3 className='text-lg font-bold text-[#0C1E5B] mb-4'>Recent Attendance</h3>
 
+                        {loadError ? <p className='text-sm text-[#980E0F]' role='alert'>{loadError}</p> : null}
                         <div className='flex flex-col gap-5 flex-1'>
-                            {recentAttendance.map((item) => (
-                                <div key={`${item.date}-${item.subject}`} className='flex items-center gap-3'>
+                            {recent.length === 0 ? (
+                                <p className='text-sm text-[#667085]'>No attendance has been recorded for this month.</p>
+                            ) : recent.map((item) => (
+                                <div key={item.iso} className='flex items-center gap-3'>
                                     <span
-                                        className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-sm font-bold ${recentStatusStyles[item.status]}`}
+                                        className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-sm font-bold ${recentStatusStyles[item.code] || recentStatusStyles.H}`}
                                     >
-                                        {item.status}
+                                        {item.code}
                                     </span>
                                     <div className='flex flex-1 items-center justify-between gap-2 min-w-0'>
-                                        <span className='text-sm font-bold text-[#0C1E5B] whitespace-nowrap'>{item.date}</span>
-                                        <span className='text-sm text-[#0C1E5B] truncate'>{item.subject}</span>
+                                        <span className='text-sm font-bold text-[#0C1E5B] whitespace-nowrap'>{item.dateLabel}</span>
+                                        <span className='text-sm text-[#0C1E5B] truncate'>{item.label}</span>
                                     </div>
                                 </div>
                             ))}

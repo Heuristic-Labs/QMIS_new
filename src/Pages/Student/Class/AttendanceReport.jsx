@@ -1,13 +1,48 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Download, Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
+import { useActiveStudent } from '../../../context/ActiveStudentContext'
+import { isApiAttendanceEnabled } from '../../../services/apiClient'
+import { studentAttendanceCalendarApi } from '../../../services/attendanceApi'
+import { attendanceReportRows, isStudentRecordId } from './studentAttendanceMonth'
 
 const AttendanceReport = () => {
+    const { activeStudentId } = useActiveStudent()
+    const apiMode = isApiAttendanceEnabled()
+    const [selectMonth, setSelectMonth] = useState(new Date())
+    const [exportModal, setExportModal] = useState(false)
+    const [rows, setRows] = useState([])
+    const [loadError, setLoadError] = useState('')
 
-    const [selectMonth, setSelectMonth] = useState(new Date());
-    const [exportModal, setExportModal] = useState(false);
+    useEffect(() => {
+        if (!apiMode || !selectMonth) {
+            setRows([])
+            setLoadError('')
+            return undefined
+        }
+        if (!isStudentRecordId(activeStudentId)) {
+            setRows([])
+            setLoadError('Your student profile is not linked yet.')
+            return undefined
+        }
+        let cancelled = false
+        studentAttendanceCalendarApi(activeStudentId, selectMonth.getFullYear(), selectMonth.getMonth() + 1)
+            .then((dayMap) => {
+                if (!cancelled) {
+                    setRows(attendanceReportRows(dayMap))
+                    setLoadError('')
+                }
+            })
+            .catch((error) => {
+                if (!cancelled) {
+                    setRows([])
+                    setLoadError(error?.message || 'Attendance could not be loaded.')
+                }
+            })
+        return () => { cancelled = true }
+    }, [apiMode, activeStudentId, selectMonth])
 
     return (
         <section>
@@ -79,13 +114,23 @@ const AttendanceReport = () => {
                         </thead>
 
                         <tbody>
-                            <tr className="border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg">
-                                <td className="px-2 py-4 rounded-s-lg">18 May 2026</td>
-                                <td className="px-2 py-4">Present</td>
-                                <td className="px-2 py-4">Monday</td>
-                                <td className="px-2 py-4">Attended Science Class</td>
-                                <td className="px-2 py-4 rounded-e-lg">10:30 AM - 11:15 AM</td>
-                            </tr>
+                            {loadError ? (
+                                <tr className="border-b text-[#980E0F] border-[#f2f4f7]">
+                                    <td className="px-2 py-4" colSpan={5} role="alert">{loadError}</td>
+                                </tr>
+                            ) : rows.length === 0 ? (
+                                <tr className="border-b text-[#667085] border-[#f2f4f7]">
+                                    <td className="px-2 py-4" colSpan={5}>No attendance has been recorded for this month.</td>
+                                </tr>
+                            ) : rows.map((row) => (
+                                <tr key={row.iso} className="border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg">
+                                    <td className="px-2 py-4 rounded-s-lg">{row.dateLabel}</td>
+                                    <td className="px-2 py-4">{row.label}</td>
+                                    <td className="px-2 py-4">{row.weekday}</td>
+                                    <td className="px-2 py-4">—</td>
+                                    <td className="px-2 py-4 rounded-e-lg">—</td>
+                                </tr>
+                            ))}
                         </tbody>
                     </table>
                 </div>
@@ -93,7 +138,7 @@ const AttendanceReport = () => {
 
             {/* Pagination */}
             <div className='flex justify-between items-center px-4 mt-4'>
-                <p className='text-sm font-medium text-[#515DEF]'>Showing 1 to 10 of 20 entries</p>
+                <p className='text-sm font-medium text-[#515DEF]'>Showing {rows.length === 0 ? 0 : 1} to {rows.length} of {rows.length} entries</p>
 
                 <div className="flex justify-center gap-x-2 flex-wrap">
                     <button className="size-8 flex justify-center items-center p-2 bg-white text-[#515DEF] border border-[#E2E8F0] hover:bg-[#515DEF] hover:text-white rounded-full cursor-pointer">

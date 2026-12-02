@@ -8,16 +8,22 @@ const routeFiles = [
     '../../../Routes/TeacherRoutes.jsx',
 ]
 
-test('known student-allocation routes explain unavailable workflows instead of silently opening a dashboard', async () => {
-    const sources = await Promise.all(
+test('student allocation opens the placement screens, and a teacher is told the workflow is not theirs', async () => {
+    const [director, coordinator, teacher] = await Promise.all(
         routeFiles.map((file) => readFile(new URL(file, import.meta.url), 'utf8')),
     )
 
-    sources.forEach((source) => {
+    for (const source of [director, coordinator, teacher]) {
         assert.doesNotMatch(
             source,
             /path=["']\/[^"']+\/student-allocation[^"']*["']\s+element=\{<Navigate\s+to=["'][^"']+\/dashboard/,
         )
-        assert.match(source, /UnavailableWorkflowPage/)
-    })
+    }
+
+    assert.match(director, /student-allocation/)
+    assert.match(director, /PlacementRoutes|PendingPlacementList/)
+    assert.match(coordinator, /\/coordinator\/student-allocation/)
+    assert.match(coordinator, /PendingPlacementList/)
+    assert.match(teacher, /UnavailableWorkflowPage/)
+    assert.match(teacher, /Student allocation/)
 })

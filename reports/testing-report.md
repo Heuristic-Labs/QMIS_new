@@ -1,6 +1,14 @@
 # Testing report
 
-## Latest run (1 December 2026, auditor decisions)
+## Latest run (2 December 2026, student attendance and route tests)
+
+| Check | Result |
+|---|---|
+| `node --test` report-card routes and student-allocation coverage | 7 passed, 0 failed |
+| Student attendance page | Signed in on port 5175. No sample subject rows. `GET /attendance/students/{id}/calendar` 200, zero days this month |
+| Not run | Backend pytest, full `npm test` |
+
+## Earlier run (1 December 2026, auditor decisions)
 
 | Check | Result |
 |---|---|

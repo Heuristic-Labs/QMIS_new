@@ -59,9 +59,12 @@ const BADGE_STYLES = {
   P: "bg-[#e6f6e7] text-[#619D73]",
   A: "bg-red-100 text-red-400",
   H: "bg-slate-200 text-slate-400",
+  HD: "bg-amber-100 text-amber-700",
+  L: "bg-blue-100 text-blue-700",
+  OD: "bg-violet-100 text-violet-700",
 };
 
-const BADGE_LABELS = { P: "Present", A: "Absent", H: "Holiday" };
+const BADGE_LABELS = { P: "Present", A: "Absent", H: "Holiday", HD: "Half day", L: "Leave", OD: "On duty" };
 
 // ─── StatusBadge ──────────────────────────────────────────────────────────────
 function StatusBadge({ status, size = "md" }) {
@@ -110,8 +113,8 @@ function CalendarCell({ day, isCurrentMonth, isToday, status }) {
 // ─── Legend ───────────────────────────────────────────────────────────────────
 function Legend() {
   return (
-    <div className="flex items-center justify-center gap-7 pt-4 mt-4 border-t border-slate-100">
-      {(["P", "A", "H"]).map((s) => (
+    <div className="flex flex-wrap items-center justify-center gap-4 pt-4 mt-4 border-t border-slate-100">
+      {(["P", "A", "H", "HD", "L", "OD"]).map((s) => (
         <div key={s} className="flex items-center gap-2">
           <StatusBadge status={s} size="sm" />
           <span className="text-[13px] font-bold text-slate-700 tracking-wide">
@@ -145,6 +148,7 @@ export default function AttendanceCalendar({
   fetchAttendance = defaultFetchAttendance,
   initialYear,
   initialMonth, // 0-indexed
+  onMonthChange,
 }) {
   const now = new Date();
   const [viewYear, setViewYear] = useState(initialYear ?? now.getFullYear());
@@ -174,6 +178,16 @@ export default function AttendanceCalendar({
 
     return () => { cancelled = true; };
   }, [viewYear, viewMonth, fetchAttendance]);
+
+  useEffect(() => {
+    onMonthChange?.(viewYear, viewMonth);
+  }, [viewYear, viewMonth, onMonthChange]);
+
+  useEffect(() => {
+    if (initialYear == null || initialMonth == null) return;
+    setViewYear(initialYear);
+    setViewMonth(initialMonth);
+  }, [initialYear, initialMonth]);
 
   function prevMonth() {
     if (viewMonth === 0) { setViewYear((y) => y - 1); setViewMonth(11); }

@@ -71,7 +71,7 @@ test('StudentPortalRoutes mounts Report Card and passes proper portalRole to esc
     )
 
     assert.match(studentRoutesCode, /student-evaluation\/report-cards/)
-    assert.match(studentRoutesCode, /ReportCardGenerator/)
+    assert.match(studentRoutesCode, /ReportCardsPage/)
     assert.match(studentRoutesCode, /routePrefix\.replace\('\/', ''\) === 'parent' \? 'parent' : 'student'/)
 })
 
