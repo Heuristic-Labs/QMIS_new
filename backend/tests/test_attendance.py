@@ -126,6 +126,36 @@ def test_upsert_list_and_calendar(client):
     assert again.json()[0]["attendanceStatus"] == "Absent"
 
 
+def test_attendance_class_list_is_in_school_order():
+    from types import SimpleNamespace
+
+    from app.services.attendance import _class_sort_key
+
+    names = ["Grade 10", "Grade 2", "KG 2", "Grade 1", "PKG", "Playhome", "Grade 12", "KG 1", "Grade 9"]
+    ordered = sorted((SimpleNamespace(name=n) for n in names), key=_class_sort_key)
+    assert [c.name for c in ordered] == [
+        "Playhome", "PKG", "KG 1", "KG 2", "Grade 1", "Grade 2", "Grade 9", "Grade 10", "Grade 12",
+    ]
+
+
+def test_attendance_cannot_be_marked_for_a_future_date(client):
+    from datetime import timedelta
+
+    from app.services.substitute_duties import local_now
+
+    headers = _login(client)
+    student_id = _enroll(client, headers, name="Future Day", cls="Grade 3")
+    tomorrow = (local_now().date() + timedelta(days=1)).isoformat()
+    rejected = client.post(
+        "/api/v1/attendance",
+        json={"date": tomorrow, "className": "Grade 3", "section": "A",
+              "marks": [{"studentId": student_id, "status": "Present"}]},
+        headers=headers,
+    )
+    assert rejected.status_code == 400, rejected.text
+    assert "future" in rejected.text.lower()
+
+
 def test_teacher_can_mark_attendance_only_for_assigned_class(client):
     admin = _login(client)
     student_id = _enroll(client, admin)

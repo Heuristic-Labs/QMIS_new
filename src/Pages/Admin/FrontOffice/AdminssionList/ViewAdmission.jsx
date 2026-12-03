@@ -159,7 +159,7 @@ const ViewAdmission = () => {
                 <h3 className='text-lg font-semibold text-black mb-4'>Fees</h3>
                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8'>
                     <Field label='Fees Group' value={record.feesGroup} />
-                    <Field label='Registration Fees' value={record.registrationFees ? `₹${record.registrationFees}` : '₹5,000'} />
+                    <Field label='Registration Fees' value={record.registrationFees ? `₹${record.registrationFees}` : 'Not set'} />
                 </div>
 
                 <h3 className='text-lg font-semibold text-black mb-4'>Finance Clearance &amp; Enrollment Status</h3>

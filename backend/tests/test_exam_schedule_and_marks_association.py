@@ -228,7 +228,14 @@ def test_marks_require_placement_and_reject_wrong_section_or_class(client):
             )
         )["student_id"]
     )
-    _ok(client.post(f"/api/v1/students/{placed_sid}/place", json={"sectionId": sec_a}, headers=principal))
+    first_place = _ok(client.post(f"/api/v1/students/{placed_sid}/place", json={"sectionId": sec_a}, headers=principal))
+    again_place = _ok(client.post(f"/api/v1/students/{placed_sid}/place", json={"sectionId": sec_a}, headers=principal))
+    assert again_place["rollNumber"] == first_place["rollNumber"]  # re-placing in the same section keeps the roll
+    shown = _ok(client.get(f"/api/v1/admissions/{placed['id']}", headers=admin))
+    assert shown["roll_number"] == first_place["rollNumber"]  # the admission list shows the placed roll number
+    assert shown["section"]
+    listed = _ok(client.get("/api/v1/admissions", headers=admin))
+    assert next(a for a in listed if a["id"] == placed["id"])["roll_number"] == first_place["rollNumber"]
 
     other = _ok(
         client.post(

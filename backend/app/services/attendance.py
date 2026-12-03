@@ -89,6 +89,24 @@ def _class_list_scope(db: Session, actor: User, attendance_date: date):
     return lambda student: standing(student) or getattr(student, "section_id", None) in duty_sections
 
 
+_PRE_PRIMARY_ORDER = ("playhome", "pkg", "pre", "lkg", "kg 1", "kg1", "ukg", "kg 2", "kg2", "kg")
+
+
+def _class_sort_key(cls) -> tuple:
+    """Pre-primary first, then Grade 1..12 by number (so Grade 2 comes before Grade 10)."""
+    from app.services.placement import parse_grade
+
+    name = str(cls.name or "").strip()
+    grade = parse_grade(name)
+    if grade is not None:
+        return (1, grade, name.lower())
+    lowered = name.lower()
+    for rank, prefix in enumerate(_PRE_PRIMARY_ORDER):
+        if lowered.startswith(prefix):
+            return (0, rank, lowered)
+    return (2, 0, lowered)
+
+
 def my_attendance_classes(db: Session, actor: User, on_date: date | None = None) -> dict:
     """Class/section options for the Class Attendance screen, using the same rule as roster and save.
 
@@ -107,7 +125,7 @@ def my_attendance_classes(db: Session, actor: User, on_date: date | None = None)
     duties = valid_duties(db, actor, on_date) if allowed is not None else []
     duty_sections = {d.section_id for d in duties}
     classes = []
-    for cls in db.scalars(stmt.order_by(SchoolClass.name)).all():
+    for cls in sorted(db.scalars(stmt).all(), key=_class_sort_key):
         sections = db.scalars(
             select(Section).where(Section.class_id == cls.id, Section.is_active.is_(True)).order_by(Section.name)
         ).all()
@@ -424,6 +442,11 @@ def upsert_attendance(db: Session, actor: User, payload: AttendanceUpsertIn) -> 
     if not class_name:
         fail(400, "validation_error", "Class is required.")
     default_session = normalize_session(payload.session)
+
+    from app.services.substitute_duties import local_now
+
+    if payload.date > local_now().date():
+        fail(400, "validation_error", "Attendance cannot be marked for a future date.")
 
     allowed = _class_list_scope(db, actor, payload.date)
     checked: list[tuple[object, Student, str, str]] = []

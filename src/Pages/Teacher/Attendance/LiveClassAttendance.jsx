@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'react-toastify'
 import {
     listAttendanceApi,
@@ -61,7 +61,12 @@ const LiveClassAttendance = () => {
         return classes.find((item) => item.className === className && (item.section || '') === section) || null
     }, [classKey, classes])
 
+    // Only the newest roster request may update the screen; a slow earlier answer (e.g. the morning
+    // list after switching to afternoon) must never replace the list the teacher is looking at.
+    const latestRequest = useRef(0)
+
     const loadRoster = useCallback(async () => {
+        const requestId = ++latestRequest.current
         if (!selected?.className) {
             setRows([])
             setLoading(false)
@@ -69,6 +74,7 @@ const LiveClassAttendance = () => {
         }
         setLoading(true)
         setError('')
+        setRows([])
         try {
             const roster = await listAttendanceApi({
                 date,
@@ -77,15 +83,19 @@ const LiveClassAttendance = () => {
                 session,
                 roster: true,
             })
+            if (requestId !== latestRequest.current) return
+            // savedStatus is what the server holds ('' = not marked yet); only unmarked or edited rows are sent.
             setRows(roster.map((row) => ({
                 ...row,
+                savedStatus: row.attendanceStatus || '',
                 attendanceStatus: row.attendanceStatus || 'Present',
             })))
         } catch (err) {
+            if (requestId !== latestRequest.current) return
             setError(err.message || 'Could not load the class roster.')
             setRows([])
         } finally {
-            setLoading(false)
+            if (requestId === latestRequest.current) setLoading(false)
         }
     }, [date, selected, session])
 
@@ -95,6 +105,11 @@ const LiveClassAttendance = () => {
 
     const save = async () => {
         if (!selected?.className || !rows.length) return
+        const changed = rows.filter((row) => (row.attendanceStatus || 'Present') !== (row.savedStatus || ''))
+        if (!changed.length) {
+            toast.info('Nothing to save: every student is already marked for this session.')
+            return
+        }
         setSaving(true)
         try {
             await upsertAttendanceApi({
@@ -102,7 +117,7 @@ const LiveClassAttendance = () => {
                 className: selected.className,
                 section: selected.section || null,
                 session,
-                marks: rows.map((row) => ({
+                marks: changed.map((row) => ({
                     studentId: row.studentId,
                     status: row.attendanceStatus || 'Present',
                     session,
@@ -185,6 +200,9 @@ const LiveClassAttendance = () => {
                                         >
                                             {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
                                         </select>
+                                        {!row.savedStatus && (
+                                            <span className='ml-2 text-xs text-[#B54708]'>Not marked yet</span>
+                                        )}
                                     </td>
                                 </tr>
                             ))}

@@ -183,6 +183,8 @@ class AdmissionOut(BaseModel):
     enrolled_student_id: UUID | None = None
     enrolled_at: datetime | None = None
     created_at: datetime | None = None
+    roll_number: int | None = None  # set once the enrolled student is placed in a section
+    section: str | None = None
 
     model_config = {"from_attributes": True}
 

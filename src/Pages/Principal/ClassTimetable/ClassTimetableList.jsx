@@ -100,6 +100,22 @@ const ClassTimetableList = () => {
         setRecords(getClassTimetables())
     }
 
+    // Filter options come from the timetables actually loaded, not a fixed Grade 9/10 and A/B list.
+    const classOptions = useMemo(
+        () => [...new Set(records.map((record) => String(record.className || '').trim()).filter(Boolean))]
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+        [records],
+    )
+    const sectionOptions = useMemo(
+        () => [...new Set(
+            records
+                .filter((record) => !classFilter || record.className === classFilter)
+                .map((record) => String(record.section || '').trim())
+                .filter(Boolean),
+        )].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+        [records, classFilter],
+    )
+
     const filteredRecords = useMemo(() => {
         const query = search.trim().toLowerCase()
         return records.filter((record) => {
@@ -134,8 +150,7 @@ const ClassTimetableList = () => {
                             className='text-sm font-normal text-[#808080] border border-[#D9D9D9] rounded-md px-2 py-2 w-full'
                         >
                             <option value=''>All</option>
-                            <option value='Grade 9'>Grade 9</option>
-                            <option value='Grade 10'>Grade 10</option>
+                            {classOptions.map((name) => <option key={name} value={name}>{name}</option>)}
                         </select>
                     </div>
                     <div className='flex flex-col gap-y-2'>
@@ -147,8 +162,7 @@ const ClassTimetableList = () => {
                             className='text-sm font-normal text-[#808080] border border-[#D9D9D9] rounded-md px-2 py-2 w-full'
                         >
                             <option value=''>All</option>
-                            <option value='A'>A</option>
-                            <option value='B'>B</option>
+                            {sectionOptions.map((name) => <option key={name} value={name}>{name}</option>)}
                         </select>
                     </div>
                 </div>

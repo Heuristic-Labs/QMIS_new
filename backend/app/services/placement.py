@@ -298,6 +298,14 @@ def place_student(db: Session, actor: User, student_id: UUID, section_id: UUID) 
         if not actor_can_manage_grade(db, actor, target_grade or grade):
             fail(403, "forbidden", "Target class is outside your grade band.")
 
+    if (
+        student.placement_status == "placed"
+        and student.section_id == section.id
+        and student.roll_number is not None
+    ):
+        # Already in this section: keep the existing roll number instead of issuing a new one.
+        return get_student(db, actor, student.id)
+
     _capacity_ok(db, section, exclude_student_id=student.id)
 
     year = None

@@ -401,6 +401,7 @@ def convert_enquiry(db: Session, actor: User, enquiry_id: UUID) -> dict:
         admission_code=_next_code(db, Admission, "ADM", actor.campus_id),
         admission_date=date.today(),
         class_name=enquiry.class_name,
+        registration_fees=(settings.registration_fee_default or "").strip() or None,
         first_name=first,
         last_name=last,
         gender=enquiry.gender,
@@ -438,7 +439,18 @@ def list_admissions(db: Session, actor: User, status: str | None = None) -> list
     if status:
         stmt = stmt.where(Admission.status == status)
     stmt = stmt.order_by(Admission.created_at.desc())
-    return [admission_to_out(row) for row in db.scalars(stmt).all()]
+    return _with_placement(db, [admission_to_out(row) for row in db.scalars(stmt).all()])
+
+
+def _with_placement(db: Session, outs: list[dict]) -> list[dict]:
+    """Add the placed section and roll number of enrolled students (empty until they are placed)."""
+    ids = [o["enrolled_student_id"] for o in outs if o.get("enrolled_student_id")]
+    students = {s.id: s for s in db.scalars(select(Student).where(Student.id.in_(ids))).all()} if ids else {}
+    for out in outs:
+        student = students.get(out.get("enrolled_student_id"))
+        out["roll_number"] = student.roll_number if student is not None else None
+        out["section"] = (student.section or None) if student is not None else None
+    return outs
 
 
 def list_enrolled_students(db: Session, actor: User) -> list[dict]:
@@ -457,7 +469,7 @@ def list_enrolled_students(db: Session, actor: User) -> list[dict]:
 
 
 def get_admission(db: Session, actor: User, admission_id: UUID) -> dict:
-    return admission_to_out(_get_admission(db, actor, admission_id))
+    return _with_placement(db, [admission_to_out(_get_admission(db, actor, admission_id))])[0]
 
 
 def _store_pending_password(row: Admission, *, field: str, password: str | None, email: str | None) -> None:

@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     upload_dir: str = "uploads"
     # Campus wall-clock time, used where a rule depends on the local date/period (substitute duty).
     campus_timezone: str = "Asia/Kolkata"
+    # Registration fee (amount only, e.g. "5000") filled in when an enquiry is converted to an admission.
+    # Blank = no default, so the fee stays empty and the enrolment fee gate sees it as zero.
+    registration_fee_default: str = ""
 
     # --- Brute-force protection (in-memory, per API process) ---
     login_max_failures: int = 5  # failed logins per email before lockout

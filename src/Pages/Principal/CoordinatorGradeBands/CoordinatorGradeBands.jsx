@@ -80,7 +80,8 @@ const CoordinatorGradeBands = () => {
                 <p className='text-sm text-[#667085] mt-1'>
                     HR creates coordinator logins. Here you assign which grades each coordinator
                     handles (section assignment and promotion for those grades only). Example:
-                    Grades 1–4, 5–8, 9–12.
+                    Grades 1–5, 6–10, 11–12. A coordinator shown as "Not assigned" cannot place or
+                    promote students until a band is saved.
                 </p>
             </div>
 

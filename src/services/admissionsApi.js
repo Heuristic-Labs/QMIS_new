@@ -145,7 +145,7 @@ export const mapAdmissionFromApi = (row) => ({
     enrolledStudentId: row.enrolled_student_id != null ? String(row.enrolled_student_id) : '',
     enrolledAt: row.enrolled_at || '',
     createdAt: row.created_at || '',
-    rollNumber: '',
+    rollNumber: row.roll_number != null ? String(row.roll_number) : '',
 })
 
 export const enquiryFormToApi = (form) => ({

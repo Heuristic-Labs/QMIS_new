@@ -397,9 +397,11 @@ def test_frontend_class_attendance_uses_server_data_and_saves_only_changes():
     from pathlib import Path
 
     src = Path(__file__).resolve().parents[2] / "src"
-    page = (src / "Pages/Teacher/Attendance/ClassAttendance.jsx").read_text(encoding="utf-8")
-    assert "useState(() => (api ? [] : ATTENDANCE_LIST))" in page  # no demo rows shown in API mode
-    assert "savedStatus[String(row.studentId)]" in page  # untouched auto marks are not re-saved as manual
+    # Teacher, coordinator and admin routes all mount the server-backed screen.
+    page = (src / "Pages/Teacher/Attendance/LiveClassAttendance.jsx").read_text(encoding="utf-8")
+    assert "listAttendanceApi" in page and "ATTENDANCE_LIST" not in page  # no demo rows
+    assert "row.savedStatus" in page and "changed.map" in page  # untouched auto marks are not re-saved as manual
+    assert "latestRequest" in page  # a slow earlier roster answer cannot overwrite the current list
     assert "localStorage" not in page
     api = (src / "services/attendanceApi.js").read_text(encoding="utf-8")
     assert "'/attendance/sync'" in api

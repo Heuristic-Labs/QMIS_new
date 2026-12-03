@@ -8,6 +8,61 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 3 December 2026 - Coordinator bands, fee default, Front Office dashboard, timetable and allocation (end of night)
+
+All of this was done on the scratch copy (database `qmis_erp_uat`, backend port 8001, frontend port 5176). The clean database and port 8000 were not touched. Nothing was committed or pushed.
+
+- Principal's Coordinator Grade Bands screen: set Grades 6-10 for one coordinator and Grades 1-5 for another, saved, and both were still there after a reload and in the database. The change is in the audit log.
+- Coordinator limits (checked through the API and the database): the 6-10 coordinator sees and can place Grade 9 students, the 1-5 coordinator sees none and is refused with 403, and a coordinator with no band is refused too. Re-placing a student in the same section no longer changes the roll number.
+- Fixed: Convert Enquiry left the registration fee blank, so the fee gate never applied. It now takes a default from the setting `REGISTRATION_FEE_DEFAULT` (set to 5000 on the scratch backend only; the code default is blank). Checked end to end with a Grade 9 student: converted with 5000, enrolment refused with 409 until Finance waived it, then enrolled and placed by the 6-10 coordinator (roll 1, section A). The admission page shows "Not set" instead of a blank when no fee exists.
+- Fixed: the Front Office dashboard showed made-up visitors, suppliers and enquiries. It is rewritten to use only real enquiries, admissions and gate passes. Checked in the browser as the Front Office user: 3 enquiries, 1 follow-up due (AE-0003, 02 Dec 2026), 0 admissions pending, 8 enrolled, 0 gate passes. These match the database. Setting the date range after the last enquiry showed 0 in range and kept "3 in total". No sample names appear.
+- Teacher allocation (scratch, API and browser): only the Principal can change allocations (coordinator and teacher get 403). The Principal made teacher EMP-QMIS-054 the class teacher of Grade 3 A; the section in the database and the Principal's allocation screen both show it. A duplicate subject mapping is refused with 409 and nothing is saved.
+- Timetable (scratch, API and browser): a coordinator inside the band can save a Grade 3 A timetable and it is stored as Pending even if sent as Approved; a Grade 8 save by the same coordinator is refused with 403. The Principal approved it, then denied and re-approved a Grade 9 A timetable from the 6-10 coordinator with a reason. The student sees nothing while it is Pending or Denied and sees the two periods once Approved. Staff do see Pending timetables (by design). A student cannot save.
+- Conflict checks all behave: the same teacher in two classes at overlapping times, the same class and section twice at overlapping times, a subject or class outside the teacher's allocation, an owner who is not allocated, an end time before the start, an unknown subject, and an unknown section are all refused with 422 and nothing is saved. Back-to-back periods are allowed.
+- Fixed: the Principal's Class Timetable list had Class and Section filters fixed to Grade 9 and 10 and A and B, so Grade 3 could not be selected. They now come from the timetables loaded (Grade 3, Grade 9 and A, B on the scratch copy). Checked after a reload.
+- Database check: three timetables (`CTT-UAT-1`, `CTT-UAT-C9`, `CTT-UAT-G9`) and the 10 original client allocations are stored; Grade 3 A has its class teacher.
+- Failing tests classified (details in `reports/testing-report.md`): 65 failed and 6 errors, none in the backend API. Of the 65 failures, 3 are staff-roster tests that expect 120 staff in `hrSeed.js`, which no longer holds them, and 62 are checks of how frontend files are written, most of them out of date after the refactor (11 need a page-by-page review). The 6 errors are a Node/jiti harness problem. No test was edited to make it pass.
+- Found, not fixed:
+  - Creating, approving and denying timetables and allocations writes no audit entry (only delete does).
+  - The Visitors screen still starts with made-up visitors.
+  - The principal band screen shows 1-4 as the default for a coordinator with no band.
+  - Parthiban's 9-10 band overlaps Anitha's 6-10 band; the principal must decide.
+  - Gatekeeper `GatePassList.jsx` has a Search box with no filtering behind it (found by an existing test); other pages in that test need a page-by-page review.
+  - The Teacher Allocation Department filter lists Academic, Mathematics, English, Science, Tamil, Social Science and Computer Science, which is a fixed list.
+  - No client allocation has a class teacher set apart from the one set in this test, and no Front Office role exists in the client staff sheet.
+  - Scratch only: `ADM-0006` keeps roll 3 from the earlier bug. Two teacher accounts and the Grade 9 student had scratch passwords or the first-login flag set in `qmis_erp_uat`.
+- Open: the client must set `REGISTRATION_FEE_DEFAULT` (and give the fee amount) in the real deployment; port 8000 is still stopped; the scratch database and its test records stay until the results are reviewed. Stopped here as asked, after timetable and teacher allocation.
+
+## 3 December 2026 - Manual attendance made reliable, coordinator bands reviewed (late night)
+
+- Tested manual class attendance in the browser on the scratch copy as the Grade 6 A teacher: the class list matches the teacher's allocation, saved morning and afternoon marks come back after a reload, a change to Late saves, and the database and audit trail record it.
+- Fixed: the attendance screen used to send every student on each save, which turned automatic marks into manual ones. It now sends only students who are unmarked or changed, says "Nothing to save" when nothing changed, and shows "Not marked yet" beside students who have no mark.
+- Fixed: attendance can no longer be saved for a future date (clear error message). Today and past dates still work.
+- Fixed: placing a student who is already in that section no longer gives them a new roll number.
+- Added a test for the future date rule and extended the placement test. Updated an old attendance test that pointed at a screen no longer used.
+- Coordinator bands: the school data has four bands today, and three coordinators have no band. The new rule is a split of Grades 1-5 and Grades 6-10, decided by the principal in the Principal screen. Who covers 6-10, and what happens to the 9-10, 11-12 and unassigned coordinators, needs the principal's decision. Nothing was changed.
+- Walked the coordinator attendance screen (Grade 6-8 coordinator) and the admin attendance screen in the browser on the scratch copy. Both load the right classes, save, and the rows and audit entries are in the scratch database.
+- Fixed: the attendance class list was alphabetical (Grade 10 before Grade 2). It is now Playhome, PKG, KG 1, KG 2, then Grade 1 to 12.
+- Fixed: switching class and session quickly could show the morning list while the afternoon was selected, because a slow earlier answer replaced the newer one. The screen now only accepts the newest answer.
+- Fixed: the Admission List showed "Pending" as the roll number for every student. It now shows the roll number once the student is placed.
+- Found: the Front Office dashboard shows fixed sample entries under Recent Activity (not real data). Not fixed.
+- Open: the full test suite has 65 failures and 6 errors, mostly old checks of frontend files and staff-roster tests, none in attendance or placement; coordinator and admin attendance screens still to be walked in the browser; port 8000 is still stopped; scratch database stays until results are reviewed.
+
+## 3 December 2026 - Client database handover, push, and scratch UAT setup (night)
+
+- Confirmed all 120 staff accounts sign in (120 of 120 returned success) against the clean client database. The clean database holds only the client's data from the school sheet, plus 5 sample students and the two central admin accounts. A fresh `.dump` and `.sql` were exported and checked against the live database.
+- Pushed the working tree to `wip/2026-11-30-principal-catalogue` on `new-UI_irul` (commit `7fc878f`, 126 files). The client's data sheet was left out because the repository is public. Nothing was force-pushed.
+- Ran the 14 workflow test files one at a time (admission, fee gate, attendance, exams, report cards, leave, timetable, TC and NOC, full campus flow): 112 passed, 0 failed. They ran on in-memory databases and the clean database was unchanged afterwards.
+- Set up an isolated scratch environment for UI testing. The clean dump was restored into a separate database, `qmis_erp_uat`, which the user created because it needs a PostgreSQL admin login. The restored copy matches the clean data (59 tables, 1,624 rows, 128 users, 120 staff, 5 sample students, no demo users).
+- Started a separate backend on port 8001 that talks only to `qmis_erp_uat`, and a separate frontend on port 5176 that points at it. Health, database connection, cross-origin access and one staff sign-in were all checked. The original backend on port 8000 and all client settings files were left as they were, and the clean database was never connected to.
+- Stopped the original backend on port 8000 while testing, so nothing can reach the clean database by accident. It must be started again afterwards with `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` from `backend`.
+- Started the browser walkthrough on the scratch copy. A PRM staff account signed in, and an admission enquiry was saved and shown again after a page reload, with the row confirmed in the scratch database. Next is converting it to an admission through the six-step form, then the fee gate and enrollment.
+- Ran admission to enrollment on the scratch copy: an enquiry became an admission and was enrolled, a student with parent and student logins was created, and an admission with a registration fee was refused until Finance waived it, after which enrollment worked. New parent and student accounts must change their password at first login, and the parent then sees the child. The admission list shows both new admissions as Enrolled after a reload.
+- Ran placement and attendance on the scratch copy. Two new students were placed into Grade 6 A and Grade 7 A by the coordinator for those grades, and a coordinator from another grade band was refused. A teacher marked morning and afternoon attendance for Grade 6 A, a half day showed correctly, and the same teacher was refused for a class they do not teach. The parent sees their own child's attendance and gets "not found" for another child.
+- Found a bug: placing an already placed student again succeeds and gives the student a new roll number (2 became 3). Not fixed.
+- Found a display problem: the admission list shows "Pending" in the roll number column for every student, including the five placed sample students. Not fixed.
+- Open: the rest of the browser walkthrough on the scratch copy (admission, fees, portals, attendance, timetable, exams, report cards, leave, TC and NOC, admin, other modules), then delete the scratch database once results are reviewed. The staff sheet, the client's data sheet and the dumps stay out of git.
+
 ## 3 December 2026 - UAT fail fixes for client delivery
 
 **Second pass, C3 and C6 (3 December, evening).**

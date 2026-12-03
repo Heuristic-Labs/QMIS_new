@@ -313,3 +313,36 @@ def test_enroll_allowed_when_registration_fee_zero(client):
         },
     )
     assert ok.status_code == 200, ok.text
+
+
+def test_converted_enquiry_gets_the_configured_registration_fee_and_cannot_enrol_free(client, monkeypatch):
+    headers = _login(client)
+    enquiry = client.post(
+        "/api/v1/admissions/enquiries",
+        headers=headers,
+        json={"name": "Convert Fee", "mobile_number": "9000088888", "class_name": "Grade 5"},
+    )
+    assert enquiry.status_code == 201, enquiry.text
+
+    # No default configured: the fee stays blank (existing behaviour).
+    plain = client.post(f"/api/v1/admissions/enquiries/{enquiry.json()['id']}/convert", headers=headers)
+    assert plain.status_code == 200, plain.text
+    assert plain.json()["registration_fees"] in (None, "")
+
+    monkeypatch.setattr(settings, "registration_fee_default", "5000")
+    second = client.post(
+        "/api/v1/admissions/enquiries",
+        headers=headers,
+        json={"name": "Convert Fee Two", "mobile_number": "9000077777", "class_name": "Grade 5"},
+    )
+    converted = client.post(f"/api/v1/admissions/enquiries/{second.json()['id']}/convert", headers=headers)
+    assert converted.status_code == 200, converted.text
+    assert converted.json()["registration_fees"] == "5000"
+
+    refused = client.post(
+        f"/api/v1/admissions/{converted.json()['id']}/enroll",
+        headers=headers,
+        json={"parent_account_email": "parent.convert.fee@example.com", "parent_account_password": "Parent-Test-2026"},
+    )
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"]["code"] == "fee_pending"
