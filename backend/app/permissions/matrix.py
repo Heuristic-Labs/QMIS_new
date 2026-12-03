@@ -358,7 +358,7 @@ for _code, _perms in ROLE_PERMISSIONS.items():
 # Director already hold every permission).
 _ANNOUNCEMENT_SENDERS = {
     "admin", "principal", "director", "gatekeepermanager", "itsupportmanager",
-    "housekeepingmanager", "maintenancemanager", "hr",
+    "housekeepingmanager", "maintenancemanager", "hr", "canteenmanager",
 }
 for _code, _perms in ROLE_PERMISSIONS.items():
     if "announcements.read" not in _perms:

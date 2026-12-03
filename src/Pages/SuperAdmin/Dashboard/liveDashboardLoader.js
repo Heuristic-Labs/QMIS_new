@@ -128,7 +128,8 @@ export async function loadLiveSuperAdminDashboard(period = '6m') {
   const receipts = Array.isArray(finance?.receipts) ? finance.receipts : []
   const pendingFees = installments.reduce((sum, row) => sum + Number(row.balanceAmount || 0), 0)
   const totalDue = installments.reduce(
-    (sum, row) => sum + Number(row.amount || row.totalAmount || row.balanceAmount || 0),
+    (sum, row) =>
+      sum + Number(row.netAmount ?? row.feeAmount ?? row.amount ?? row.totalAmount ?? row.balanceAmount ?? 0),
     0,
   )
   const collected = Math.max(totalDue - pendingFees, 0)

@@ -1,7 +1,7 @@
 import React from 'react'
 import { transactionStatusBadgeColor } from '../financeOverviewData'
 
-const FinanceDataTable = ({ title, columns, rows }) => (
+const FinanceDataTable = ({ title, columns, rows, emptyMessage = 'No records in PostgreSQL finance snapshot yet.' }) => (
     <div className='bg-white rounded-2xl shadow-md p-4'>
         {title && <h2 className='text-xl font-medium text-black mb-4'>{title}</h2>}
         <div className='relative overflow-x-auto'>
@@ -21,28 +21,36 @@ const FinanceDataTable = ({ title, columns, rows }) => (
                     </tr>
                 </thead>
                 <tbody>
-                    {rows.map((row) => (
-                        <tr
-                            key={row.id ?? `${row.walletId ?? row.regNo ?? row.category}-${row.account ?? row.student ?? ''}`}
-                            className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7]'
-                        >
-                            {columns.map((column, index) => {
-                                const value = row[column.key] ?? '—'
-                                const badgeClass = column.badgeMap?.[value] ?? transactionStatusBadgeColor[value]
-                                return (
-                                    <td key={column.key} className={`px-2 py-4 ${index === 0 ? 'rounded-s-lg' : ''}`}>
-                                        {column.badge ? (
-                                            <span className={`inline-flex px-2 py-1 rounded-lg text-xs font-semibold ${badgeClass ?? 'bg-[#66708533] text-[#667085]'}`}>
-                                                {value}
-                                            </span>
-                                        ) : (
-                                            value
-                                        )}
-                                    </td>
-                                )
-                            })}
+                    {rows.length === 0 ? (
+                        <tr>
+                            <td colSpan={Math.max(1, columns.length)} className='px-2 py-6 text-center text-[#667085]'>
+                                {emptyMessage}
+                            </td>
                         </tr>
-                    ))}
+                    ) : (
+                        rows.map((row, rowIndex) => (
+                            <tr
+                                key={row.id ?? `${row.walletId ?? row.regNo ?? row.category ?? rowIndex}-${row.account ?? row.student ?? ''}`}
+                                className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7]'
+                            >
+                                {columns.map((column, index) => {
+                                    const value = row[column.key] ?? '—'
+                                    const badgeClass = column.badgeMap?.[value] ?? transactionStatusBadgeColor[value]
+                                    return (
+                                        <td key={column.key} className={`px-2 py-4 ${index === 0 ? 'rounded-s-lg' : ''}`}>
+                                            {column.badge ? (
+                                                <span className={`inline-flex px-2 py-1 rounded-lg text-xs font-semibold ${badgeClass ?? 'bg-[#66708533] text-[#667085]'}`}>
+                                                    {value}
+                                                </span>
+                                            ) : (
+                                                value
+                                            )}
+                                        </td>
+                                    )
+                                })}
+                            </tr>
+                        ))
+                    )}
                 </tbody>
             </table>
         </div>

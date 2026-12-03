@@ -135,9 +135,18 @@ const FeesPayemnt = () => {
         }
     }
 
-    const installments = ledger
+    const installments = (ledger
         ? (ledger.installments || []).filter((row) => String(row.studentId) === String(student?.id))
         : (student ? getInstallmentsForStudent(student.id, academicYear) : [])
+    ).map((row) => {
+        const balance = Number(row.balanceAmount ?? row.balance ?? 0)
+        const status = String(row.status || '').toUpperCase()
+        return {
+            ...row,
+            balanceAmount: balance,
+            payable: balance > 0 && status !== 'PAID' && status !== 'WAIVED',
+        }
+    })
     const contextSummary = student && !ledger ? getStudentSummary(student.id, academicYear) : null
     const summary = contextSummary || {
         totalFee: installments.reduce((sum, row) => sum + Number(row.netAmount || row.amount || 0), 0),

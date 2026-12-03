@@ -37,7 +37,9 @@ export const filterPortalExams = (records, { className, section, search, fromDat
         const approval = String(record.approvalStatus || record.status || '').toLowerCase()
         if (approval !== 'approved' && approval !== 'published') return false
         if (key && classKeyOf(record.className) !== key) return false
-        if (section && record.section && String(record.section).toLowerCase() !== String(section).toLowerCase()) return false
+        const sectionKey = String(section || '').trim()
+        const sectionIsReal = sectionKey && sectionKey !== '—' && sectionKey !== '-'
+        if (sectionIsReal && record.section && String(record.section).toLowerCase() !== sectionKey.toLowerCase()) return false
         if (!inDateRange(record.startDate, fromDate, toDate)) return false
         if (query) {
             const haystack = `${record.examId || record.id || ''} ${record.examName || record.name || ''} ${record.teacherName || ''}`.toLowerCase()

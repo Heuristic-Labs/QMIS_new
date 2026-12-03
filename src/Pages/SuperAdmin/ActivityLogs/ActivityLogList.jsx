@@ -21,51 +21,61 @@ import {
     getLogSummary,
     getLogsByType,
 } from './activityLogsData'
-import { apiRequest, getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
+import {
+    cacheLiveAuditRows,
+    canUseLiveAuditLogs,
+    filterRowsForLogType,
+    listLiveAuditLogsApi,
+    mapAuditApiRow,
+} from './liveAuditLogs'
 
 const ActivityLogList = ({ logType }) => {
     const config = LOG_TYPES[logType]
+    const apiMode = canUseLiveAuditLogs()
     const [urlParams, setUrlParams] = useSearchParams()
     const initialTableState = parseTableState(urlParams)
-    const [records, setRecords] = useState(() => getLogsByType(logType))
+    const [reloadKey, setReloadKey] = useState(0)
+    const [queryState, setQueryState] = useState({ key: '', status: 'idle', rows: [], error: '' })
     const [search, setSearch] = useState(initialTableState.query)
     const [status, setStatus] = useState(initialTableState.filters.status || '')
     const [fromDate, setFromDate] = useState(initialTableState.filters.fromDate || '')
     const [toDate, setToDate] = useState(initialTableState.filters.toDate || '')
     const [page, setPage] = useState(initialTableState.page)
-    const [pageSize, setPageSize] = useState(urlParams.has('pageSize') ? initialTableState.pageSize : 5)
-    const [liveAudit, setLiveAudit] = useState(false)
+    const [pageSize, setPageSize] = useState(urlParams.has('pageSize') ? initialTableState.pageSize : 10)
+
+    const requestKey = `${logType}:${reloadKey}`
 
     useEffect(() => {
-        if (logType !== 'audit-logs' || !isApiAuthEnabled() || !getAccessToken()) {
-            setLiveAudit(false)
-            setRecords(getLogsByType(logType))
-            return undefined
-        }
+        if (!apiMode || !config) return undefined
         let cancelled = false
-        apiRequest('/audit-logs')
+        listLiveAuditLogsApi()
             .then((rows) => {
                 if (cancelled) return
-                const list = Array.isArray(rows) ? rows : []
-                setRecords(list.map((row) => ({
-                    id: row.id,
-                    timestamp: row.created_at,
-                    user: row.actor_name || row.actor_email || 'System',
-                    auditType: row.action,
-                    scope: row.entity_type,
-                    result: row.details || row.entity_id || 'Recorded',
-                    auditId: row.id,
-                    status: 'Recorded',
-                })))
-                setLiveAudit(true)
+                const mapped = rows.map((row) => mapAuditApiRow(row, logType))
+                cacheLiveAuditRows(mapped)
+                const scoped = filterRowsForLogType(mapped, logType)
+                setQueryState({ key: requestKey, status: 'ready', rows: scoped, error: '' })
             })
-            .catch(() => {
-                if (!cancelled) setLiveAudit(false)
+            .catch((err) => {
+                if (cancelled) return
+                setQueryState({
+                    key: requestKey,
+                    status: 'error',
+                    rows: [],
+                    error: err?.message || 'Could not load audit trail from server.',
+                })
             })
         return () => {
             cancelled = true
         }
-    }, [logType])
+    }, [apiMode, config, logType, requestKey])
+
+    const isCurrent = queryState.key === requestKey
+    const liveStatus = !apiMode ? 'idle' : isCurrent ? queryState.status : 'loading'
+    const records = useMemo(
+        () => (apiMode ? (isCurrent ? queryState.rows : []) : getLogsByType(logType)),
+        [apiMode, isCurrent, logType, queryState.rows],
+    )
 
     const listColumns = useMemo(() => getListColumns(logType), [logType])
     const statusOptions = useMemo(() => getLogStatusOptions(records), [records])
@@ -106,22 +116,43 @@ const ActivityLogList = ({ logType }) => {
         setPage(1)
     }
 
+    const handleRefresh = () => {
+        if (apiMode) {
+            setReloadKey((k) => k + 1)
+        }
+    }
+
     return (
         <section className='space-y-5'>
             <PageHeader
                 title={config.listTitle}
-                description={`Review ${config.label.toLowerCase()} with actor, timestamp, device and record context for governance follow-up.`}
-                context={liveAudit
-                    ? `${records.length} server audit records · ${filteredRecords.length} matching`
+                description={`Review ${config.label.toLowerCase()} with actor, timestamp, and record context for governance follow-up.`}
+                context={apiMode
+                    ? (liveStatus === 'loading'
+                        ? 'Loading server audit trail…'
+                        : `${records.length} server audit records · ${filteredRecords.length} matching`)
                     : `${records.length} browser-stored records · ${filteredRecords.length} matching`}
             />
 
-            {!liveAudit && (
-                <IntegrationNotice
-                    state='demo'
-                    title='Demonstration audit evidence'
-                    description='These records are local sample data. Production logs must be generated server-side, append-only, access-controlled and retained according to policy; client-side data is not admissible audit evidence.'
-                />
+            <IntegrationNotice
+                state={apiMode ? 'live' : 'demo'}
+                title={apiMode ? 'Live PostgreSQL audit trail (append-only)' : 'Demonstration audit evidence'}
+                description={apiMode
+                    ? 'Events are streamed read-only from /api/v1/audit-logs in PostgreSQL.'
+                    : 'These records are local sample data when signed out. Production logs must be server-generated and append-only.'}
+            />
+
+            {apiMode && liveStatus === 'error' && (
+                <div role='alert' className='rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-center justify-between gap-4'>
+                    <span className='text-sm text-red-800'>{queryState.error}</span>
+                    <button
+                        type='button'
+                        onClick={handleRefresh}
+                        className='rounded-lg bg-[#515DEF] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer'
+                    >
+                        Retry
+                    </button>
+                </div>
             )}
 
             <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
@@ -160,8 +191,13 @@ const ActivityLogList = ({ logType }) => {
                     )}
                     actions={(
                         <>
-                            <button type='button' onClick={() => setRecords(getLogsByType(logType))} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'>
-                                <RefreshCw aria-hidden='true' size={16} /> Refresh
+                            <button
+                                type='button'
+                                onClick={handleRefresh}
+                                disabled={liveStatus === 'loading'}
+                                className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)] cursor-pointer disabled:opacity-60'
+                            >
+                                <RefreshCw aria-hidden='true' size={16} className={liveStatus === 'loading' ? 'animate-spin' : ''} /> Refresh
                             </button>
                             <button type='button' disabled title='Secure export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'>
                                 <Download aria-hidden='true' size={16} /> Export unavailable
@@ -174,10 +210,15 @@ const ActivityLogList = ({ logType }) => {
                     rows={pagination.rows}
                     columns={columns}
                     rowKey='id'
-                    emptyTitle='No audit records found'
-                    emptyDescription='No records match the selected query, status and date range.'
+                    emptyTitle={liveStatus === 'loading' ? 'Loading audit records…' : 'No audit records found'}
+                    emptyDescription={liveStatus === 'loading'
+                        ? 'Fetching append-only server logs from PostgreSQL.'
+                        : 'No records match the selected category, query, status and date range.'}
                     renderActions={(record) => (
-                        <NavLink to={`${ROUTE_BASE}/view/${record.id}`} className='inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--erp-line-strong)] px-3 text-xs font-semibold text-[var(--erp-ink)]'>
+                        <NavLink
+                            to={`${ROUTE_BASE}/view/${encodeURIComponent(record.id)}?type=${encodeURIComponent(logType)}`}
+                            className='inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--erp-line-strong)] px-3 text-xs font-semibold text-[var(--erp-ink)]'
+                        >
                             Inspect <ArrowUpRight aria-hidden='true' size={14} />
                         </NavLink>
                     )}

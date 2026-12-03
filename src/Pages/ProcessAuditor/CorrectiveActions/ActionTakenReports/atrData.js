@@ -426,5 +426,38 @@ export const upsertCapaRecord = async ({
     return { success: true, record: { ...saved, status: saved.status || enriched.status, serverUpdatedAt: saved.serverUpdatedAt || null } }
 }
 
+export const decideAtrReport = async (id, { decision, remark = '' } = {}) => {
+    const remarkText = String(remark || '').trim()
+    if (decision === 'decline' && !remarkText) {
+        return { success: false, message: 'A remark is required to decline.' }
+    }
+    if (decision !== 'accept' && decision !== 'decline') {
+        return { success: false, message: 'Choose accept or decline.' }
+    }
+    await hydrateFromApi()
+    const current = getAtrRecords()
+    const target = current.find((item) => item.id === id || item.atrNumber === id)
+    if (!target) return { success: false, message: 'Report not found.' }
+    if (target.status !== 'Submitted') {
+        return { success: false, message: 'Only a submitted report can be decided.' }
+    }
+    const nextStatus = decision === 'accept' ? 'Approved' : 'Rejected'
+    const updated = {
+        ...target,
+        status: nextStatus,
+        decisionRemark: remarkText,
+        verification: {
+            ...(target.verification || {}),
+            superAdminDecision: nextStatus,
+            superAdminRemarks: remarkText,
+        },
+    }
+    const next = current.map((item) => (item.id === target.id ? updated : item))
+    const result = await persistCampusJson(STORAGE_KEY, next)
+    if (result?.success === false) return { success: false, message: result.message || 'The decision was not saved.' }
+    const saved = (result.records || []).find((item) => item.id === target.id) || updated
+    return { success: true, record: saved }
+}
+
 export const hydrateFromApi = (seed = DEFAULT_ATR_RECORDS) => hydrateCampusKey(STORAGE_KEY, seed)
 export const usesApiStore = () => usesCampusApiForKey(STORAGE_KEY)

@@ -8,6 +8,114 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 3 December 2026 - UAT fail fixes for client delivery
+
+**Second pass, C3 and C6 (3 December, evening).**
+- Checked the working tree, the UAT sheet, and the reports first. Nothing was committed, pushed, or reset.
+- The original `ADM-0010` student and parent passwords no longer work (changed at first login, new values not kept). Admin reset covers staff only. The existing OTP workflow only issues a sign-in session and cannot set a new password, so a reset through OTP is API MISSING and the passwords were left as they are.
+- Used the development OTP sign-in (one challenge and verify per account) to get a student and a parent session. `/auth/me` is 200 for both, and the parent is linked to `ADM-0010` in the API and in PostgreSQL. Password login was not tested.
+- C3 PASS and C6 PASS in the browser and API: the student and parent see only the Approved Grade 6 A timetable `CTT004` (the Pending `CTT005` is hidden) and the approved exam `UAT 2 Dec English`. No student, fee, or placement record was touched. Exam ID and Teacher Name columns are blank on the exam schedule (not fixed).
+- Created the Pending Grade 6 A timetable `CTT005` through the demo Coordinator page, as approved, so the Pending-hidden check can be done.
+- Found in the browser: the Coordinator create form proposed id `CTT001`, which a hidden timetable owns, and the server refused with 403. Fixed on the server: the new in-band timetable takes the next free id and the hidden one is not touched (`academics_collections.py`). `addClassTimetable` now returns the stored record.
+- Found by a new test: any Coordinator save reset every other timetable, including hidden and untouched approved ones, to Pending. Fixed: a timetable whose content did not change keeps its stored approval. Live check after restarting the API: `CTT005` Pending, `CTT003` and `CTT004` still Approved.
+- Tests: 2 new backend tests. Focused timetable and academics files 79 passed, then the coordinator tests 5 passed. `npm test` 393 passed. `eslint` clean on the edited file. `vite build` passed.
+- Open: `CTT005` stores `createdByRole: Principal` although the Coordinator saved it (not fixed). Stopped before D1–D6 as requested.
+
+**Done.**
+- Class timetable save now keeps the class, section, and period rows. A coordinator in the grade band can save Grade 6. The principal list has Approve and Deny on a Pending timetable.
+- Student and parent timetable pages read the approved server timetable. Sample Mathematics / Sandy Selva rows are no longer shown.
+- Teacher exam create has a class weightage control. After an exam for that class has started, the teacher is told weightage is locked for the whole class.
+- Teacher mark entry, and coordinator, principal, and director approval, use the server marks batches when the API session is on. Published marks need a correction request. The student report card no longer calls the staff student list.
+- Parent Pay Now can be used when an instalment still has a balance. Hostel gate-pass save waits for the server, the list reloads, and `/parent/hostel/outing-approvals` is a real page.
+- Teacher leave from the add form is stored on the server, so principal then HR can approve it.
+- Sign-in accepts campus `.test` emails, so the enrolled UAT student and parent can open their own portal.
+- Canteen manager can send announcements. Housekeeping and maintenance add-item write onto the registers that the lists read. Process and quality action-taken reports can be accepted or declined, and a decline without a remark is not saved.
+- `docs/UAT_SCHOOL_LIFECYCLE.md` now notes each 3 December fix on the failed row. Rows were then re-walked in the browser (see below). Scores now: Pack 3 is 6 pass, Pack 4 is 5 pass, Pack 6 is 4 pass and 4 fail, Pack 8 is 6 pass. C3 and D2 are Partial. H1, H7, and Pack 9 are still unmarked.
+- Mark entry now lists the saved server marks after refresh, and reloads them into the form when the same exam is selected. Process and quality action-taken reports show the decision remark and the server time on the list.
+- Rechecked the timetable in the browser. `CTT004` is Grade 6 A with one period and stays Approved after refresh. The teacher weightage call for Grade 6 returns the lock message. C3 and C6 still need a student who is placed in Grade 6. The UAT student `ADM-0006` is now Grade 7 A.
+- Academic portal fixes: the class timetable no longer falls back to the sample Mathematics grid. A class with a started exam shows the weightage lock as soon as the class is chosen. Mark entry fills the exam section and subject. A day marked Present in the morning and Absent in the afternoon is labelled Present / Absent on the student calendar and report. Holidays stay out of the percentage.
+
+**Verification run (3 December, afternoon).**
+- Full backend suite: 986 passed, 76 failed, 6 errors, 38 skipped. One failure came from this session: the calendar privacy test assumed no session keys, and now checks day codes and session values separately. The rest also fail at `HEAD`. Details are in `reports/testing-report.md`.
+- Fee instalments split into paise (`3333.34`) and the test expects whole rupees. Changed to whole rupees with the remainder spread across the first instalments, as approved. The three fee tests pass.
+- Test data created through normal admission and enrolment, after approval: `ADM-0008` (Grade 6 A roll 1, for the Grade 6 walks) and `ADM-0009` (Pre-KG A roll 1, promoted to LKG A roll 1). `karan lokesh` (`ADM-0003`) was left untouched.
+- Teacher `jalameen.alameen@queenmira.com` changed the temporary password through the normal first-login flow, to an approved UAT value. This needs rotation after UAT.
+- C7 walked in the browser as the Grade 6 class teacher: lock message shown, Save disabled, and a teacher PUT returns 409 with the weightage unchanged.
+- F8 principal step walked: `ADM-0009` promoted from PKG to LKG-A roll 1 and still shown after reload. The coordinator refusal was walked later (see below).
+- Approved and done after that: a new Grade 6 test student `ADM-0010` (Grade 6 A roll 2) was created through admission and enrolment with a saved UAT password, and the student and parent sign-ins work. The coordinator and director first-login passwords were changed to an approved UAT value; both sign in afterwards.
+- Still blocked: the student and parent passwords for `ADM-0008` and `ADM-0009` were generated and never saved. Admin reset covers staff only (404 for a student). `ADM-0002` has no endpoint that adds a login to an enrolled student, so E2 and E3 are reported as API MISSING, as approved.
+- Earlier read-only inspection (before approval): no placed Grade 6 student and no pre-primary student existed. `ADM-0002` has no linked student or parent login. The only approved Grade 6 exam is `UAT 2 Dec English`. Test records were created later in the day, after approval (see above).
+
+**Browser walks completed (3 December, evening).** Each was checked in the browser, after a reload, and against PostgreSQL with read-only queries.
+- C3 partial and C6 pass, as the new Grade 6 student `ADM-0010` and the linked parent. The Approved timetable and the Director-approved exam `UAT 2 Dec English` show. No Pending Grade 6 A timetable existed, so the Pending-hidden half of C3 is not proven.
+- D1, D3, D4, D5, D6 pass. The teacher submitted marks (ADM-0010 85, ADM-0008 45). Coordinator, Principal and Director approved in turn and the batch published. A correction request (ADM-0010 95) went through Principal then Director and the published v1 was left unchanged. Report cards for the Principal and the student load.
+- D2 partial. The approval is recorded, but the denied-batch freeze was not walked. The demo coordinator `coordinator@qmis.edu` was used, because the sheet coordinators have no grade band row.
+- F8 pass. The coordinator promote call returns 403 and the screen redirects. The Principal step stays saved.
+- H5 and H6 pass, on the UAT 2 Dec records `ATR-PA-2026-002` (Approved with remark) and `ATR-QA-2026-002` (empty-remark decline refused, then Rejected with remark). The earlier note that these were verification records was wrong. The VERIFY rows were not touched.
+- Process Auditor and Quality Auditor first-login passwords were changed to an approved UAT value. Rotate after UAT. No passwords are written in any file.
+- Findings, not fixed: the ATR pages save through the whole-collection PUT, so no `reviewDecision` stamp or decision time is stored and the time shown is the collection save time. The mark approval cards show `0 students` for a batch with 2 entries.
+- Full backend suite rerun: 987 passed, 75 failed, 6 errors, 38 skipped. The remaining failures were already there at `HEAD`.
+
+**Still open.**
+- D2 denied-batch freeze and the Pending-row half of C3 are not walked.
+- E2 and E3: API MISSING, reported and stopped as approved.
+- H1, H7, and Pack 9 are not walked.
+- Rotate the UAT passwords (teacher, coordinator, director, both auditors, `ADM-0010` student and parent). `ADM-0008` and `ADM-0009` logins cannot be recovered.
+- Nothing was committed, pushed, or deployed.
+
+---
+
+## 2 December 2026 - UAT packs 3 to 6, through teacher leave
+
+**Done.**
+- Walked C1–C7, D1–D6, E1–E5, and F1–F5 in the browser on port 5175. Results are in `docs/UAT_SCHOOL_LIFECYCLE.md`.
+- Timetable: coordinator save was refused, and the principal save stored an empty Pending timetable `CTT003`. There is no Approve action. Student and parent timetables still show sample rows.
+- Exams: teacher submitted `UAT 2 Dec English` for Grade 6 A, and the director approved it. The signed-in child is Class 10, so the student and parent exam lists stay empty. The teacher screens have no weightage control.
+- Marks stay in this browser. The teacher page is closed since 2026-09-01 18:00. The approval queues show four Grade 10 rows, not the Grade 6 exam. The principal report card for `ADM-0006` says no published marks. The student report card says permission is denied.
+- Attendance: `ADM-0002` is Present in the morning and Absent in the afternoon on 2026-12-02. Teacher, coordinator, and admin all show those marks. The student and parent calendars are the Class 10 child and do not show that day. November correctly says no attendance was recorded.
+- Parent fees load with ₹9,699 outstanding, and Pay Now stays disabled. Student hostel payment stays empty. Hostel warden assignment for Diya Nair, room A-201 bed B3, remains after refresh, and the central fee ledger has no hostel invoice.
+- Front office outing save created `HGP-0001` to `HGP-0004` on the server, all Pending. The add form showed no success toast, the front-office list page went blank, and the parent outing route returns the parent dashboard.
+- Teacher casual leave showed a submit toast, then disappeared after refresh. Pending requests stayed at 0.
+
+**Still open.**
+- F6 to F8, packs 7 to 9. No pre-primary promotion was available. The Grade 5 and Grade 6 students from this UAT cannot sign in on the student portal.
+
+---
+
+## 2 December 2026 - UAT pack 2, placement and teachers
+
+**Done.**
+- Walked B1 to B7 in the browser on port 5175. All seven passed.
+- Coordinator placed `ADM-0006` in Grade 6 section A, roll 1. Grade 11 `ADM-0007` is outside the band and stays pending. Principal placed `ADM-0002` in Grade 5 section A, roll 2, with no second approval.
+- The teacher student-allocation page says the workflow is not available. The coordinator band for `coordinator@qmis.edu` is still Grades 1–10.
+- `EMP-QMIS-002` Jainool Fathima Alameen is class teacher of Grade 6 section A for 2026-27, with English. A duplicate of that mapping is refused. Class Details shows "A: Jainool Fathima Alameen". Grade 5 section A is still `teacher@qmis.edu`.
+
+**Still open.**
+- Packs 3 to 9 are not walked. No pre-primary student was pending, so B3 and B2 used numbered grades. Principal has no Class Details page; the section was confirmed on the admin Class Details list.
+
+---
+
+## 2 December 2026 - UAT pack 1, year setup and admission
+
+**Done.**
+- Walked A1 to A8 in the browser on port 5175. All eight passed. The year is 2026-27. The class used is Grade 6, sections A and B. English and Mathematics are on the subject list.
+- Enquiry `AE-0006` (UAT 2 Dec) converted to admission `ADM-0006`. Enrol was refused while the registration fee was 5000. Account Head waived that fee. Enrol then created the student with placement pending, no section and no roll number, and linked a parent login and a student login.
+
+**Still open.**
+- Packs 2 to 9 are not walked. The parent and student addresses use `.test`, so the sign-in form does not accept them.
+
+---
+
+## 2 December 2026 - UAT script for the connected school flow
+
+**Done.**
+- Wrote `docs/UAT_SCHOOL_LIFECYCLE.md`. It is the inch-by-inch script for admission through promotion, attendance, fees, canteen, housekeeping, maintenance, and both auditors. Each case has a role, a route, the action, and what a pass looks like after refresh. Pack 9 records the screens that must refuse to save.
+
+**Still open.**
+- The script is not filled in. Results stay blank until each case is walked.
+
+---
+
 ## 2 December 2026 - Student attendance and the two academic test failures
 
 **Done.**

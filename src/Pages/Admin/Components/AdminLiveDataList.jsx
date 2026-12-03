@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import ListPagination from '../../../Common/CommonComponents/ListPagination'
 import { useListPagination } from '../../../Common/useListPagination'
 import { emptyListMessage } from '../../../Common/listPagination'
@@ -15,31 +16,27 @@ export default function AdminLiveDataList({
     searchKeys = [],
     addPath,
 }) {
-    const [rows, setRows] = useState([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState('')
+    const [result, setResult] = useState({ loader: null, rows: [], error: '' })
     const [search, setSearch] = useState('')
 
     useEffect(() => {
         let active = true
-        setLoading(true)
         Promise.resolve()
             .then(() => loadRows())
             .then((data) => {
                 if (!active) return
-                setRows(Array.isArray(data) ? data : [])
-                setError('')
+                setResult({ loader: loadRows, rows: Array.isArray(data) ? data : [], error: '' })
             })
             .catch((err) => {
                 if (!active) return
-                setRows([])
-                setError(err?.message || 'Live data could not be loaded.')
-            })
-            .finally(() => {
-                if (active) setLoading(false)
+                setResult({ loader: loadRows, rows: [], error: err?.message || 'Live data could not be loaded.' })
             })
         return () => { active = false }
     }, [loadRows])
+
+    const loading = result.loader !== loadRows
+    const rows = useMemo(() => (loading ? [] : result.rows), [loading, result.rows])
+    const error = loading ? '' : result.error
 
     const filtered = useMemo(
         () => filterListRows(rows, { search, searchKeys }),
@@ -56,7 +53,7 @@ export default function AdminLiveDataList({
                         {description ? <p className='text-sm text-[#667085] mt-1'>{description}</p> : null}
                     </div>
                     {addPath ? (
-                        <a href={addPath} className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md'>Add</a>
+                        <NavLink to={addPath} className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md'>Add</NavLink>
                     ) : null}
                 </div>
                 <div className='mt-4'>

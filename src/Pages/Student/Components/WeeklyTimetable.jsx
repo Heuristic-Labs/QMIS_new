@@ -79,8 +79,8 @@ const DEFAULT_SUBJECT_COLORS = {
 
 export default function WeeklyTimetable({
     days = DEFAULT_DAYS,
-    timeSlots = DEFAULT_TIME_SLOTS,
-    schedule = DEFAULT_SCHEDULE,
+    timeSlots = [],
+    schedule = {},
     subjectColors = DEFAULT_SUBJECT_COLORS,
     weekDate: initialWeekDate = new Date(),
     showWeekNavigation = true,

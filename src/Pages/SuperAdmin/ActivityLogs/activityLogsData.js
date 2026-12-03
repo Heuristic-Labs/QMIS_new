@@ -885,11 +885,12 @@ export const getActivityLogById = (id) =>
 
 export const getLogSummary = (logType, records = null) => {
     const items = records ?? getLogsByType(logType)
+    const isLive = items.some((r) => r.source === 'api')
 
     switch (logType) {
         case 'login-history': {
             const successful = items.filter((r) => r.status === 'Success').length
-            const uniqueUsers = new Set(items.map((r) => r.userEmail)).size
+            const uniqueUsers = new Set(items.map((r) => r.userEmail).filter((v) => v && v !== '—')).size
             return [
                 { label: 'Total Entries', value: items.length },
                 { label: 'Successful Logins', value: successful },
@@ -898,6 +899,14 @@ export const getLogSummary = (logType, records = null) => {
             ]
         }
         case 'data-changes':
+            if (isLive) {
+                return [
+                    { label: 'Total Events', value: items.length },
+                    { label: 'Entity Types', value: new Set(items.map((r) => r.module)).size },
+                    { label: 'Distinct Actions', value: new Set(items.map((r) => r.action)).size },
+                    { label: 'Actors', value: new Set(items.map((r) => r.user)).size },
+                ]
+            }
             return [
                 { label: 'Total Changes', value: items.length },
                 { label: 'Updates', value: items.filter((r) => r.changeType === 'Update').length },
@@ -912,6 +921,14 @@ export const getLogSummary = (logType, records = null) => {
                 { label: 'Permanent', value: items.filter((r) => !r.canRestore).length },
             ]
         case 'approval-actions':
+            if (isLive) {
+                return [
+                    { label: 'Total Actions', value: items.length },
+                    { label: 'Approved', value: items.filter((r) => /APPROV/i.test(r.action || '') && !/REJECT|DENY/i.test(r.action || '')).length },
+                    { label: 'Rejected / Denied', value: items.filter((r) => /REJECT|DENY/i.test(r.action || '')).length },
+                    { label: 'Modules', value: new Set(items.map((r) => r.module)).size },
+                ]
+            }
             return [
                 { label: 'Total Actions', value: items.length },
                 { label: 'Approved', value: items.filter((r) => r.action === 'Approved').length },
@@ -919,6 +936,14 @@ export const getLogSummary = (logType, records = null) => {
                 { label: 'Modules', value: new Set(items.map((r) => r.module)).size },
             ]
         case 'audit-logs':
+            if (isLive) {
+                return [
+                    { label: 'Total Audits', value: items.length },
+                    { label: 'Entity Types', value: new Set(items.map((r) => r.scope)).size },
+                    { label: 'Distinct Actions', value: new Set(items.map((r) => r.auditType)).size },
+                    { label: 'Actors', value: new Set(items.map((r) => r.user)).size },
+                ]
+            }
             return [
                 { label: 'Total Audits', value: items.length },
                 { label: 'Completed', value: items.filter((r) => r.result === 'Completed').length },
@@ -930,7 +955,7 @@ export const getLogSummary = (logType, records = null) => {
                 { label: 'Total Attempts', value: items.length },
                 { label: 'Blocked', value: items.filter((r) => r.status === 'Blocked').length },
                 { label: 'Failed', value: items.filter((r) => r.status === 'Failed').length },
-                { label: 'Unique IPs', value: new Set(items.map((r) => r.ipAddress)).size },
+                { label: 'Unique IPs', value: new Set(items.map((r) => r.ipAddress).filter((v) => v && v !== '—')).size },
             ]
         default:
             return []

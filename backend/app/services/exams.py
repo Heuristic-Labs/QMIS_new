@@ -449,7 +449,16 @@ def get_weightage(db: Session, actor: User, class_name: str) -> dict:
 
 
 def set_weightage(db: Session, actor: User, class_name: str, weights: list[dict]) -> dict:
-    if _weights_out(db, actor, class_name)["locked"]:
+    from app.deps import permission_codes_for, role_code_for
+
+    locked = _weights_out(db, actor, class_name)["locked"]
+    can_configure = "exams.configure" in set(permission_codes_for(db, actor))
+    # Teachers are told the class is locked. Other roles without configure stay forbidden.
+    if not can_configure:
+        if locked and role_code_for(db, actor) == "teacher":
+            fail(409, "locked", "An exam cycle has started for this class; weightage is locked.")
+        fail(403, "forbidden", "You do not have permission for this action.")
+    if locked:
         fail(409, "locked", "An exam cycle has started for this class; weightage is locked.")
     if not weights:
         fail(400, "validation_error", "weights are required.")

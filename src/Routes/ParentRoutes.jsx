@@ -2,6 +2,7 @@ import React from 'react'
 import { Route, Routes as ReactRoutes } from 'react-router-dom'
 import StudentPortalRoutes from './StudentPortalRoutes'
 import ChildSelection from '../Pages/Parent/ChildSelection'
+import HostelOutingApprovals from '../Pages/Parent/HostelOutingApprovals'
 import ParentDashboard from '../Pages/Parent/ParentDashboard'
 import {
     PARENT_COMMUNICATION_INBOX,
@@ -15,6 +16,7 @@ import {
 const ParentRoutes = () => (
     <ReactRoutes>
         <Route path={PARENT_SELECT_CHILD_ROUTE} element={<ChildSelection />} />
+        <Route path='/parent/hostel/outing-approvals' element={<HostelOutingApprovals />} />
         <Route
             path="*"
             element={(

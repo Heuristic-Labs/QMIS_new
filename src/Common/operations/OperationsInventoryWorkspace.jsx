@@ -43,6 +43,7 @@ const OperationsInventoryWorkspace = ({
     requireCode = false,
     showUnitCost = false,
     storageKey,
+    onCreate,
 }) => {
     const emptyItem = useMemo(() => createEmptyOperationsInventoryItem(), [])
     const navigate = useNavigate()
@@ -77,6 +78,13 @@ const OperationsInventoryWorkspace = ({
     const handleConfirmCreate = async () => {
         setIsSubmitting(true)
         try {
+            if (onCreate) {
+                await onCreate(item)
+                if (storageKey) window.localStorage.removeItem(storageKey)
+                setReviewOpen(false)
+                navigate(backPath)
+                return
+            }
             const itemCode = item.code || `SKU-${Date.now().toString().slice(-6)}`
             // 1. Create in inventoryService
             await inventoryService.createItem({
@@ -149,9 +157,11 @@ const OperationsInventoryWorkspace = ({
                 actions={<Link to={backPath} className='inline-flex min-h-10 items-center rounded-lg border border-[var(--erp-line)] bg-white px-3 text-sm font-semibold text-[var(--erp-primary)] hover:bg-[var(--erp-primary-soft)]'>Back to inventory</Link>}
             />
             <IntegrationNotice
-                state='disconnected'
-                title='Inventory write API pending'
-                description='You can validate, review and save a browser draft. Item creation, duplicate-code checks, supplier matching, invoice upload, stock ledger posting and audit evidence require the inventory backend.'
+                state={onCreate ? 'connected' : 'disconnected'}
+                title={onCreate ? 'Inventory is saved on the campus register' : 'Inventory write API pending'}
+                description={onCreate
+                    ? 'Create stores the item on this department register. Refresh keeps the row.'
+                    : 'You can validate, review and save a browser draft. Item creation, duplicate-code checks, supplier matching, invoice upload, stock ledger posting and audit evidence require the inventory backend.'}
             />
             {message && <p role='status' className='rounded-lg border border-[var(--erp-line)] bg-white px-4 py-3 text-sm text-[var(--erp-slate)]'>{message}</p>}
 

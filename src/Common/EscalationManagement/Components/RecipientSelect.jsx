@@ -1,8 +1,7 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Select from 'react-select'
-import {
-    getEscalationRecipientSelectOptions,
-} from '../escalationUsersData'
+import { canUseEscalationsApi, listEscalationRecipientsApi } from '../../../services/escalationApi'
+import { getEscalationRecipientSelectOptions } from '../escalationUsersData'
 
 const selectStyles = {
     control: (base, state) => ({
@@ -46,14 +45,43 @@ const RecipientSelect = ({
     disabled = false,
     roleLabel,
 }) => {
-    const options = useMemo(
-        () => getEscalationRecipientSelectOptions(targetRoleKey),
-        [targetRoleKey],
-    )
+    const apiMode = canUseEscalationsApi()
+    const [apiUsers, setApiUsers] = useState([])
+
+    useEffect(() => {
+        if (!apiMode) return undefined
+        let cancelled = false
+        listEscalationRecipientsApi()
+            .then((rows) => {
+                if (!cancelled && Array.isArray(rows)) setApiUsers(rows)
+            })
+            .catch(() => {
+                if (!cancelled) setApiUsers([])
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [apiMode, targetRoleKey])
+
+    const options = useMemo(() => {
+        if (!apiMode) return getEscalationRecipientSelectOptions(targetRoleKey)
+        return [
+            {
+                value: '',
+                label: `Any active ${roleLabel || 'recipient'} (auto-route)`,
+                subLabel: 'Routes to the campus role queue',
+            },
+            ...apiUsers.map((u) => ({
+                value: u.id,
+                label: u.email,
+                subLabel: `Role: ${u.role}`,
+            })),
+        ]
+    }, [apiMode, apiUsers, roleLabel, targetRoleKey])
 
     const selectedOption = useMemo(
-        () => options.find((option) => option.value === value) ?? null,
-        [options, value],
+        () => options.find((option) => option.value === value) ?? (apiMode ? options[0] : null),
+        [apiMode, options, value],
     )
 
     return (
@@ -75,7 +103,7 @@ const RecipientSelect = ({
             />
             {options.length > 1 && (
                 <span className='text-xs text-[#667085]'>
-                    Multiple {roleLabel?.toLowerCase() || 'recipient'} accounts found — choose the specific person who should receive this escalation.
+                    Choose a specific {roleLabel?.toLowerCase() || 'recipient'} account or route to the role queue.
                 </span>
             )}
         </div>

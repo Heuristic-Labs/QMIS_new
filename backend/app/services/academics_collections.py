@@ -636,9 +636,25 @@ def _allocation_covers_period(body: dict, class_name: str, section_name: str, su
     return want_subject in subjects if subjects else True
 
 
-def _normalize_timetable_approvals(actor_code: str, items: list) -> None:
-    """TT-05: only Principal (or MD/Super Admin) may set Approved/Denied; others stay Pending."""
+_TIMETABLE_REVIEW_FIELDS = ("approvalStatus", "reviewedBy", "reviewedAt", "rejectionReason")
+
+
+def _timetable_content(item: dict) -> dict:
+    """The timetable without approval fields and server meta, for 'did this save change anything'."""
+    return {
+        k: v for k, v in item.items()
+        if k not in _TIMETABLE_REVIEW_FIELDS and k != "id" and not str(k).startswith("_")
+    }
+
+
+def _normalize_timetable_approvals(actor_code: str, items: list, existing: list | None = None) -> None:
+    """TT-05: only Principal (or MD/Super Admin) may set Approved/Denied; others stay Pending.
+
+    A non-approver's PUT carries the whole visible list back. A timetable whose content is unchanged keeps
+    its stored approval, so saving one new timetable does not un-publish the others (or hidden ones).
+    """
     can_approve = actor_code in _TIMETABLE_APPROVERS
+    prior_by_id = {str(item.get("id") or ""): item for item in existing or [] if isinstance(item, dict)}
     for raw in items:
         if not isinstance(raw, dict):
             continue
@@ -646,6 +662,14 @@ def _normalize_timetable_approvals(actor_code: str, items: list) -> None:
         if can_approve:
             if status not in {"Pending", "Approved", "Denied"}:
                 raw["approvalStatus"] = "Pending"
+            continue
+        prior = prior_by_id.get(str(raw.get("id") or ""))
+        if prior is not None and _timetable_content(raw) == _timetable_content(prior):
+            for field in _TIMETABLE_REVIEW_FIELDS:
+                if field in prior:
+                    raw[field] = prior[field]
+                else:
+                    raw.pop(field, None)
             continue
         # Coordinators (and any non-approver writers) cannot publish or deny via PUT.
         raw["approvalStatus"] = "Pending"
@@ -999,6 +1023,15 @@ def _audit_snapshot(item: dict) -> str:
     return json.dumps(body, default=str, ensure_ascii=False)
 
 
+def _next_free_id(prefix: str, taken: set[str]) -> str:
+    """Next ``PREFIX###`` id above every taken id of the same shape."""
+    top = 0
+    for value in taken:
+        if value.startswith(prefix) and value[len(prefix):].isdigit():
+            top = max(top, int(value[len(prefix):]))
+    return f"{prefix}{top + 1:03d}"
+
+
 def replace_records(db: Session, actor: User, collection: str, items: list) -> list[dict]:
     """Replace the entire campus collection with the given list (SoT put)."""
     _ensure_collection(collection)
@@ -1065,6 +1098,14 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
         for raw in submitted:
             public_id = _public_id_for(collection, raw, "")
             if public_id and public_id in keep_ids:
+                if collection == "class-timetables" and isinstance(raw, dict):
+                    # A scoped writer cannot list other bands, so the form may propose an id that a hidden
+                    # record already owns. The hidden record stays untouched; the new timetable (already
+                    # checked to be inside the actor's classes) takes the next free id.
+                    taken = {_public_id_for(collection, item, str(item.get("id") or "")) for item in existing}
+                    taken |= {_public_id_for(collection, item, "") for item in submitted if item is not raw}
+                    raw["id"] = _next_free_id(COLLECTIONS[collection], taken)
+                    continue
                 fail(403, "forbidden", "You cannot overwrite records outside your allocated classes.")
         if collection == "class-timetables" and role not in _TIMETABLE_DELETERS:
             submitted_ids = {_public_id_for(collection, raw, "") for raw in submitted}
@@ -1093,7 +1134,7 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
 
     if collection == "class-timetables":
         # Validate before delete so a failed PUT cannot wipe the campus collection.
-        _normalize_timetable_approvals(role, working_items)
+        _normalize_timetable_approvals(role, working_items, existing_all)
         _validate_class_timetables(db, actor.campus_id, working_items)
 
     if collection == "student-star-ratings":

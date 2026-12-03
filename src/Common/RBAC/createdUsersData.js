@@ -435,6 +435,15 @@ export const getActiveCreatedUserSession = () => {
     return null
 }
 
+/* ------------------------------------------------------------------------------------------
+ * API mode (Admin > RBAC > User Creation backed by /api/v1/admin/users).
+ *
+ * The server owns logins, roles, status and passwords. The local store is only a read-through
+ * mirror of the non-sensitive profile fields, kept so the screens that still read created users
+ * synchronously (class teacher picker, PRM assignee picker, Employee Database) keep working.
+ * A password is never written to it.
+ * ---------------------------------------------------------------------------------------- */
+
 const API_DETAIL_FIELDS = [
     'alternativeMobileNumber', 'street', 'city', 'state', 'country', 'pincode', 'religion', 'caste',
     'dateOfBirth', 'bloodGroup', 'height', 'weight', 'medicalHistory', 'fatherName', 'motherName',

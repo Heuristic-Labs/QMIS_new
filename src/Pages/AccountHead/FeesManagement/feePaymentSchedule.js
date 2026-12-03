@@ -27,12 +27,14 @@ const parseYearStart = (academicYear, startDate) => {
     return { year: startYear, monthIndex0: 5 }
 }
 
+// Splits a total into whole-rupee instalments. Any remainder goes one rupee at a time to the first instalments,
+// so 10000 over 3 parts is 3334, 3333, 3333 and the parts always add up to the total.
 const splitEqual = (total, parts) => {
-    const cents = Math.round(Number(total) * 100)
-    if (!parts || parts < 1) return [cents / 100]
-    const base = Math.floor(cents / parts)
-    const remainder = cents - base * parts
-    return Array.from({ length: parts }, (_, index) => (base + (index < remainder ? 1 : 0)) / 100)
+    const rupees = Math.round(Number(total) || 0)
+    if (!parts || parts < 1) return [rupees]
+    const base = Math.floor(rupees / parts)
+    const remainder = rupees - base * parts
+    return Array.from({ length: parts }, (_, index) => base + (index < remainder ? 1 : 0))
 }
 
 const FREQUENCY_PLAN = {

@@ -1,30 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import {
     CalendarDays,
-    Calendar,
     ChevronLeft,
     ChevronRight,
-    Filter,
     Plus,
     Search,
-    Clock,
     Sparkles,
-    BookOpen,
-    Award,
-    CheckCircle2,
+    Trash2,
     X,
     LayoutGrid,
     List,
-    Layers,
-    MapPin,
-    Users
 } from 'lucide-react'
 import { toast } from 'react-toastify'
+import { canUseCalendarApi, deleteCalendarApi } from '../../services/calendarApi'
 import {
     ACADEMIC_EVENT_TYPES,
     getAcademicCalendarRoleConfig,
     getAllCalendarItems,
-    addCustomCalendarItem
+    addCustomCalendarItem,
+    canWriteCalendar,
+    createCalendarEventViaApi,
+    hydrateCalendarFromApi,
 } from './academicCalendarData'
 import { CALENDAR_UPDATED_EVENT } from '../Activities/activitiesData'
 import FeedbackState from '../ui/FeedbackState'
@@ -33,7 +29,6 @@ import {
     format,
     formatRangeLabel,
     getItemsForDate,
-    getItemsInMonth,
     getMonthCells,
     getUpcomingItems,
     isSameMonth,
@@ -60,22 +55,54 @@ const TypeBadge = ({ type }) => {
 
 const AcademicCalendarPage = ({ roleKey }) => {
     const roleConfig = getAcademicCalendarRoleConfig(roleKey)
-    const [currentDate, setCurrentDate] = useState(() => new Date(2026, 6, 1)) // Jul 2026
+    const apiMode = canUseCalendarApi()
+    const canEdit = canWriteCalendar(roleKey)
+    const [currentDate, setCurrentDate] = useState(() => {
+        const now = new Date()
+        return new Date(now.getFullYear(), now.getMonth(), 1)
+    })
     const [selectedDate, setSelectedDate] = useState(null)
     const [activeTypes, setActiveTypes] = useState(() => new Set(TYPE_KEYS))
     const [calendarRefresh, setCalendarRefresh] = useState(0)
+    const [reloadKey, setReloadKey] = useState(0)
+    const [loadState, setLoadState] = useState({ key: -1, status: 'idle', error: '' })
+    const [submitting, setSubmitting] = useState(false)
     const [viewMode, setViewMode] = useState('month') // 'month', 'agenda'
     const [searchQuery, setSearchQuery] = useState('')
     const [showAddEventModal, setShowAddEventModal] = useState(false)
 
-    // Form state for new custom event
-    const [newEventForm, setNewEventForm] = useState({
-        title: '',
-        type: 'event',
-        startDate: new Date().toISOString().split('T')[0],
-        endDate: new Date().toISOString().split('T')[0],
-        description: ''
+    const [newEventForm, setNewEventForm] = useState(() => {
+        const todayStr = toDateKey(new Date())
+        return {
+            title: '',
+            type: 'event',
+            startDate: todayStr,
+            endDate: todayStr,
+            description: '',
+        }
     })
+
+    useEffect(() => {
+        if (!apiMode) return undefined
+        let cancelled = false
+        hydrateCalendarFromApi()
+            .then(() => {
+                if (cancelled) return
+                setLoadState({ key: reloadKey, status: 'ready', error: '' })
+                setCalendarRefresh((v) => v + 1)
+            })
+            .catch((err) => {
+                if (cancelled) return
+                setLoadState({
+                    key: reloadKey,
+                    status: 'error',
+                    error: err?.message || 'Could not load academic calendar from server.',
+                })
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [apiMode, reloadKey])
 
     useEffect(() => {
         const refresh = () => setCalendarRefresh((value) => value + 1)
@@ -86,6 +113,9 @@ const AcademicCalendarPage = ({ roleKey }) => {
             window.removeEventListener('focus', refresh)
         }
     }, [])
+
+    const current = loadState.key === reloadKey
+    const apiStatus = !apiMode ? 'demo' : current ? loadState.status : 'loading'
 
     const filteredItems = useMemo(() => {
         void calendarRefresh
@@ -102,14 +132,10 @@ const AcademicCalendarPage = ({ roleKey }) => {
     }, [activeTypes, calendarRefresh, searchQuery])
 
     const cells = useMemo(() => getMonthCells(currentDate), [currentDate])
-    const monthItems = useMemo(
-        () => getItemsInMonth(filteredItems, currentDate),
-        [filteredItems, currentDate]
-    )
     const upcoming = useMemo(() => getUpcomingItems(filteredItems, new Date(), 10), [filteredItems])
     const selectedItems = useMemo(
         () => (selectedDate ? getItemsForDate(filteredItems, selectedDate) : []),
-        [filteredItems, selectedDate]
+        [filteredItems, selectedDate],
     )
 
     const toggleType = (key) => {
@@ -135,29 +161,75 @@ const AcademicCalendarPage = ({ roleKey }) => {
         setSelectedDate(toDateKey(today))
     }
 
-    const handleCreateEvent = (e) => {
+    const handleCreateEvent = async (e) => {
         e.preventDefault()
         if (!newEventForm.title.trim()) {
             toast.error('Event title is required.')
             return
         }
+        if (apiMode) {
+            if (!canEdit) {
+                toast.error('You do not have permission to schedule calendar events.')
+                return
+            }
+            setSubmitting(true)
+            try {
+                await createCalendarEventViaApi({
+                    title: newEventForm.title.trim(),
+                    type: newEventForm.type,
+                    startDate: newEventForm.startDate,
+                    endDate: newEventForm.endDate || newEventForm.startDate,
+                    description: newEventForm.description.trim(),
+                })
+                setCalendarRefresh((k) => k + 1)
+                setShowAddEventModal(false)
+                const todayStr = toDateKey(new Date())
+                setNewEventForm({
+                    title: '',
+                    type: 'event',
+                    startDate: todayStr,
+                    endDate: todayStr,
+                    description: '',
+                })
+                toast.success('Academic event saved to PostgreSQL calendar!')
+            } catch (err) {
+                toast.error(err?.message || 'Could not save calendar event.')
+            } finally {
+                setSubmitting(false)
+            }
+            return
+        }
+
         addCustomCalendarItem({
             title: newEventForm.title.trim(),
             type: newEventForm.type,
             startDate: newEventForm.startDate,
             endDate: newEventForm.endDate || newEventForm.startDate,
-            description: newEventForm.description.trim()
+            description: newEventForm.description.trim(),
         })
         setCalendarRefresh((k) => k + 1)
         setShowAddEventModal(false)
+        const todayStr = toDateKey(new Date())
         setNewEventForm({
             title: '',
             type: 'event',
-            startDate: new Date().toISOString().split('T')[0],
-            endDate: new Date().toISOString().split('T')[0],
-            description: ''
+            startDate: todayStr,
+            endDate: todayStr,
+            description: '',
         })
         toast.success('Academic event scheduled and added to calendar!')
+    }
+
+    const handleDeleteEvent = async (item) => {
+        if (!apiMode || !canEdit || !item?.id) return
+        try {
+            await deleteCalendarApi(item.id)
+            await hydrateCalendarFromApi()
+            setCalendarRefresh((k) => k + 1)
+            toast.success('Event removed from calendar.')
+        } catch (err) {
+            toast.error(err?.message || 'Could not remove this calendar event.')
+        }
     }
 
     if (!roleConfig) {
@@ -170,7 +242,6 @@ const AcademicCalendarPage = ({ roleKey }) => {
 
     return (
         <div className="space-y-6 font-inter pb-8">
-            {/* Redesigned Modern Calendar Header */}
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs">
                 <div className="flex items-center gap-3.5">
                     <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 shadow-2xs">
@@ -191,9 +262,7 @@ const AcademicCalendarPage = ({ roleKey }) => {
                     </div>
                 </div>
 
-                {/* View Switcher & Date Controls */}
                 <div className="flex flex-wrap items-center gap-2.5">
-                    {/* View Switcher */}
                     <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
                         <button
                             type="button"
@@ -219,7 +288,6 @@ const AcademicCalendarPage = ({ roleKey }) => {
                         </button>
                     </div>
 
-                    {/* Today Button */}
                     <button
                         type="button"
                         onClick={goToday}
@@ -228,7 +296,6 @@ const AcademicCalendarPage = ({ roleKey }) => {
                         Today
                     </button>
 
-                    {/* Prev / Next Month Navigator */}
                     <div className="flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs">
                         <button
                             type="button"
@@ -251,8 +318,7 @@ const AcademicCalendarPage = ({ roleKey }) => {
                         </button>
                     </div>
 
-                    {/* Add Event Button for Authorized Roles */}
-                    {['superAdmin', 'admin', 'principal', 'coordinator'].includes(roleKey) && (
+                    {canEdit && (
                         <button
                             type="button"
                             onClick={() => setShowAddEventModal(true)}
@@ -264,7 +330,29 @@ const AcademicCalendarPage = ({ roleKey }) => {
                 </div>
             </div>
 
-            {/* Filter and Search Bar */}
+            <IntegrationNotice
+                state={apiMode ? 'live' : 'demo'}
+                title={apiMode ? 'Live Campus Academic Calendar (PostgreSQL)' : 'Browser sample academic calendar'}
+                description={apiMode
+                    ? (apiStatus === 'loading'
+                        ? 'Loading calendar events from PostgreSQL…'
+                        : `Loaded ${filteredItems.length} event${filteredItems.length === 1 ? '' : 's'} from /api/v1/calendar.`)
+                    : 'Sample calendar items stored locally when signed out.'}
+            />
+
+            {apiStatus === 'error' && (
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-center justify-between gap-4">
+                    <span className="text-sm text-red-800">{loadState.error}</span>
+                    <button
+                        type="button"
+                        onClick={() => setReloadKey((k) => k + 1)}
+                        className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
+
             <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">
@@ -311,10 +399,8 @@ const AcademicCalendarPage = ({ roleKey }) => {
                 </div>
             </div>
 
-            {/* VIEW MODE: MONTH GRID */}
             {viewMode === 'month' && (
                 <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
-                    {/* Calendar Month Grid */}
                     <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                         <div className="grid grid-cols-7 border-b border-slate-200/80 bg-slate-50/70">
                             {WEEKDAYS.map((day) => (
@@ -368,7 +454,7 @@ const AcademicCalendarPage = ({ roleKey }) => {
                                         </div>
                                         <div className="space-y-1">
                                             {visibleChips.map((item) => {
-                                                const meta = ACADEMIC_EVENT_TYPES[item.type]
+                                                const meta = ACADEMIC_EVENT_TYPES[item.type] || ACADEMIC_EVENT_TYPES.event
                                                 return (
                                                     <div
                                                         key={item.id}
@@ -395,9 +481,7 @@ const AcademicCalendarPage = ({ roleKey }) => {
                         </div>
                     </div>
 
-                    {/* Right Side: Selected Date & Monthly Feed */}
                     <div className="space-y-5">
-                        {/* Selected Date Card */}
                         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
                             <h3 className="text-xs font-bold text-slate-900 border-b border-slate-100 pb-2.5">
                                 {selectedDate
@@ -421,8 +505,18 @@ const AcademicCalendarPage = ({ roleKey }) => {
                                                 borderLeftColor: ACADEMIC_EVENT_TYPES[item.type]?.color || '#515DEF',
                                             }}
                                         >
-                                            <div className="mb-1 flex items-center justify-between">
+                                            <div className="mb-1 flex items-center justify-between gap-2">
                                                 <TypeBadge type={item.type} />
+                                                {apiMode && canEdit && item.id && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteEvent(item)}
+                                                        title="Remove event"
+                                                        className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                                    >
+                                                        <Trash2 size={13} />
+                                                    </button>
+                                                )}
                                             </div>
                                             <p className="text-xs font-bold text-slate-900 mt-1">{item.title}</p>
                                             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -439,7 +533,6 @@ const AcademicCalendarPage = ({ roleKey }) => {
                             )}
                         </div>
 
-                        {/* Upcoming Events Mini-feed */}
                         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
                             <div className="flex items-center gap-2 mb-3 border-b border-slate-100 pb-2">
                                 <Sparkles size={15} className="text-indigo-600" />
@@ -482,7 +575,6 @@ const AcademicCalendarPage = ({ roleKey }) => {
                 </div>
             )}
 
-            {/* VIEW MODE: AGENDA / TIMELINE LIST */}
             {viewMode === 'agenda' && (
                 <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-4">
                     <div className="border-b border-slate-100 pb-3">
@@ -492,10 +584,11 @@ const AcademicCalendarPage = ({ roleKey }) => {
                         </p>
                     </div>
 
-                    <div className="divide-y divide-slate-100">
-                        {filteredItems.map((item) => {
-                            const meta = ACADEMIC_EVENT_TYPES[item.type] || ACADEMIC_EVENT_TYPES.event
-                            return (
+                    {filteredItems.length === 0 ? (
+                        <p className="text-xs text-slate-500 py-6 text-center">No calendar events match your filters.</p>
+                    ) : (
+                        <div className="divide-y divide-slate-100">
+                            {filteredItems.map((item) => (
                                 <div key={item.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/60 p-3 rounded-xl transition">
                                     <div className="flex items-start gap-4">
                                         <div className="size-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex flex-col items-center justify-center shrink-0 text-indigo-700">
@@ -522,7 +615,7 @@ const AcademicCalendarPage = ({ roleKey }) => {
                                         </div>
                                     </div>
 
-                                    <div className="shrink-0">
+                                    <div className="shrink-0 flex items-center gap-2">
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -535,15 +628,23 @@ const AcademicCalendarPage = ({ roleKey }) => {
                                         >
                                             View in Month Grid
                                         </button>
+                                        {apiMode && canEdit && item.id && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteEvent(item)}
+                                                className="rounded-xl border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition cursor-pointer"
+                                            >
+                                                Delete
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
-                            )
-                        })}
-                    </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
 
-            {/* SCHEDULE NEW ACADEMIC EVENT MODAL */}
             {showAddEventModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
                     <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 text-xs">
@@ -628,9 +729,10 @@ const AcademicCalendarPage = ({ roleKey }) => {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+                                    disabled={submitting}
+                                    className="rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 cursor-pointer disabled:opacity-60"
                                 >
-                                    Add to Calendar
+                                    {submitting ? 'Saving…' : 'Add to Calendar'}
                                 </button>
                             </div>
                         </form>

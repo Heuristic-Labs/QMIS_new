@@ -1,5 +1,5 @@
-import React from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import {
     LOG_TYPES,
@@ -8,12 +8,18 @@ import {
     getViewFields,
     statusBadgeColor,
 } from './activityLogsData'
+import {
+    canUseLiveAuditLogs,
+    getCachedLiveAuditById,
+    getLiveAuditLogApi,
+    mapAuditApiRow,
+} from './liveAuditLogs'
 
 const Field = ({ label, value, badge }) => (
     <div className='flex flex-col gap-y-1'>
         <span className='text-base font-medium text-[#808080]'>{label}</span>
         {badge ? (
-            <span className={`inline-flex self-start px-2 py-1 rounded-lg text-xs font-semibold ${statusBadgeColor[value] ?? statusBadgeColor.Pending}`}>
+            <span className={`inline-flex self-start px-2 py-1 rounded-lg text-xs font-semibold ${statusBadgeColor[value] ?? statusBadgeColor.Pending ?? 'bg-[#EDEEF5] text-[#0C1E5B]'}`}>
                 {value || '—'}
             </span>
         ) : (
@@ -24,22 +30,96 @@ const Field = ({ label, value, badge }) => (
 
 const ViewActivityLog = () => {
     const { id } = useParams()
+    const [searchParams] = useSearchParams()
+    const hintedType = searchParams.get('type') || 'audit-logs'
     const navigate = useNavigate()
-    const record = getActivityLogById(id)
-    const config = record ? LOG_TYPES[record.logType] : null
+    const apiMode = canUseLiveAuditLogs()
+
+    const [detailState, setDetailState] = useState({ id: '', status: 'idle', record: null, error: '' })
+
+    useEffect(() => {
+        if (!apiMode || !id) return undefined
+        const cached = getCachedLiveAuditById(id)
+        if (cached) {
+            let cancelled = false
+            Promise.resolve().then(() => {
+                if (!cancelled) {
+                    const resolvedType = hintedType || cached.logType || 'audit-logs'
+                    setDetailState({
+                        id,
+                        status: 'ready',
+                        record: { ...cached, logType: LOG_TYPES[resolvedType] ? resolvedType : 'audit-logs' },
+                        error: '',
+                    })
+                }
+            })
+            return () => {
+                cancelled = true
+            }
+        }
+
+        let cancelled = false
+        getLiveAuditLogApi(id)
+            .then((row) => {
+                if (cancelled) return
+                const resolvedType = LOG_TYPES[hintedType] ? hintedType : 'audit-logs'
+                setDetailState({
+                    id,
+                    status: 'ready',
+                    record: mapAuditApiRow(row, resolvedType),
+                    error: '',
+                })
+            })
+            .catch((err) => {
+                if (cancelled) return
+                setDetailState({
+                    id,
+                    status: 'error',
+                    record: null,
+                    error: err?.message || 'Activity log not found.',
+                })
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [apiMode, hintedType, id])
+
+    const loading = apiMode && detailState.id !== id
+    const record = apiMode
+        ? (detailState.id === id ? detailState.record : null)
+        : getActivityLogById(id)
+    const config = record ? (LOG_TYPES[record.logType] || LOG_TYPES['audit-logs']) : null
+
+    if (loading) {
+        return (
+            <section className='space-y-6'>
+                <button
+                    type='button'
+                    onClick={() => navigate(LOG_TYPES[hintedType]?.route || `${ROUTE_BASE}/login-history`)}
+                    className='inline-flex items-center gap-2 text-sm text-[#515DEF] border border-[#515DEF] rounded-md px-4 py-2 hover:bg-[#515DEF] hover:text-white transition-colors cursor-pointer'
+                >
+                    <ArrowLeft size={18} />
+                    Back to logs
+                </button>
+                <div role='status' className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>Loading activity log…</div>
+            </section>
+        )
+    }
 
     if (!record || !config) {
         return (
             <section className='space-y-6'>
                 <button
                     type='button'
-                    onClick={() => navigate(`${ROUTE_BASE}/login-history`)}
+                    onClick={() => navigate(LOG_TYPES[hintedType]?.route || `${ROUTE_BASE}/login-history`)}
                     className='inline-flex items-center gap-2 text-sm text-[#515DEF] border border-[#515DEF] rounded-md px-4 py-2 hover:bg-[#515DEF] hover:text-white transition-colors cursor-pointer'
                 >
                     <ArrowLeft size={18} />
                     Back to logs
                 </button>
-                <div className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>Activity log not found.</div>
+                <div className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>
+                    {detailState.error || 'Activity log not found.'}
+                </div>
             </section>
         )
     }

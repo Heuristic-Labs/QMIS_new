@@ -569,9 +569,16 @@ def student_month_map(
         bucket = by_date.setdefault(row.attendance_date.isoformat(), {})
         bucket[normalize_session(getattr(row, "session", None) or "FN")] = row
     for day_key, bucket in by_date.items():
+        fn_row = bucket.get("FN")
+        an_row = bucket.get("AN")
         day_status = derive_day_status(
-            bucket["FN"].status if bucket.get("FN") else None,
-            bucket["AN"].status if bucket.get("AN") else None,
+            fn_row.status if fn_row else None,
+            an_row.status if an_row else None,
         )
         out[day_key] = code.get(day_status, "P")
+        # Session text sits beside the day code so the portal can show "Present / Absent".
+        if fn_row is not None:
+            out[f"{day_key}|fn"] = fn_row.status
+        if an_row is not None:
+            out[f"{day_key}|an"] = an_row.status
     return out

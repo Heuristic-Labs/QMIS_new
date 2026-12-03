@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { toast } from 'react-toastify'
@@ -17,8 +17,46 @@ const ViewAdmissionEnquiry = () => {
     const { pathname } = useLocation()
     const routeBase = getEnquiryRouteBase(pathname)
     const isAdminView = isAdminFrontOfficePath(pathname)
-    const record = useMemo(() => getAdmissionEnquiryById(id), [id])
-    const form = useMemo(() => (record ? toFormState(record) : null), [record])
+    const [loaded, setLoaded] = useState({ id: null, record: null, form: null })
+
+    useEffect(() => {
+        let cancelled = false
+        ;(async () => {
+            const row = await getAdmissionEnquiryById(id)
+            if (cancelled) return
+            setLoaded({
+                id,
+                record: row || null,
+                form: row ? toFormState(row) : null,
+            })
+        })()
+        return () => {
+            cancelled = true
+        }
+    }, [id])
+
+    const loading = loaded.id !== id
+    const record = loaded.id === id ? loaded.record : null
+    const form = loaded.id === id ? loaded.form : null
+
+    const handleMarkSuccess = useCallback(async () => {
+        if (!id || isAdminView) return
+        const result = await updateAdmissionEnquiryStatus(id, 'Success')
+        if (!result.success) {
+            toast.error(result.message || 'Could not update status.')
+            return
+        }
+        toast.success('Enquiry marked as Success.')
+        navigate(routeBase)
+    }, [id, isAdminView, navigate, routeBase])
+
+    if (loading) {
+        return (
+            <section className='bg-white rounded-2xl shadow-md p-8 text-center'>
+                <p className='text-sm text-[#667085]'>Loading enquiry…</p>
+            </section>
+        )
+    }
 
     if (!record || !form) {
         return (
@@ -29,12 +67,6 @@ const ViewAdmissionEnquiry = () => {
                 </NavLink>
             </section>
         )
-    }
-
-    const handleMarkSuccess = () => {
-        updateAdmissionEnquiryStatus(record.id, 'Success')
-        toast.success('Enquiry marked as Success.')
-        navigate(routeBase)
     }
 
     return (
@@ -52,7 +84,9 @@ const ViewAdmissionEnquiry = () => {
                 <div className='flex flex-wrap items-start justify-between gap-3 mb-2'>
                     <div>
                         <h2 className='text-xl font-semibold text-black'>Admission Enquiry Details</h2>
-                        <p className='text-sm text-[#667085] mt-1'>ID: {record.id} · Status: {record.status}</p>
+                        <p className='text-sm text-[#667085] mt-1'>
+                            ID: {record.enquiryCode || record.id} · Status: {record.status}
+                        </p>
                     </div>
                     {record.status !== 'Success' && !isAdminView && (
                         <button

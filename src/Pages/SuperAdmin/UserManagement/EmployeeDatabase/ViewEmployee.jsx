@@ -1,7 +1,8 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import mo_user from '../../../../assets/images/no-profile.png'
+import { canUseEmployeeDirectoryApi, getEmployeeDetailFromDirectory } from '../../../../services/employeeDirectoryApi'
 import { ROUTE_BASE, getEmployeeById } from './employeeDatabaseData'
 
 const Section = ({ title, children }) => (
@@ -21,7 +22,44 @@ const Field = ({ label, value }) => (
 const ViewEmployee = () => {
     const { id } = useParams()
     const navigate = useNavigate()
-    const employee = getEmployeeById(id)
+    const apiMode = canUseEmployeeDirectoryApi()
+    const [detailState, setDetailState] = useState({ id: '', employee: null, error: '' })
+
+    useEffect(() => {
+        if (!apiMode) return undefined
+        let cancelled = false
+        getEmployeeDetailFromDirectory(id)
+            .then((employee) => {
+                if (!cancelled) setDetailState({ id, employee, error: '' })
+            })
+            .catch((error) => {
+                if (!cancelled) {
+                    setDetailState({
+                        id,
+                        employee: null,
+                        error: error?.message || 'Could not load employee details.',
+                    })
+                }
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [apiMode, id])
+
+    const loading = apiMode && detailState.id !== id
+    const employee = apiMode ? (detailState.id === id ? detailState.employee : null) : getEmployeeById(id)
+
+    if (loading) {
+        return (
+            <section className='space-y-6'>
+                <button type='button' onClick={() => navigate(ROUTE_BASE)} className='inline-flex items-center gap-2 text-sm text-[#515DEF] border border-[#515DEF] rounded-md px-4 py-2 hover:bg-[#515DEF] hover:text-white transition-colors cursor-pointer'>
+                    <ArrowLeft size={18} />
+                    Back to list
+                </button>
+                <div role='status' className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>Loading employee details…</div>
+            </section>
+        )
+    }
 
     if (!employee) {
         return (
@@ -30,12 +68,14 @@ const ViewEmployee = () => {
                     <ArrowLeft size={18} />
                     Back to list
                 </button>
-                <div className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>Employee not found.</div>
+                <div className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>
+                    {detailState.error || 'Employee not found.'}
+                </div>
             </section>
         )
     }
 
-    const displayName = [employee.firstName, employee.middleName, employee.lastName].filter(Boolean).join(' ')
+    const displayName = [employee.firstName, employee.middleName, employee.lastName].filter(Boolean).join(' ') || employee.name
 
     return (
         <section className='space-y-6'>
@@ -72,49 +112,53 @@ const ViewEmployee = () => {
                     <Field label='Height' value={employee.height} />
                     <Field label='Weight' value={employee.weight} />
                     <Field label='Medical history' value={employee.medicalHistory} />
-                    <div className='lg:col-span-3'><Field label='Street / full address' value={employee.address.address} /></div>
-                    <Field label='Country' value={employee.address.country} />
-                    <Field label='State' value={employee.address.state} />
-                    <Field label='City' value={employee.address.city} />
-                    <Field label='Zip code' value={employee.address.zipCode} />
-                    <Field label='Mobile number' value={employee.contact.mobileNumber} />
-                    <Field label='Alternative number' value={employee.contact.alternativeNumber} />
-                    <Field label='Email' value={employee.contact.email} />
+                    <div className='lg:col-span-3'><Field label='Street / full address' value={employee.address?.address} /></div>
+                    <Field label='Country' value={employee.address?.country} />
+                    <Field label='State' value={employee.address?.state} />
+                    <Field label='City' value={employee.address?.city} />
+                    <Field label='Zip code' value={employee.address?.zipCode} />
+                    <Field label='Mobile number' value={employee.contact?.mobileNumber} />
+                    <Field label='Alternative number' value={employee.contact?.alternativeNumber} />
+                    <Field label='Email' value={employee.contact?.email} />
                 </div>
             </Section>
 
             <Section title='Professional information'>
                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'>
-                    <Field label='Qualification' value={employee.professionalInfo.qualification} />
-                    <Field label='Subject' value={employee.professionalInfo.subject} />
-                    <Field label='Years of experience' value={employee.professionalInfo.yearsOfExperience} />
-                    <Field label='Previous school' value={employee.professionalInfo.previousSchool} />
-                    <Field label='Joining date' value={employee.professionalInfo.joiningDate} />
+                    <Field label='Qualification' value={employee.professionalInfo?.qualification} />
+                    <Field label='Subject' value={employee.professionalInfo?.subject} />
+                    <Field label='Years of experience' value={employee.professionalInfo?.yearsOfExperience} />
+                    <Field label='Previous school' value={employee.professionalInfo?.previousSchool} />
+                    <Field label='Joining date' value={employee.professionalInfo?.joiningDate} />
                 </div>
             </Section>
 
             <Section title='Employment information'>
                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'>
-                    <Field label='Employee type' value={employee.employmentInfo.employeeType} />
-                    <Field label='Salary' value={employee.employmentInfo.salary} />
-                    <Field label='Work shift' value={employee.employmentInfo.workShift} />
-                    <Field label='Assigned class' value={employee.employmentInfo.assignedClass} />
-                    <Field label='Assigned subjects' value={employee.employmentInfo.assignedSubjects} />
+                    <Field label='Employee type' value={employee.employmentInfo?.employeeType} />
+                    <Field label='Salary' value={employee.employmentInfo?.salary} />
+                    <Field label='Work shift' value={employee.employmentInfo?.workShift} />
+                    <Field label='Assigned class' value={employee.employmentInfo?.assignedClass} />
+                    <Field label='Assigned subjects' value={employee.employmentInfo?.assignedSubjects} />
                 </div>
             </Section>
 
             <Section title='Account'>
                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'>
-                    <Field label='Username' value={employee.account.username} />
-                    <Field label='Password' value={employee.account.password} />
+                    <Field label='Username' value={employee.account?.username} />
+                    {apiMode ? (
+                        <Field label='Login access' value={employee.account?.loginNote || 'Managed on server'} />
+                    ) : (
+                        <Field label='Password' value={employee.account?.password} />
+                    )}
                 </div>
             </Section>
 
             <Section title='Documents'>
                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6'>
-                    <Field label='ID proof' value={employee.documents.idProof} />
-                    <Field label='Qualification certificate' value={employee.documents.qualificationCertificate} />
-                    <Field label='Experience certificate' value={employee.documents.experienceCertificate} />
+                    <Field label='ID proof' value={employee.documents?.idProof} />
+                    <Field label='Qualification certificate' value={employee.documents?.qualificationCertificate} />
+                    <Field label='Experience certificate' value={employee.documents?.experienceCertificate} />
                 </div>
             </Section>
         </section>

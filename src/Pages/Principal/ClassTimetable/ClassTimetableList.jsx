@@ -12,6 +12,7 @@ import EditClassTimetableModal from './Components/EditClassTimetableModal'
 import {
     CLASS_TIMETABLES_UPDATED_EVENT,
     approvalStatusColor,
+    decideClassTimetableApproval,
     deleteClassTimetable,
     getClassSectionLabel,
     decideTimetableChangeRequest,
@@ -68,6 +69,22 @@ const ClassTimetableList = () => {
         setChanges(getTimetableChangeRequests())
         setRecords(getClassTimetables())
         setRejectReason('')
+    }
+
+    const decideTimetable = async (id, approvalStatus) => {
+        if (!routes.canApprove) return
+        if (approvalStatus !== 'Approved' && !rejectReason.trim()) {
+            setActionError('Enter a rejection reason before denying a timetable.')
+            return
+        }
+        setActionError('')
+        const result = await decideClassTimetableApproval(id, approvalStatus, routes.reviewer, rejectReason.trim())
+        if (!result.success) {
+            setActionError(result.errors?.[0] || 'Could not save the timetable decision.')
+            return
+        }
+        setRejectReason('')
+        setRecords(getClassTimetables())
     }
 
     const confirmDelete = async () => {
@@ -249,6 +266,24 @@ const ClassTimetableList = () => {
                                                 >
                                                     Edit
                                                 </button>
+                                                {routes.canApprove && record.approvalStatus === 'Pending' && (
+                                                    <>
+                                                        <button
+                                                            type='button'
+                                                            onClick={() => decideTimetable(record.id, 'Approved')}
+                                                            className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
+                                                        >
+                                                            Approve
+                                                        </button>
+                                                        <button
+                                                            type='button'
+                                                            onClick={() => decideTimetable(record.id, 'Denied')}
+                                                            className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
+                                                        >
+                                                            Deny
+                                                        </button>
+                                                    </>
+                                                )}
                                                 {canDelete && (
                                                     <button
                                                         type='button'

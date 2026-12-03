@@ -28,7 +28,7 @@ import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecogniti
 import ActivityLogList from '../Pages/SuperAdmin/ActivityLogs/ActivityLogList'
 import ViewActivityLog from '../Pages/SuperAdmin/ActivityLogs/ViewActivityLog'
 import { DemoActivityPage, ReentryPage } from '../Common/demoDomain/DemoScreens'
-import { CriticalInventoryPage } from '../Common/demoDomain/WorkflowScreens'
+import ModuleHealthPage from '../Pages/SuperAdmin/ModuleHealth/ModuleHealthPage'
 import TransportOverview from '../Pages/SuperAdmin/TransportOverview/TransportOverview'
 import ApprovalsList from '../Pages/SuperAdmin/Approvals/ApprovalsList'
 import ViewApproval from '../Pages/SuperAdmin/Approvals/ViewApproval'
@@ -121,7 +121,7 @@ const SuperAdminRoutes = () => {
             <Route path="/super-admin/activity-logs/failed-logins" element={<ActivityLogList logType="failed-logins" />} />
             <Route path="/super-admin/activity-logs/demo-activity" element={<DemoActivityPage />} />
             <Route path="/super-admin/reentry" element={<ReentryPage />} />
-            <Route path="/super-admin/module-health" element={<CriticalInventoryPage />} />
+            <Route path="/super-admin/module-health" element={<ModuleHealthPage />} />
             <Route path="/super-admin/activity-logs/view/:id" element={<ViewActivityLog />} />
 
             {/* Enterprise Functional Operations (Stores, Gate Pass, File Room, Ticketing, Monitoring, Lost & Found) */}

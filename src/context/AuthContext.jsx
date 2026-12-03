@@ -253,7 +253,8 @@ export const AuthProvider = ({ children }) => {
         sessionStorage.setItem(STORAGE_KEY, serialized)
         if (rememberMe) {
             localStorage.setItem(PERSISTENT_STORAGE_KEY, serialized)
-        } else {
+        }
+        if (!rememberMe) {
             localStorage.removeItem(PERSISTENT_STORAGE_KEY)
         }
     }, [])

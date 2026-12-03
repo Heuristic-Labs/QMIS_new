@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { useActiveStudent } from '../../context/ActiveStudentContext'
 import { canUseExamsApi, listExamsApi, mapExamFromApi } from '../../services/examsApi'
 import { getReportCardApi } from '../../services/resultsApi'
 import { listStudentsApi } from '../../services/studentsApi'
@@ -23,6 +25,9 @@ const componentCell = (components, examType) => {
 
 const ReportCardsPage = () => {
     const api = canUseExamsApi()
+    const { role } = useAuth()
+    const { activeStudent } = useActiveStudent()
+    const portal = ['student', 'parent'].includes(String(role || '').toLowerCase())
     const [exams, setExams] = useState([])
     const [students, setStudents] = useState([])
     const [className, setClassName] = useState('')
@@ -40,11 +45,16 @@ const ReportCardsPage = () => {
     useEffect(() => {
         if (!api) return undefined
         let cancelled = false
-        Promise.all([listExamsApi(), listStudentsApi()])
+        const studentsPromise = portal
+            ? Promise.resolve(activeStudent?.id ? [activeStudent] : [])
+            : listStudentsApi().catch(() => (activeStudent?.id ? [activeStudent] : []))
+        Promise.all([listExamsApi(), studentsPromise])
             .then(([examRows, studentRows]) => {
                 if (cancelled) return
                 setExams(examRows.map(mapExamFromApi))
-                setStudents(Array.isArray(studentRows) ? studentRows : [])
+                const rows = Array.isArray(studentRows) ? studentRows : []
+                setStudents(rows)
+                if (portal && rows[0]?.id) setStudentId(String(rows[0].id))
                 setLoadError('')
             })
             .catch((err) => {
@@ -56,7 +66,7 @@ const ReportCardsPage = () => {
         return () => {
             cancelled = true
         }
-    }, [api])
+    }, [api, portal, activeStudent])
     const loading = api && !loaded
 
     const classOptions = useMemo(

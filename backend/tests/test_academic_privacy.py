@@ -249,19 +249,28 @@ def test_staff_attendance_lists_unchanged(world):
     assert {r["attendanceStatus"] for r in marks} == {"Present"}
 
 
+def _day_codes(payload: dict) -> dict:
+    # The calendar also carries per-session keys ("2026-10-12|fn"); scoping is checked on the day codes.
+    return {k: v for k, v in payload.items() if "|" not in k}
+
+
+def _session_values(payload: dict, day: str) -> set:
+    return {v for k, v in payload.items() if k.startswith(f"{day}|")}
+
+
 def test_attendance_calendar_scoping(world):
     c, h, n = world["client"], world["h"], world["names"]
     q = "?year=2026&month=10"
-    assert _ok(c.get(f"/api/v1/attendance/students/{world['a']}/calendar{q}", headers=h["parent_a"])) == {DAY: "P"}
-    assert _ok(c.get(f"/api/v1/attendance/students/{world['a']}/calendar{q}", headers=h["student_a"])) == {DAY: "P"}
+    for who, target in (("parent_a", "a"), ("student_a", "a"), ("teacher", "a"), ("principal", "c")):
+        payload = _ok(c.get(f"/api/v1/attendance/students/{world[target]}/calendar{q}", headers=h[who]))
+        assert _day_codes(payload) == {DAY: "P"}, who
+        assert _session_values(payload, DAY) == {"Present"}, who
     for who, target in (("parent_a", "b"), ("parent_a", "c"), ("student_a", "b"), ("parent_b", "a")):
         denied = c.get(f"/api/v1/attendance/students/{world[target]}/calendar{q}", headers=h[who])
         assert denied.status_code == 404, (who, target)
         assert DAY not in denied.text
-    assert _ok(c.get(f"/api/v1/attendance/students/{world['a']}/calendar{q}", headers=h["teacher"])) == {DAY: "P"}
     denied = c.get(f"/api/v1/attendance/students/{world['c']}/calendar{q}", headers=h["teacher"])
     assert denied.status_code == 403 and DAY not in denied.text
-    assert _ok(c.get(f"/api/v1/attendance/students/{world['c']}/calendar{q}", headers=h["principal"])) == {DAY: "P"}
 
 
 # ---- alternative endpoints and tampered identifiers ----------------------------------------

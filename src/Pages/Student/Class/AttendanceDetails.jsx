@@ -8,7 +8,7 @@ import { NavLink } from 'react-router-dom'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
 import { isApiAttendanceEnabled } from '../../../services/apiClient'
 import { studentAttendanceCalendarApi } from '../../../services/attendanceApi'
-import { isStudentRecordId, recentAttendanceDays, summarizeAttendanceMonth } from './studentAttendanceMonth'
+import { isStudentRecordId, recentAttendanceDays, splitAttendanceCalendar, summarizeAttendanceMonth } from './studentAttendanceMonth'
 
 const recentStatusStyles = {
     P: 'bg-[#E8F0FE] text-[#0C1E5B]',
@@ -24,10 +24,11 @@ const AttendanceDetails = () => {
     const apiMode = isApiAttendanceEnabled()
     const [selectMonth, setSelectMonth] = useState(new Date())
     const [dayMap, setDayMap] = useState({})
+    const [sessions, setSessions] = useState({})
     const [loadError, setLoadError] = useState('')
 
     const summary = useMemo(() => summarizeAttendanceMonth(dayMap), [dayMap])
-    const recent = useMemo(() => recentAttendanceDays(dayMap), [dayMap])
+    const recent = useMemo(() => recentAttendanceDays(dayMap, sessions), [dayMap, sessions])
     const percentage = apiMode ? (summary.percentage ?? 0) : 0
 
     const fetchAttendance = useCallback(async (year, month) => {
@@ -36,7 +37,9 @@ const AttendanceDetails = () => {
             throw new Error('Your student profile is not linked yet.')
         }
         const rows = await studentAttendanceCalendarApi(activeStudentId, year, month)
-        return rows && typeof rows === 'object' ? rows : {}
+        const parsed = splitAttendanceCalendar(rows && typeof rows === 'object' ? rows : {})
+        setSessions(parsed.sessions)
+        return parsed.days
     }, [apiMode, activeStudentId])
 
     useEffect(() => {
@@ -56,6 +59,7 @@ const AttendanceDetails = () => {
             .catch((error) => {
                 if (!cancelled) {
                     setDayMap({})
+                    setSessions({})
                     setLoadError(error?.message || 'Attendance could not be loaded.')
                 }
             })

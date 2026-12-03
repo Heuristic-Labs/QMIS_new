@@ -1,11 +1,26 @@
+import re
 from datetime import date
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, TypeAdapter, AfterValidator
+
+_EMAIL = TypeAdapter(EmailStr)
+
+
+def campus_email(value: str) -> str:
+    """EmailStr rejects the reserved .test domain. Campus UAT accounts use it."""
+    text = str(value or "").strip()
+    if re.fullmatch(r"[^@\s]+@[^@\s]+\.test", text, flags=re.IGNORECASE):
+        return text.lower()
+    return str(_EMAIL.validate_python(text))
+
+
+CampusEmail = Annotated[str, AfterValidator(campus_email)]
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: CampusEmail
     password: str = Field(min_length=1)
 
 
@@ -17,11 +32,11 @@ class TokenResponse(BaseModel):
 
 
 class OtpChallengeRequest(BaseModel):
-    email: EmailStr
+    email: CampusEmail
 
 
 class OtpVerifyRequest(BaseModel):
-    email: EmailStr
+    email: CampusEmail
     code: str = Field(min_length=6, max_length=6)
 
 
@@ -42,7 +57,7 @@ class CampusOut(BaseModel):
 
 class MeResponse(BaseModel):
     id: UUID
-    email: EmailStr
+    email: CampusEmail
     role: str
     role_name: str
     campus: CampusOut | None

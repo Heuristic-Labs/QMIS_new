@@ -5,6 +5,7 @@ import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar } from 'lucide-react'
 import { toast } from 'react-toastify'
 import ExamTimelineEditor from './Components/ExamTimelineEditor'
+import ClassWeightagePanel from '../../../Common/ExamSchedule/ClassWeightagePanel'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
 import { useTeacherRoster } from '../TeacherAllocation/useTeacherRoster'
 import {
@@ -73,6 +74,8 @@ const CreateExaminationTimetable = () => {
                         Enter exam details once, then add multiple exam timelines using Add More.
                     </p>
                 </div>
+
+                <ClassWeightagePanel className={form.className} />
 
                 {errors.length > 0 && (
                     <div className='rounded-lg border border-red-200 bg-red-50 p-4'>

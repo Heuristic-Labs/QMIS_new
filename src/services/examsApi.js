@@ -17,6 +17,16 @@ export async function getExamApi(examId) {
     return apiRequest(`/exams/${examId}`)
 }
 
+export async function getExamWeightageApi(className) {
+    const qs = new URLSearchParams({ className: String(className || '') })
+    return apiRequest(`/exam-weightage?${qs}`)
+}
+
+export async function setExamWeightageApi(className, weights) {
+    const qs = new URLSearchParams({ className: String(className || '') })
+    return apiRequest(`/exam-weightage?${qs}`, { method: 'PUT', body: { weights } })
+}
+
 /** @returns {Promise<object>} */
 export async function createExamApi(body) {
     return apiRequest('/exams', { method: 'POST', body })

@@ -5,7 +5,8 @@ import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
-import { calculateTotalDays, createLeaveRequest, LEAVE_REQUESTS_UPDATED_EVENT, LEAVE_TYPES } from './leaveRequestData'
+import { canUseLeaveApi } from '../../services/leaveApi'
+import { calculateTotalDays, createLeaveRequest, createLeaveRequestViaApi, LEAVE_TYPES } from './leaveRequestData'
 import { getLeaveApproverConfig, getLeaveRoutes, getSubmitterProfile, resolveRoleKey } from './leaveRequestConfigs'
 import IntegrationNotice from '../ui/IntegrationNotice'
 import PageHeader from '../ui/PageHeader'
@@ -31,7 +32,7 @@ export default function AddLeaveRequestForm({ roleKey: roleKeyProp }) {
 
     const totalDays = useMemo(() => calculateTotalDays(fromDate, toDate), [fromDate, toDate])
 
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
         if (!leaveType) {
             toast.error('Please select a leave type.')
             return
@@ -54,20 +55,41 @@ export default function AddLeaveRequestForm({ roleKey: roleKeyProp }) {
             }
         }
 
-        createLeaveRequest(
-            {
-                employeeId: submitterProfile.employeeId,
-                requestedBy: submitterProfile.requestedBy,
-                role: submitterProfile.role,
-                department: submitterProfile.department,
-                leaveType,
-                fromDate,
-                toDate,
-                totalDays,
-                reason: reason.trim(),
-            },
-            roleKey,
-        )
+        if (canUseLeaveApi()) {
+            try {
+                let hours = null
+                if (leaveType === 'Permission') {
+                    const [fromHour, fromMinute] = fromTime.split(':').map(Number)
+                    const [toHour, toMinute] = toTime.split(':').map(Number)
+                    hours = ((toHour * 60 + toMinute) - (fromHour * 60 + fromMinute)) / 60
+                }
+                await createLeaveRequestViaApi({
+                    leaveType,
+                    fromDate,
+                    toDate,
+                    hours,
+                    reason: reason.trim(),
+                })
+            } catch (error) {
+                toast.error(error?.message || 'The leave request was not saved.')
+                return
+            }
+        } else {
+            createLeaveRequest(
+                {
+                    employeeId: submitterProfile.employeeId,
+                    requestedBy: submitterProfile.requestedBy,
+                    role: submitterProfile.role,
+                    department: submitterProfile.department,
+                    leaveType,
+                    fromDate,
+                    toDate,
+                    totalDays,
+                    reason: reason.trim(),
+                },
+                roleKey,
+            )
+        }
 
         toast.success(`Leave request submitted to ${approverConfig.requestedToLabel}.`)
         navigate(routes.myList)
@@ -76,7 +98,13 @@ export default function AddLeaveRequestForm({ roleKey: roleKeyProp }) {
     return (
         <section className='space-y-5'>
             <PageHeader title='Apply for leave' description={approverConfig.submitHint} />
-            <IntegrationNotice state='demo' title='Local leave submission' description='This request is stored in this browser. Leave balances, document evidence and staff notifications are not connected.' />
+            <IntegrationNotice
+                state={canUseLeaveApi() ? 'connected' : 'demo'}
+                title={canUseLeaveApi() ? 'Leave is saved on the server' : 'Local leave submission'}
+                description={canUseLeaveApi()
+                    ? 'This request stays Pending until the department head approves it, then HR. It cannot be edited after filing.'
+                    : 'This request is stored in this browser. Leave balances, document evidence and staff notifications are not connected.'}
+            />
             <WorkflowContextBar owner={approverConfig.requestedToLabel} due={fromDate && toDate ? `${fromDate.toLocaleDateString('en-GB')} to ${toDate.toLocaleDateString('en-GB')}` : 'Select dates'} nextAction='Complete and submit the request' />
             <Surface title='Request information' description='Dates and leave type determine the request sent to the decision owner.' contentClassName='p-4 sm:p-5'>
                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:mt-8 mt-2'>

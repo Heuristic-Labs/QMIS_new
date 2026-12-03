@@ -14,9 +14,35 @@ export const isStudentRecordId = (value) =>
 
 export const attendanceStatusLabel = (code) => STATUS_LABELS[code] || code || '—'
 
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/
+
+/** Day codes stay on the date key. `|fn` and `|an` carry the morning and afternoon words. */
+export function splitAttendanceCalendar(payload) {
+    const days = {}
+    const sessions = {}
+    Object.entries(payload || {}).forEach(([key, value]) => {
+        const [day, half] = String(key).split('|')
+        if (DATE_KEY.test(day) && (half === 'fn' || half === 'an')) {
+            sessions[day] = sessions[day] || {}
+            sessions[day][half] = value
+            return
+        }
+        if (DATE_KEY.test(key)) days[key] = value
+    })
+    return { days, sessions }
+}
+
+export function sessionDayLabel(code, sessions) {
+    const morning = sessions?.fn
+    const afternoon = sessions?.an
+    if (morning && afternoon) return `${morning} / ${afternoon}`
+    return attendanceStatusLabel(code)
+}
+
 export function summarizeAttendanceMonth(dayMap) {
     const counts = { P: 0, A: 0, H: 0, HD: 0, L: 0, OD: 0 }
-    Object.values(dayMap || {}).forEach((code) => {
+    Object.entries(dayMap || {}).forEach(([key, code]) => {
+        if (!DATE_KEY.test(key)) return
         if (counts[code] != null) counts[code] += 1
     })
     const working = counts.P + counts.A + counts.HD
@@ -31,20 +57,22 @@ export function summarizeAttendanceMonth(dayMap) {
     }
 }
 
-export function recentAttendanceDays(dayMap, limit = 5) {
+export function recentAttendanceDays(dayMap, sessions = {}, limit = 5) {
     return Object.entries(dayMap || {})
+        .filter(([iso]) => DATE_KEY.test(iso))
         .sort(([left], [right]) => right.localeCompare(left))
         .slice(0, limit)
         .map(([iso, code]) => ({
             iso,
             code,
-            label: attendanceStatusLabel(code),
+            label: sessionDayLabel(code, sessions[iso]),
             dateLabel: formatIsoDate(iso),
         }))
 }
 
-export function attendanceReportRows(dayMap) {
+export function attendanceReportRows(dayMap, sessions = {}) {
     return Object.entries(dayMap || {})
+        .filter(([iso]) => DATE_KEY.test(iso))
         .sort(([left], [right]) => right.localeCompare(left))
         .map(([iso, code]) => {
             const [year, month, day] = iso.split('-').map(Number)
@@ -54,7 +82,7 @@ export function attendanceReportRows(dayMap) {
                 dateLabel: formatIsoDate(iso),
                 weekday,
                 code,
-                label: attendanceStatusLabel(code),
+                label: sessionDayLabel(code, sessions[iso]),
             }
         })
 }

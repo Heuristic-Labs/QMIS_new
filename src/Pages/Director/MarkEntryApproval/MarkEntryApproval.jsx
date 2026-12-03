@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import ServerMarksWorkspace from '../../../Common/MarkEntryApproval/ServerMarksWorkspace'
+import { canUseExamsApi } from '../../../services/examsApi'
 import { Download, Eye, FileText, RefreshCw } from 'lucide-react'
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import {
@@ -160,4 +162,10 @@ const MarkEntryApproval = () => {
     )
 }
 
-export default MarkEntryApproval
+const MarkEntryApprovalGate = () => (
+    canUseExamsApi()
+        ? <ServerMarksWorkspace mode='approve' role='director' />
+        : <MarkEntryApproval />
+)
+
+export default MarkEntryApprovalGate

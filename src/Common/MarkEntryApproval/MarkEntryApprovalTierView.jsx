@@ -17,8 +17,16 @@ import {
     getAllMarkSessions,
     getSessionDisplayLabel,
 } from './markEntryApprovalData'
+import ServerMarksWorkspace from './ServerMarksWorkspace'
+import { canUseExamsApi } from '../../services/examsApi'
 
-const MarkEntryApprovalTierView = ({
+const MarkEntryApprovalTierView = (props) => (
+    canUseExamsApi()
+        ? <ServerMarksWorkspace mode='approve' role={props.role} />
+        : <MarkEntryApprovalTierDemo {...props} />
+)
+
+const MarkEntryApprovalTierDemo = ({
     role = 'Coordinator',
     listBasePath = '/coordinator/student-evaluation/mark-entry-approval',
     reviewBasePath = '/coordinator/student-evaluation/mark-entry-approval/review',

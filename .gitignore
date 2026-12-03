@@ -121,3 +121,11 @@ backend/.env.staging
 # Shell probe output and personal files
 shell-check*.txt
 Timesheet_*.xlsx
+
+# Staff login credentials (plaintext temporary passwords)
+Queen_Mira_Staff_Login_Credentials*.xlsx
+*_Login_Credentials*.xlsx
+
+# Local PostgreSQL dumps / backups (contains password hashes and school data)
+backend/local/
+*.dump

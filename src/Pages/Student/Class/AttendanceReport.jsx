@@ -6,7 +6,7 @@ import ExportModal from '../../../Common/CommonComponents/ExportModal'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
 import { isApiAttendanceEnabled } from '../../../services/apiClient'
 import { studentAttendanceCalendarApi } from '../../../services/attendanceApi'
-import { attendanceReportRows, isStudentRecordId } from './studentAttendanceMonth'
+import { attendanceReportRows, isStudentRecordId, splitAttendanceCalendar } from './studentAttendanceMonth'
 
 const AttendanceReport = () => {
     const { activeStudentId } = useActiveStudent()
@@ -31,7 +31,8 @@ const AttendanceReport = () => {
         studentAttendanceCalendarApi(activeStudentId, selectMonth.getFullYear(), selectMonth.getMonth() + 1)
             .then((dayMap) => {
                 if (!cancelled) {
-                    setRows(attendanceReportRows(dayMap))
+                    const parsed = splitAttendanceCalendar(dayMap)
+                    setRows(attendanceReportRows(parsed.days, parsed.sessions))
                     setLoadError('')
                 }
             })

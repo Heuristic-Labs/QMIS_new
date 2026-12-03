@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, Download, Plus } from 'lucide-react'
+import { ArrowUpRight, Download, Plus, RefreshCw } from 'lucide-react'
 import { NavLink, useLocation, useSearchParams } from 'react-router-dom'
+import { canUseEscalationsApi } from '../../services/escalationApi'
 import DataTable from '../ui/DataTable'
 import DataToolbar from '../ui/DataToolbar'
 import FeedbackState from '../ui/FeedbackState'
@@ -13,39 +14,87 @@ import { getWorkflowState } from '../ui/workflow'
 import { getRoleConfig } from './escalationRoleConfig'
 import {
     ESCALATION_STATUSES,
+    ESCALATIONS_UPDATED_EVENT,
+    getAllEscalations,
     getReceivedEscalations,
     getResolveByDate,
     getSentEscalations,
+    hydrateEscalationsFromApi,
     parseEscalationDate,
 } from './escalationData'
 import { formatEscalatedToDisplay } from './escalationUsersData'
 import { useEscalationContext } from './useEscalationContext'
 
+const VIEW_ALL_FE_ROLES = new Set(['superAdmin', 'admin'])
+
 const EscalationListPage = ({ roleKey }) => {
     const { pathname } = useLocation()
     const effectiveRoleKey = roleKey || (pathname.startsWith('/parent') ? 'parent' : (pathname.startsWith('/student') ? 'student' : null))
-    const roleConfig = getRoleConfig(effectiveRoleKey || roleKey)
-    const { currentUser } = useEscalationContext(effectiveRoleKey || roleKey)
+    const resolvedRoleKey = effectiveRoleKey || roleKey
+    const roleConfig = getRoleConfig(resolvedRoleKey)
+    const { currentUser } = useEscalationContext(resolvedRoleKey)
+    const apiMode = canUseEscalationsApi()
     const canAdd = Boolean(roleConfig?.escalatesToRoleKey)
+    const canViewAll = apiMode && VIEW_ALL_FE_ROLES.has(resolvedRoleKey)
+
     const [urlParams, setUrlParams] = useSearchParams()
     const initialTableState = parseTableState(urlParams)
-    const [listView, setListView] = useState(initialTableState.filters.view || (canAdd ? 'sent' : 'received'))
+    const [listView, setListView] = useState(
+        initialTableState.filters.view || (canAdd ? 'sent' : canViewAll ? 'all' : 'received'),
+    )
     const [fromDate, setFromDate] = useState(initialTableState.filters.fromDate || '')
     const [toDate, setToDate] = useState(initialTableState.filters.toDate || '')
     const [statusFilter, setStatusFilter] = useState(initialTableState.filters.status || '')
     const [search, setSearch] = useState(initialTableState.query)
     const [page, setPage] = useState(initialTableState.page)
     const [pageSize, setPageSize] = useState(initialTableState.pageSize)
+    const [reloadKey, setReloadKey] = useState(0)
+    const [revision, setRevision] = useState(0)
+    const [hydrateStatus, setHydrateStatus] = useState({ key: -1, status: 'idle' })
 
-    const sentEscalations = useMemo(
-        () => getSentEscalations(effectiveRoleKey || roleKey, currentUser),
-        [effectiveRoleKey, roleKey, currentUser],
-    )
-    const receivedEscalations = useMemo(
-        () => getReceivedEscalations(effectiveRoleKey || roleKey, currentUser),
-        [effectiveRoleKey, roleKey, currentUser],
-    )
-    const activeList = listView === 'received' ? receivedEscalations : sentEscalations
+    useEffect(() => {
+        if (!apiMode) return undefined
+        let cancelled = false
+        hydrateEscalationsFromApi({ includeAll: canViewAll })
+            .then((ok) => {
+                if (cancelled) return
+                setHydrateStatus({ key: reloadKey, status: ok ? 'ready' : 'error' })
+                setRevision((r) => r + 1)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [apiMode, canViewAll, reloadKey])
+
+    useEffect(() => {
+        const refresh = () => setRevision((r) => r + 1)
+        window.addEventListener(ESCALATIONS_UPDATED_EVENT, refresh)
+        return () => window.removeEventListener(ESCALATIONS_UPDATED_EVENT, refresh)
+    }, [])
+
+    const current = hydrateStatus.key === reloadKey
+    const loading = apiMode && (!current || hydrateStatus.status === 'loading')
+
+    const sentEscalations = useMemo(() => {
+        void revision
+        return getSentEscalations(resolvedRoleKey, currentUser)
+    }, [resolvedRoleKey, currentUser, revision])
+
+    const receivedEscalations = useMemo(() => {
+        void revision
+        return getReceivedEscalations(resolvedRoleKey, currentUser)
+    }, [resolvedRoleKey, currentUser, revision])
+
+    const allCampusEscalations = useMemo(() => {
+        void revision
+        return canViewAll ? getAllEscalations() : []
+    }, [canViewAll, revision])
+
+    const activeList = listView === 'all' && canViewAll
+        ? allCampusEscalations
+        : listView === 'received'
+            ? receivedEscalations
+            : sentEscalations
 
     const filtered = useMemo(() => {
         const query = search.trim().toLowerCase()
@@ -57,10 +106,11 @@ const EscalationListPage = ({ roleKey }) => {
             if (from && itemDate < from) return false
             if (to && itemDate > to) return false
             if (!query) return true
-            return [item.id, item.escalatedBy, item.description, item.escalatedTo, item.escalatedToUserName]
+            return [item.id, item.escalationId, item.escalatedBy, item.description, item.escalatedTo, item.escalatedToUserName]
                 .some((value) => String(value || '').toLowerCase().includes(query))
         })
     }, [activeList, fromDate, search, statusFilter, toDate])
+
     const pagination = paginateRows(filtered, { page, pageSize })
 
     useEffect(() => {
@@ -89,7 +139,7 @@ const EscalationListPage = ({ roleKey }) => {
     }
 
     const columns = [
-        { key: 'id', label: 'Escalation ID', required: true, render: (item) => <span className='font-semibold text-[var(--erp-ink)]'>{item.id}</span> },
+        { key: 'id', label: 'Escalation ID', required: true, render: (item) => <span className='font-semibold text-[var(--erp-ink)]'>{item.escalationId || item.id}</span> },
         { key: 'escalatedBy', label: 'Raised by', render: (item) => <span><span className='block font-medium text-[var(--erp-ink)]'>{item.escalatedBy}</span><span className='text-xs text-[var(--erp-muted)]'>{item.escalatedByRole}</span></span> },
         { key: 'escalatedTo', label: 'Owner', render: formatEscalatedToDisplay },
         { key: 'description', label: 'Issue', render: (item) => <span className='line-clamp-2 max-w-sm'>{item.description}</span> },
@@ -108,9 +158,9 @@ const EscalationListPage = ({ roleKey }) => {
     return (
         <section className='space-y-5'>
             <PageHeader
-                title={listView === 'received' ? 'Received Issues & Escalations' : 'Report Issue / Escalation'}
+                title={listView === 'all' ? 'Campus Escalations Monitor' : listView === 'received' ? 'Received Issues & Escalations' : 'Report Issue / Escalation'}
                 description={`Routing: ${roleConfig.hierarchyLabel || 'Not configured'}`}
-                context={`${activeList.length} total · ${filtered.length} matching`}
+                context={loading ? 'Loading escalations from server…' : `${activeList.length} total · ${filtered.length} matching`}
                 actions={canAdd && listView === 'sent' ? (
                     <NavLink to={`${roleConfig.routeBase}/add-escalation`} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'>
                         <Plus aria-hidden='true' size={16} /> Report Issue / Escalate
@@ -119,14 +169,17 @@ const EscalationListPage = ({ roleKey }) => {
             />
 
             <IntegrationNotice
-                state='demo'
-                title='Browser-stored escalation queue'
-                description='Ownership and SLA are calculated in the UI. Notification delivery, evidence storage, audit retention and reopen routing require the backend service.'
+                state={apiMode ? 'live' : 'demo'}
+                title={apiMode ? 'Live Escalation Queue & 24-Hour SLA Clock' : 'Browser-stored escalation queue'}
+                description={apiMode
+                    ? 'Escalations, 24h auto-escalation sweeps, notifications, and audit trails are persisted in PostgreSQL.'
+                    : 'Ownership and SLA are calculated in the UI when signed out.'}
             />
 
             <div className='inline-flex rounded-lg border border-[var(--erp-line-strong)] bg-white p-1' role='tablist' aria-label='Escalation queue'>
-                {canAdd && <button type='button' role='tab' aria-selected={listView === 'sent'} onClick={() => switchView('sent')} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${listView === 'sent' ? 'bg-[var(--erp-ink)] text-white' : 'text-[var(--erp-slate)]'}`}>Sent ({sentEscalations.length})</button>}
-                <button type='button' role='tab' aria-selected={listView === 'received'} onClick={() => switchView('received')} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${listView === 'received' ? 'bg-[var(--erp-ink)] text-white' : 'text-[var(--erp-slate)]'}`}>Received ({receivedEscalations.length})</button>
+                {canAdd && <button type='button' role='tab' aria-selected={listView === 'sent'} onClick={() => switchView('sent')} className={`min-h-9 rounded-md px-3 text-sm font-semibold cursor-pointer ${listView === 'sent' ? 'bg-[var(--erp-ink)] text-white' : 'text-[var(--erp-slate)]'}`}>Sent ({sentEscalations.length})</button>}
+                <button type='button' role='tab' aria-selected={listView === 'received'} onClick={() => switchView('received')} className={`min-h-9 rounded-md px-3 text-sm font-semibold cursor-pointer ${listView === 'received' ? 'bg-[var(--erp-ink)] text-white' : 'text-[var(--erp-slate)]'}`}>Received ({receivedEscalations.length})</button>
+                {canViewAll && <button type='button' role='tab' aria-selected={listView === 'all'} onClick={() => switchView('all')} className={`min-h-9 rounded-md px-3 text-sm font-semibold cursor-pointer ${listView === 'all' ? 'bg-[var(--erp-ink)] text-white' : 'text-[var(--erp-slate)]'}`}>All Campus ({allCampusEscalations.length})</button>}
             </div>
 
             <div className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white'>
@@ -153,20 +206,32 @@ const EscalationListPage = ({ roleKey }) => {
                         </>
                     )}
                     actions={(
-                        <button type='button' disabled title='Export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'>
-                            <Download aria-hidden='true' size={16} /> Export unavailable
-                        </button>
+                        <div className='flex items-center gap-2'>
+                            {apiMode && (
+                                <button
+                                    type='button'
+                                    onClick={() => setReloadKey((k) => k + 1)}
+                                    disabled={loading}
+                                    className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-3 text-sm font-semibold text-[var(--erp-ink)] cursor-pointer disabled:opacity-60'
+                                >
+                                    <RefreshCw aria-hidden='true' size={15} className={loading ? 'animate-spin' : ''} /> Refresh
+                                </button>
+                            )}
+                            <button type='button' disabled title='Export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'>
+                                <Download aria-hidden='true' size={16} /> Export unavailable
+                            </button>
+                        </div>
                     )}
                 />
                 <DataTable
-                    caption={listView === 'received' ? 'Received escalations' : 'Sent escalations'}
+                    caption={listView === 'all' ? 'All campus escalations' : listView === 'received' ? 'Received escalations' : 'Sent escalations'}
                     rows={pagination.rows}
                     columns={columns}
                     rowKey='id'
-                    emptyTitle='No escalations found'
-                    emptyDescription='No escalations match this queue and filter combination.'
+                    emptyTitle={loading ? 'Loading escalations…' : 'No escalations found'}
+                    emptyDescription={loading ? 'Fetching escalations from PostgreSQL.' : 'No escalations match this queue and filter combination.'}
                     renderActions={(item) => (
-                        <NavLink to={`${roleConfig.routeBase}/view/${item.id}`} className='inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--erp-line-strong)] px-3 text-xs font-semibold text-[var(--erp-ink)]'>
+                        <NavLink to={`${roleConfig.routeBase}/view/${encodeURIComponent(item.id)}`} className='inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--erp-line-strong)] px-3 text-xs font-semibold text-[var(--erp-ink)]'>
                             Review <ArrowUpRight aria-hidden='true' size={14} />
                         </NavLink>
                     )}
@@ -178,4 +243,3 @@ const EscalationListPage = ({ roleKey }) => {
 }
 
 export default EscalationListPage
-

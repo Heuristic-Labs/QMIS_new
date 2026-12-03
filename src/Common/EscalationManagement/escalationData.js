@@ -241,12 +241,18 @@ const emitEscalationsUpdated = () => {
     }
 }
 
-export const hydrateEscalationsFromApi = async () => {
+export const hydrateEscalationsFromApi = async ({ includeAll = false } = {}) => {
     if (!canUseEscalationsApi()) return false
     try {
-        const [mine, received] = await Promise.all([listEscalationsApi('mine'), listEscalationsApi('received')])
+        const requests = [listEscalationsApi('mine'), listEscalationsApi('received')]
+        if (includeAll) {
+            requests.push(listEscalationsApi('all').catch(() => []))
+        }
+        const results = await Promise.all(requests)
         const merged = new Map()
-        ;[...mine, ...received].forEach((item) => merged.set(item.id, mapApiEscalation(item)))
+        results.flat().forEach((item) => {
+            if (item?.id) merged.set(item.id, mapApiEscalation(item))
+        })
         saveAllEscalations([...merged.values()])
         purgeBrowserEscalationCopy()
         emitEscalationsUpdated()

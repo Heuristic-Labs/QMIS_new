@@ -161,6 +161,49 @@ def test_coordinator_without_band_sees_nothing_then_only_band(client):
     assert _ids(client, TT, coord) == {"TT-5A"}
 
 
+def test_coordinator_new_timetable_gets_free_id_when_proposed_id_is_hidden(client):
+    """A coordinator cannot list other bands, so the form can propose an id a hidden timetable owns.
+
+    The hidden timetable must stay untouched, and the new in-band timetable takes the next free id.
+    """
+    w = _world(client)
+    _ok(client.put(TT, headers=w["principal"], json=[_tt("CTT001", "Grade 8", "A"), _tt("CTT002", "Grade 8", "A")]))
+    coord = _h(client, "coordinator")
+    assert _ids(client, TT, coord) == set()
+
+    saved = _ok(client.put(TT, headers=coord, json=[_tt("CTT001", "Grade 5", "A", term="Term 1")]))
+    created = [row for row in saved if row.get("className") == "Grade 5"]
+    assert len(created) == 1
+    assert created[0]["id"] == "CTT003"
+    assert created[0]["approvalStatus"] == "Pending"
+
+    rows = {row["id"]: row for row in _ok(client.get(TT, headers=w["principal"]))}
+    assert set(rows) == {"CTT001", "CTT002", "CTT003"}
+    assert rows["CTT001"]["className"] == "Grade 8" and rows["CTT001"]["approvalStatus"] == "Approved"
+    assert _ids(client, TT, coord) == {"CTT003"}
+
+    # A timetable outside the band is still refused, and never overwrites the hidden record.
+    refused = client.put(TT, headers=coord, json=[created[0], _tt("CTT001", "Grade 8", "A")])
+    assert refused.status_code == 403
+    assert {r["id"]: r["className"] for r in _ok(client.get(TT, headers=w["principal"]))}["CTT001"] == "Grade 8"
+
+
+def test_coordinator_save_keeps_unchanged_approved_timetables_published(client):
+    w = _world(client)
+    _ok(client.put(TT, headers=w["principal"], json=[_tt("CTT010", "Grade 5", "A", term="Term 1")]))
+    coord = _h(client, "coordinator")
+    visible = _ok(client.get(TT, headers=coord))
+    assert [r["id"] for r in visible] == ["CTT010"]
+
+    saved = _ok(client.put(TT, headers=coord, json=[*visible, _tt("CTT011", "Grade 5", "B", term="Term 1")]))
+    status = {r["id"]: r["approvalStatus"] for r in saved}
+    assert status == {"CTT010": "Approved", "CTT011": "Pending"}
+
+    edited = [{**r, "term": "Term 2"} if r["id"] == "CTT010" else r for r in saved]
+    again = _ok(client.put(TT, headers=coord, json=edited))
+    assert {r["id"]: r["approvalStatus"] for r in again}["CTT010"] == "Pending"
+
+
 def test_teacher_does_not_receive_other_peoples_change_requests(client):
     w = _world(client)
     _ok(client.put(TCR, headers=w["principal"], json=[

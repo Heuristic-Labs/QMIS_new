@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import DatePicker from 'react-datepicker'
@@ -7,7 +7,7 @@ import { Calendar, ChevronLeft, ChevronRight, Download, EllipsisIcon, Plus } fro
 import mo_user from '../../../assets/images/no-profile.png'
 import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
-import { useAuth } from '../../../Context/AuthContext'
+import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
 import {
     FINAL_STATUSES,
@@ -17,6 +17,7 @@ import {
     finalStatusBadgeColor,
     formatOutTimeForDisplay,
     getHostelGatePasses,
+    hydrateHostelGatePassesFromApi,
 } from './hostelGatePassData'
 
 const HostelGatePassList = () => {
@@ -29,6 +30,18 @@ const HostelGatePassList = () => {
     const [entriesPerPage, setEntriesPerPage] = useState(10)
     const [exportModal, setExportModal] = useState(false)
     const [records, setRecords] = useState(() => getHostelGatePasses())
+
+    useEffect(() => {
+        let cancelled = false
+        hydrateHostelGatePassesFromApi()
+            .then(() => {
+                if (!cancelled) setRecords(getHostelGatePasses())
+            })
+            .catch(() => {
+                if (!cancelled) setRecords(getHostelGatePasses())
+            })
+        return () => { cancelled = true }
+    }, [])
 
     const refresh = () => setRecords(getHostelGatePasses())
 

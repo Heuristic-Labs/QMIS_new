@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.deps import require_permission
+from app.deps import require_any, require_permission
 from app.models import User
 from app.services import exams as svc
 from app.services import report_cards
@@ -180,7 +180,7 @@ def set_weightage_route(
     body: WeightageIn,
     class_name: str = Query(alias="className"),
     db: Session = Depends(get_db),
-    user: User = Depends(require_permission("exams.configure")),
+    user: User = Depends(require_any("exams.write", "exams.configure")),
 ) -> dict:
     return svc.set_weightage(db, user, class_name, [w.model_dump() for w in body.weights])
 

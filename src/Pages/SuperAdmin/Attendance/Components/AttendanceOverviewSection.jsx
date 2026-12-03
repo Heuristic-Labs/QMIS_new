@@ -8,20 +8,23 @@ const CHART_COLORS = {
     absent: '#FF0000',
 }
 
-const StatCard = ({ title, value, description, icon: Icon, color }) => (
-    <div className='bg-white rounded-2xl shadow-md p-5'>
-        <div className='flex items-start justify-between gap-4'>
-            <div>
-                <p className='text-sm font-medium text-[#808080]'>{title}</p>
-                <p className='text-3xl font-bold text-[#0C1E5B] mt-2'>{value}</p>
+const StatCard = ({ title, value, description, icon, color }) => {
+    const IconTag = icon
+    return (
+        <div className='bg-white rounded-2xl shadow-md p-5'>
+            <div className='flex items-start justify-between gap-4'>
+                <div>
+                    <p className='text-sm font-medium text-[#808080]'>{title}</p>
+                    <p className='text-3xl font-bold text-[#0C1E5B] mt-2'>{value}</p>
+                </div>
+                <span className={`flex size-11 items-center justify-center rounded-xl ${color}`}>
+                    <IconTag size={22} />
+                </span>
             </div>
-            <span className={`flex size-11 items-center justify-center rounded-xl ${color}`}>
-                <Icon size={22} />
-            </span>
+            {description && <p className='text-sm text-[#667085] mt-4'>{description}</p>}
         </div>
-        {description && <p className='text-sm text-[#667085] mt-4'>{description}</p>}
-    </div>
-)
+    )
+}
 
 const Panel = ({ title, children }) => (
     <div className='bg-white rounded-2xl shadow-md p-4 h-full'>
@@ -30,11 +33,21 @@ const Panel = ({ title, children }) => (
     </div>
 )
 
-const AttendanceOverviewSection = ({ records, groupKey, groupChartTitle, weeklyTrendLabel }) => {
+const isPresentLike = (status) => /^(present|late)$/i.test(String(status || '').trim())
+const isAbsentLike = (status) => /^absent$/i.test(String(status || '').trim())
+
+const AttendanceOverviewSection = ({
+    records,
+    groupKey,
+    groupChartTitle,
+    weeklyTrendLabel,
+    weeklyTrend = null,
+    isLive = false,
+}) => {
     const summary = useMemo(() => {
         const total = records.length
-        const present = records.filter((record) => record.status === 'Present').length
-        const absent = records.filter((record) => record.status === 'Absent').length
+        const present = records.filter((record) => isPresentLike(record.status)).length
+        const absent = records.filter((record) => isAbsentLike(record.status)).length
         const attendanceRate = total ? Math.round((present / total) * 100) : 0
         return { total, present, absent, attendanceRate }
     }, [records])
@@ -68,7 +81,7 @@ const AttendanceOverviewSection = ({ records, groupKey, groupChartTitle, weeklyT
                 acc[key] = { total: 0, present: 0 }
             }
             acc[key].total += 1
-            if (record.status === 'Present') acc[key].present += 1
+            if (isPresentLike(record.status)) acc[key].present += 1
             return acc
         }, {})
 
@@ -120,16 +133,36 @@ const AttendanceOverviewSection = ({ records, groupKey, groupChartTitle, weeklyT
         }
     }, [records, groupKey])
 
+    const hasRealTrend = Boolean(weeklyTrend && Array.isArray(weeklyTrend.labels) && weeklyTrend.labels.length > 0)
+    const hasTrendPoints = hasRealTrend && weeklyTrend.rates.some((v) => v != null)
+
     const weeklyTrendOption = useMemo(() => {
-        const base = summary.attendanceRate || 85
-        const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-        const values = labels.map((_, index) => {
-            const offset = [2, -1, 3, 0, -2, 1][index]
-            return Math.min(100, Math.max(60, base + offset))
-        })
+        let labels = []
+        let values = []
+        if (hasRealTrend) {
+            labels = weeklyTrend.labels
+            values = weeklyTrend.rates
+        } else if (isLive) {
+            labels = []
+            values = []
+        } else {
+            const base = summary.attendanceRate || 85
+            labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+            values = labels.map((_, index) => {
+                const offset = [2, -1, 3, 0, -2, 1][index]
+                return Math.min(100, Math.max(60, base + offset))
+            })
+        }
 
         return {
-            tooltip: { trigger: 'axis', formatter: '{b}: {c}%' },
+            tooltip: {
+                trigger: 'axis',
+                formatter: (params) => {
+                    const p = Array.isArray(params) ? params[0] : params
+                    if (!p || p.value == null) return `${p?.name ?? ''}: No records`
+                    return `${p.name}: ${p.value}%`
+                },
+            },
             grid: { left: 48, right: 24, top: 24, bottom: 32 },
             xAxis: {
                 type: 'category',
@@ -139,7 +172,7 @@ const AttendanceOverviewSection = ({ records, groupKey, groupChartTitle, weeklyT
             },
             yAxis: {
                 type: 'value',
-                min: 60,
+                min: 0,
                 max: 100,
                 axisLabel: { color: '#667085', fontSize: 11, formatter: '{value}%' },
                 splitLine: { lineStyle: { color: '#F2F4F7' } },
@@ -148,13 +181,14 @@ const AttendanceOverviewSection = ({ records, groupKey, groupChartTitle, weeklyT
                 name: weeklyTrendLabel,
                 type: 'line',
                 smooth: true,
+                connectNulls: false,
                 data: values,
                 areaStyle: { color: 'rgba(81, 93, 239, 0.12)' },
                 lineStyle: { color: CHART_COLORS.primary, width: 2 },
                 itemStyle: { color: CHART_COLORS.primary },
             }],
         }
-    }, [summary.attendanceRate, weeklyTrendLabel])
+    }, [hasRealTrend, weeklyTrend, isLive, summary.attendanceRate, weeklyTrendLabel])
 
     return (
         <div className='space-y-6'>
@@ -169,14 +203,14 @@ const AttendanceOverviewSection = ({ records, groupKey, groupChartTitle, weeklyT
                 <StatCard
                     title='Present'
                     value={summary.present}
-                    description='Marked present today'
+                    description='Marked present / late'
                     icon={UserCheck}
                     color='bg-[#4CAF50]/10 text-[#4CAF50]'
                 />
                 <StatCard
                     title='Absent'
                     value={summary.absent}
-                    description='Marked absent today'
+                    description='Marked absent'
                     icon={UserX}
                     color='bg-[#FF0000]/10 text-[#FF0000]'
                 />
@@ -199,7 +233,13 @@ const AttendanceOverviewSection = ({ records, groupKey, groupChartTitle, weeklyT
             </div>
 
             <Panel title='Weekly Attendance Trend'>
-                <ReactECharts option={weeklyTrendOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+                {isLive && !hasTrendPoints ? (
+                    <div className='h-[280px] flex items-center justify-center text-sm text-[#667085]'>
+                        No daily attendance records marked in the last 7 days.
+                    </div>
+                ) : (
+                    <ReactECharts option={weeklyTrendOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+                )}
             </Panel>
         </div>
     )

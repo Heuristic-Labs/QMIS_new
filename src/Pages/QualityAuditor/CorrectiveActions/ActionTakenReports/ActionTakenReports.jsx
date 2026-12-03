@@ -5,7 +5,7 @@ import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download, EllipsisIcon } from 'lucide-react'
 import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
-import { getAtrRecords, hydrateFromApi, upsertCapaRecord, DEPARTMENTS, ATR_STATUSES, statusBadgeColor } from './atrData'
+import { getAtrRecords, hydrateFromApi, upsertCapaRecord, decideAtrReport, DEPARTMENTS, ATR_STATUSES, statusBadgeColor } from './atrData'
 
 const ActionTakenReports = () => {
     const location = useLocation()
@@ -15,6 +15,8 @@ const ActionTakenReports = () => {
     const [exportModal, setExportModal] = useState(false)
     const [atrError, setAtrError] = useState('')
     const [atrSaving, setAtrSaving] = useState(false)
+    const [decisionId, setDecisionId] = useState('')
+    const [decisionRemark, setDecisionRemark] = useState('')
 
     const recordAtr = async (event) => {
         event.preventDefault()
@@ -55,7 +57,32 @@ const ActionTakenReports = () => {
         <section>
             <form onSubmit={recordAtr} className='bg-white rounded-2xl shadow-md p-4 mb-4 grid md:grid-cols-4 gap-3'>
                 <h2 className='md:col-span-4 text-lg font-medium'>Record action taken report</h2>
-                <p className='md:col-span-4 text-sm text-[#667085]'>Stored on the quality ATR collection as Submitted. Accept and decline are not available.</p>
+                <p className='md:col-span-4 text-sm text-[#667085]'>Decline with an empty remark stays on this page and is not saved. A remark sets Rejected and stays Rejected after refresh.</p>
+                <select value={decisionId} onChange={(event) => setDecisionId(event.target.value)} className='border rounded-md px-2 py-2 text-sm'>
+                    <option value=''>Submitted report</option>
+                    {records.filter((row) => row.status === 'Submitted').map((row) => (
+                        <option key={row.id} value={row.id}>{row.atrNumber} · {row.observationId}</option>
+                    ))}
+                </select>
+                <input value={decisionRemark} onChange={(event) => setDecisionRemark(event.target.value)} placeholder='Decision remark' className='border rounded-md px-2 py-2 text-sm md:col-span-2' />
+                <div className='flex gap-2'>
+                    <button type='button' className='bg-[#4CAF50] text-white text-sm rounded-md px-3 cursor-pointer' onClick={async () => {
+                        const result = await decideAtrReport(decisionId, { decision: 'accept', remark: decisionRemark })
+                        if (!result.success) { setAtrError(result.message); return }
+                        setAtrError('')
+                        setDecisionRemark('')
+                        setDecisionId('')
+                        setRecords(getAtrRecords())
+                    }}>Accept</button>
+                    <button type='button' className='bg-[#FF0000] text-white text-sm rounded-md px-3 cursor-pointer' onClick={async () => {
+                        const result = await decideAtrReport(decisionId, { decision: 'decline', remark: decisionRemark })
+                        if (!result.success) { setAtrError(result.message); return }
+                        setAtrError('')
+                        setDecisionRemark('')
+                        setDecisionId('')
+                        setRecords(getAtrRecords())
+                    }}>Decline</button>
+                </div>
                 {atrError && <p role='alert' className='md:col-span-4 text-sm text-[#FF0000]'>{atrError}</p>}
                 <input name='observationId' placeholder='Observation id' className='border rounded-md px-2 py-2 text-sm' />
                 <input name='auditNumber' placeholder='Audit number' className='border rounded-md px-2 py-2 text-sm' />
@@ -150,6 +177,7 @@ const ActionTakenReports = () => {
                                 <th className='px-2 py-3.5 text-[#0C1E5B] font-medium uppercase'>Status</th>
                                 <th className='px-2 py-3.5 text-[#0C1E5B] font-medium uppercase'>Submitted By</th>
                                 <th className='px-2 py-3.5 text-[#0C1E5B] font-medium uppercase'>Submitted On</th>
+                                <th className='px-2 py-3.5 text-[#0C1E5B] font-medium uppercase'>Decision</th>
                                 <th className='px-2 py-3.5 text-[#0C1E5B] font-medium uppercase rounded-e-lg'>Action</th>
                             </tr>
                         </thead>
@@ -171,6 +199,10 @@ const ActionTakenReports = () => {
                                     <td className='px-2 py-4 whitespace-nowrap'>
                                         {record.submittedOn}
                                         <span className='block text-xs text-[#808080]'>{record.submittedOnTime}</span>
+                                    </td>
+                                    <td className='px-2 py-4 whitespace-nowrap'>
+                                        {record.decisionRemark || record.verification?.superAdminRemarks || '—'}
+                                        <span className='block text-xs text-[#808080]'>{record.serverUpdatedAt || ''}</span>
                                     </td>
                                     <td className='px-2 py-4 text-center rounded-e-lg'>
                                         <Dropdown buttonContent={<EllipsisIcon size={16} className='text-black' />}>

@@ -79,6 +79,7 @@ import AdminEmployeeDatabaseList from '../Pages/Admin/UserManagement/EmployeeDat
 import AdminViewEmployeeDatabase from '../Pages/Admin/UserManagement/EmployeeDatabase/ViewEmployee'
 import UserCreationPage from '../Pages/Admin/RBAC/UserCreationPage'
 import CreateUserPage from '../Pages/Admin/RBAC/CreateUserPage'
+import EditUserPage from '../Pages/Admin/RBAC/EditUserPage'
 import RolesPage from '../Pages/Admin/RBAC/RolesPage'
 import Dashboard from '../Pages/Admin/Dashboard/Dashboard'
 import TeacherAllocationList from '../Pages/Principal/TeacherAllocation/TeacherAllocationList'
@@ -254,6 +255,7 @@ const AdminRoutes = () => {
             {/* RBAC */}
             <Route path='/admin/rbac/user-creation' element={<UserCreationPage />} />
             <Route path='/admin/rbac/user-creation/add' element={<CreateUserPage />} />
+            <Route path='/admin/rbac/user-creation/edit/:id' element={<EditUserPage />} />
             <Route path='/admin/rbac/roles' element={<RolesPage />} />
             <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
         </ReactRoutes>

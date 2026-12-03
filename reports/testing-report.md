@@ -1,6 +1,80 @@
 # Testing report
 
-## Latest run (2 December 2026, student attendance and route tests)
+## Latest run (3 December 2026, evening, C3 and C6 second pass)
+
+| Check | Result |
+|---|---|
+| Focused backend | `python -m pytest tests/test_timetable_allocation_extended.py tests/test_academic_access_phase3a.py tests/test_academics_collections.py tests/test_academic_access_phase2.py -q -W ignore::DeprecationWarning -p no:cacheprovider`: 79 passed, 0 failed (before the last test was added). Then the coordinator tests alone: 5 passed |
+| New tests | `test_coordinator_new_timetable_gets_free_id_when_proposed_id_is_hidden` and `test_coordinator_save_keeps_unchanged_approved_timetables_published` |
+| Frontend | `npm test` 393 passed, 0 failed. `eslint` on `classTimetableData.js` clean. `vite build` passed |
+| Not rerun | Full backend suite (baseline from the earlier run: 987 passed, 75 failed, 6 errors, 38 skipped) |
+| C1 (coordinator save) | FAIL found in the browser, then fixed and saved: the form proposed hidden id `CTT001` and the server refused with 403. Now the server assigns the next free id. A second defect (any coordinator save reset other timetables to Pending) is also fixed. Live check: `CTT005` saved as Pending, `CTT003` and `CTT004` stayed Approved, `CTT001` and `CTT002` unchanged. The API was restarted to load the fix |
+| Password reset via OTP | API MISSING. The OTP endpoints only issue a sign-in session, and `change-password` needs the current password. Passwords were not changed. Audit log shows one `OTP_CHALLENGE` and one `OTP_VERIFIED` per account (17:52) and no new `PASSWORD_CHANGED` |
+| Login and link | Student and parent OTP sessions: `/auth/me` 200, roles student and parent, `must_change_password` false. `GET /parents/me/children` returns `ADM-0010` (Grade 6 A, roll 2, placed). DB: `students.parent_user_id` of `ADM-0010` is the parent account. Password login not tested |
+| C3 | PASS. API as student and parent: only `CTT004` (Approved). Pending `CTT005` and the blank-class rows are not returned. Browser, fresh load: student and parent pages show the one Monday English period, Tuesday empty. DB: `CTT004` Approved, `CTT005` Pending |
+| C6 | PASS. API as student and parent: `GET /exams` returns `UAT 2 Dec English` (Grade 6, approved). Browser, fresh load: both exam schedule pages list it, Grade 6 - A, 2026-12-02. Exam ID and Teacher Name columns are blank (not fixed) |
+| Stopped | After C3 and C6, before D1–D6, as requested |
+
+
+## Latest run (3 December 2026, academic backend suite and test-data check)
+
+| Check | Result |
+|---|---|
+| Command | `python -m pytest tests/ -q -W ignore::DeprecationWarning -p no:cacheprovider` from `backend` |
+| Full suite (rerun after the fee rounding fix) | 987 passed, 75 failed, 6 errors, 38 skipped (680.81 s). The fee tests and `test_academic_privacy.py::test_attendance_calendar_scoping` pass. The remaining 75 failures and 6 errors are the pre-existing ones below. No unrelated test was changed |
+| Attendance and academic files, before the fix | 8 files (`test_attendance.py`, `test_attendance_sync.py`, `test_attendance_audit.py`, `test_academic_privacy.py`, `test_academic_access_phase2.py`, `test_academic_phase4.py`, `test_parent_portal_apis.py`, `test_student_portal_apis.py`): 88 passed, 2 failed |
+| Attendance and academic files, after the fix | 6 files (privacy, attendance, attendance sync, access phase 2, parent, student): 67 passed, 1 failed (the pre-existing static check below) |
+| Fixed this run | `test_academic_privacy.py::test_attendance_calendar_scoping` compared the whole calendar to `{date: code}`. The `|fn` and `|an` session keys added on 3 Dec broke that equality. The test now compares day codes, and separately checks the session values. Scoping and 404/403 checks are unchanged |
+| Pre-existing failures (also fail at `HEAD`) | 82 failing tests across 16 files, all failing or erroring in the `HEAD` snapshot too. Most are source-text checks of files this session did not change. Examples: `ClassAttendance.jsx` (an unrouted legacy page), `AuthContext` routes, file-upload fields, CCTV home path, staff roster loader (missing `_import_staff_to_hr_seed`) |
+| Node/jiti harness | Six `ERROR`s in `test_frontend_fixes_static.py` (add-request tests) fail at setup because jiti cannot load `apiClient.js` with `import.meta`. The same errors occur at `HEAD` once `node_modules` is present. Not caused by this session |
+| Fee instalment rounding | Fixed. `splitEqual` in `feePaymentSchedule.js` now returns whole rupees, with the remainder spread across the first instalments (`10000` over 3 gives `3334, 3333, 3333`). Approved by the user. The three fee tests pass (3 passed), and the full suite rerun above includes this change |
+| Fixed by this session's code | Three student timetable tests that fail at `HEAD` now pass |
+| Browser (3 Dec walks, with read-only PostgreSQL checks) | C3 partial (Approved timetable shows for `ADM-0010` and parent; no Pending Grade 6 A row existed). C6 pass. C7 pass. D1, D3, D4, D5, D6 pass: batch v1 (ADM-0010 85, ADM-0008 45), approvals at coordinator, principal, director, then correction v2 (ADM-0010 95) through principal and director, with v1 unchanged. D2 partial: approval recorded, denied-batch freeze not walked. F8 pass: principal promotion kept after reload, coordinator promote returns 403 and the screen redirects. H5 pass: `ATR-PA-2026-002` Approved with remark after reload. H6 pass: empty-remark decline refused and not saved, then `ATR-QA-2026-002` Rejected with remark after reload. VERIFY rows `ATR-PA-2026-001` and `ATR-QA-2026-001` unchanged |
+| Findings from the walks | The ATR pages save the decision through the whole-collection PUT, so no `reviewDecision` stamp is written and the time shown is the collection save time (the untouched row shows the same time). The mark approval cards show `0 students` for a batch with 2 entries. Neither was changed. The sheet coordinator accounts have no grade band row, so their queue is empty by design |
+| Browser blockers | `ADM-0008` (Grade 6 roll 1) and `ADM-0009` (now LKG): their student and parent passwords were never saved, and admin reset is staff-only, so those two cannot sign in. `ADM-0002` has no endpoint to add a login to an enrolled student (API MISSING, approved as a report), so E2 and E3 stay API MISSING |
+| Not run | Frontend `npm test` and production build |
+
+## Earlier run (3 December 2026, UAT fail fixes)
+
+| Check | Result |
+|---|---|
+| `python -m pytest` weightage, timetable permission, and timetable static checks | 5 passed, 0 failed |
+| Not run | Full `python -m pytest tests/ -q`, browser retest of the UAT packs |
+| Previous browser result | 2 December packs 3–6: timetable, marks, student attendance, fees, outing, and teacher leave failed as recorded below |
+
+## Earlier run (2 December 2026, UAT packs 3 to 6)
+
+| Check | Result |
+|---|---|
+| Browser, port 5175 | Pack 3: 2 pass, 5 fail. Pack 4: 0 pass, 6 fail. Pack 5: 3 pass, 2 fail. F1 fail. F2 pass. F3 pass. F4 fail. F5 fail. F6–S4 not walked |
+| Attendance API | Grade 5 A, 2026-12-02. `ADM-0002` morning Present, afternoon Absent, day status Half Day. `ADM-0001` Present for both sessions |
+| Not run | Backend pytest, `npm test` |
+| Previous automated result | Still the student-attendance run: 7 passed, 0 failed |
+
+## Earlier run (2 December 2026, UAT pack 2)
+
+| Check | Result |
+|---|---|
+| Browser, port 5175 | B1–B7 passed. `ADM-0006` placed Grade 6 A roll 1. `ADM-0007` Grade 11 stays pending. `ADM-0002` placed Grade 5 A roll 2. Teacher allocation page is unavailable. Grade band stays 1–10. `EMP-QMIS-002` is class teacher of Grade 6 A, English; a duplicate mapping is refused |
+| Not run | Backend pytest, `npm test` |
+| Previous automated result | Still the student-attendance run: 7 passed, 0 failed |
+
+## Earlier run (2 December 2026, UAT pack 1)
+
+| Check | Result |
+|---|---|
+| Browser, port 5175 | A1–A8 passed. `AE-0006` converted to `ADM-0006`. Enrol refused until the Account Head waiver, then the student was created with placement pending |
+| Not run | Backend pytest, `npm test` |
+
+## Earlier run (2 December 2026, UAT script)
+
+| Check | Result |
+|---|---|
+| Deliverable | `docs/UAT_SCHOOL_LIFECYCLE.md` written. Results are blank until the cases are walked |
+| Not run | Backend pytest, `npm test`, browser execution of the UAT script |
+| Previous automated result | Still the student-attendance run below: 7 passed, 0 failed |
+
+## Earlier run (2 December 2026, student attendance and route tests)
 
 | Check | Result |
 |---|---|

@@ -4,6 +4,8 @@ import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar } from 'lucide-react'
 import { toast } from 'react-toastify'
+import { IntegrationNotice } from '../../../Common/ui'
+import { isApiAuthEnabled } from '../../../services/apiClient'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
 import { useTeacherRoster } from '../../Principal/TeacherAllocation/useTeacherRoster'
 import {
@@ -16,6 +18,7 @@ import {
 
 const AddExamDetails = () => {
     const navigate = useNavigate()
+    const apiMode = isApiAuthEnabled()
     const [examName, setExamName] = useState('')
     useClassCatalogVersion()
     useTeacherRoster()
@@ -29,6 +32,10 @@ const AddExamDetails = () => {
 
     const handleSave = (e) => {
         e.preventDefault()
+        if (apiMode) {
+            toast.error('Exam schedules are managed through Principal > Examination Timetable (/api/v1/exams).')
+            return
+        }
         if (!examName.trim()) {
             toast.error('Exam name is required.')
             return
@@ -60,7 +67,15 @@ const AddExamDetails = () => {
     }
 
     return (
-        <section>
+        <section className='space-y-4'>
+            {apiMode ? (
+                <IntegrationNotice
+                    state='disconnected'
+                    title='Exam scheduling is owned by Principal > Examination Timetable'
+                    description='Admin Exam Details shows live schedules from /api/v1/exams. Creating or publishing examination schedules is performed by the Principal role rather than saving locally in Admin.'
+                />
+            ) : null}
+
             <form onSubmit={handleSave}>
                 <div className='bg-white rounded-2xl shadow-md p-4'>
                     <h2 className='text-xl font-semibold text-black'>Exam Details Information</h2>
@@ -75,7 +90,8 @@ const AddExamDetails = () => {
                                 onChange={(e) => setExamName(e.target.value)}
                                 placeholder='e.g. Mid Term Assessment'
                                 required
-                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full'
+                                disabled={apiMode}
+                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full disabled:bg-slate-50'
                             />
                         </div>
                         <div className='flex flex-col gap-y-2'>
@@ -84,7 +100,8 @@ const AddExamDetails = () => {
                                 id='class-select'
                                 value={className}
                                 onChange={(e) => setClassName(e.target.value)}
-                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
+                                disabled={apiMode}
+                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white disabled:bg-slate-50'
                             >
                                 <option value=''>Select class</option>
                                 {CLASS_OPTIONS.map((c) => (
@@ -98,7 +115,8 @@ const AddExamDetails = () => {
                                 id='subject-select'
                                 value={subject}
                                 onChange={(e) => setSubject(e.target.value)}
-                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
+                                disabled={apiMode}
+                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white disabled:bg-slate-50'
                             >
                                 <option value=''>Select subject</option>
                                 {SUBJECT_OPTIONS.map((s) => (
@@ -112,11 +130,12 @@ const AddExamDetails = () => {
                                 <DatePicker
                                     selected={examDate}
                                     onChange={(date) => setExamDate(date)}
-                                    isClearable={true}
+                                    isClearable={!apiMode}
+                                    disabled={apiMode}
                                     dateFormat='dd/MM/yyyy'
                                     showMonthYearDropdown={true}
                                     scrollableMonthYearDropdown={true}
-                                    className='w-full text-sm text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-3 py-3 pr-10 focus:outline-none'
+                                    className='w-full text-sm text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-3 py-3 pr-10 focus:outline-none disabled:bg-slate-50'
                                 />
                                 <Calendar
                                     size={16}
@@ -131,7 +150,8 @@ const AddExamDetails = () => {
                                 type='time'
                                 value={startTime}
                                 onChange={(e) => setStartTime(e.target.value)}
-                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full'
+                                disabled={apiMode}
+                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full disabled:bg-slate-50'
                             />
                         </div>
                         <div className='flex flex-col gap-y-2'>
@@ -141,7 +161,8 @@ const AddExamDetails = () => {
                                 type='time'
                                 value={endTime}
                                 onChange={(e) => setEndTime(e.target.value)}
-                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full'
+                                disabled={apiMode}
+                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full disabled:bg-slate-50'
                             />
                         </div>
                         <div className='flex flex-col gap-y-2'>
@@ -150,7 +171,8 @@ const AddExamDetails = () => {
                                 id='room-select'
                                 value={room}
                                 onChange={(e) => setRoom(e.target.value)}
-                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
+                                disabled={apiMode}
+                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white disabled:bg-slate-50'
                             >
                                 {ROOM_OPTIONS.map((r) => (
                                     <option key={r} value={r}>{r}</option>
@@ -163,7 +185,8 @@ const AddExamDetails = () => {
                                 id='invigilator-select'
                                 value={invigilator}
                                 onChange={(e) => setInvigilator(e.target.value)}
-                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
+                                disabled={apiMode}
+                                className='text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white disabled:bg-slate-50'
                             >
                                 <option value=''>Select invigilator</option>
                                 {INVIGILATOR_OPTIONS.map((inv) => (
@@ -180,14 +203,16 @@ const AddExamDetails = () => {
                         onClick={() => navigate('/admin/exam-details/exam-details-list')}
                         className='bg-white text-[#515DEF] text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:bg-[#515DEF] hover:text-white transition-all duration-200 cursor-pointer md:w-auto w-full'
                     >
-                        Discard Changes
+                        Back to Exam Details
                     </button>
-                    <button
-                        type='submit'
-                        className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full'
-                    >
-                        Save Changes
-                    </button>
+                    {!apiMode ? (
+                        <button
+                            type='submit'
+                            className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full'
+                        >
+                            Save Changes
+                        </button>
+                    ) : null}
                 </div>
             </form>
         </section>

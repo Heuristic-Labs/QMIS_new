@@ -632,15 +632,25 @@ export const generateTimetableId = () => {
 export const formatSubmittedDate = () =>
     new Date().toLocaleDateString('en-GB').replace(/\//g, '-')
 
+/** Class and section live on the form; period rows often omit them. Stamp both before save. */
+const collectTimelines = (payload) => {
+    const className = String(payload.className || '').trim()
+    const section = String(payload.section || '').trim()
+    const ownerName = payload.ownerTeacherName || ''
+    return (payload.timelines || [])
+        .map((row) => ({
+            ...row,
+            className: String(row.className || className).trim(),
+            section: String(row.section || section).trim(),
+            teacher: row.teacher || ownerName,
+        }))
+        .filter((row) => row.day && row.subject && row.className && row.section && row.startTime && row.endTime)
+}
+
 export const addClassTimetable = async (payload) => {
     await ensureTimetablesLoaded()
     const ownerName = payload.ownerTeacherName || ''
-    const timelines = (payload.timelines || [])
-        .filter((row) => row.day && row.subject && row.className && row.section)
-        .map((row) => ({
-            ...row,
-            teacher: row.teacher || ownerName,
-        }))
+    const timelines = collectTimelines(payload)
     const first = timelines[0] || {}
     // The form picks its ID when it opens; if the campus list loaded after that, the ID may already be taken.
     const takenIds = new Set(getClassTimetables().map((item) => String(item.id)))
@@ -648,8 +658,8 @@ export const addClassTimetable = async (payload) => {
         id: payload.timetableId && !takenIds.has(String(payload.timetableId))
             ? payload.timetableId
             : generateTimetableId(),
-        className: first.className || '',
-        section: first.section || '',
+        className: first.className || payload.className || '',
+        section: first.section || payload.section || '',
         academicYear: payload.academicYear,
         term: payload.term,
         ownerTeacherId: payload.ownerTeacherId || '',
@@ -660,11 +670,14 @@ export const addClassTimetable = async (payload) => {
         approvalStatus: 'Pending',
         timelines,
     }
+    const priorIds = new Set(takenIds)
     const saved = await saveClassTimetables([record, ...getClassTimetables()])
     if (!saved.success) {
         return { success: false, errors: saved.errors || ['Save failed.'], record: null }
     }
-    return { success: true, record }
+    // A coordinator cannot see other bands, so the server may have given the new timetable the next free id.
+    const stored = (saved.records || []).find((item) => !priorIds.has(String(item.id))) || record
+    return { success: true, record: stored }
 }
 
 const toTimeInputValue = (value) => {
@@ -696,20 +709,15 @@ export const classRecordToForm = (record) => {
 export const updateClassTimetable = async (id, payload) => {
     await ensureTimetablesLoaded()
     const ownerName = payload.ownerTeacherName || ''
-    const timelines = (payload.timelines || [])
-        .filter((row) => row.day && row.subject && row.className && row.section)
-        .map((row) => ({
-            ...row,
-            teacher: row.teacher || ownerName,
-        }))
+    const timelines = collectTimelines(payload)
     const first = timelines[0] || {}
     const list = getClassTimetables()
     const idx = list.findIndex((item) => String(item.id) === String(id))
     if (idx < 0) return { success: false, errors: ['Class timetable not found.'], record: null }
     const updated = {
         ...list[idx],
-        className: first.className || list[idx].className || '',
-        section: first.section || list[idx].section || '',
+        className: first.className || payload.className || list[idx].className || '',
+        section: first.section || payload.section || list[idx].section || '',
         academicYear: payload.academicYear,
         term: payload.term,
         ownerTeacherId: payload.ownerTeacherId || '',

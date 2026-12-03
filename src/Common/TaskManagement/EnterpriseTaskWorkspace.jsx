@@ -32,7 +32,6 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
 import {
-    getAllTasks,
     getMyTasks,
     getTasksAssignedByMe,
     getTaskKpis,
@@ -46,14 +45,22 @@ import {
     cancelTask,
     rejectTask,
     submitTaskForVerification,
-    verifyTaskCompletion,
     getDemoUserId,
     isTaskOverdue,
     ENTERPRISE_DEPARTMENTS,
     ENTERPRISE_TEAMS,
     getEmployeesByDepartment,
-    parseTaskDate
+    parseTaskDate,
+    isTasksApiMode,
+    hydrateTasksFromApi,
+    assignTasksViaApi,
+    setTaskStatusViaApi,
+    mapApiTask,
+    TASKS_UPDATED_EVENT
 } from './taskManagementData'
+import { getRoleLabel } from './taskManagementConfig'
+import { getTaskApi, listTaskAssigneesApi, listTasksApi } from '../../services/taskApi'
+import IntegrationNotice from '../ui/IntegrationNotice'
 import { ENTERPRISE_EMPLOYEES } from '../AttendanceAndLeave/attendanceLeaveData'
 
 // Status badge styling helper
@@ -100,20 +107,53 @@ const getPriorityBadge = (priority) => {
     }
 }
 
+const API_CAN_ASSIGN_ROLES = new Set([
+    'superadmin',
+    'super-admin',
+    'admin',
+    'director',
+    'principal',
+    'prm',
+    'pro',
+    'gatekeepermanager',
+    'gatekeeper-manager',
+    'housekeepingmanager',
+    'housekeeping-manager',
+    'maintenancemanager',
+    'maintenance-manager',
+    'transportmanager',
+    'transport-manager',
+    'stationerystoremanager',
+    'stationery-store-manager',
+    'processauditor',
+    'process-auditor',
+    'qualityauditor',
+    'quality-auditor',
+])
+
+const API_VIEW_ALL_ROLES = new Set(['superadmin', 'super-admin', 'admin', 'managing_director'])
+
 export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initialCreateOpen = false, roleOverride = null }) {
+    'use no memo'
     const { role: authRole, email: authEmail, name: authName } = useAuth()
     const activeRole = roleOverride || authRole || 'teacher'
+    const normalizedActiveRole = String(activeRole || '').trim().toLowerCase()
     const roleLabel = getProfileLabel(activeRole)
     const currentUserId = getDemoUserId(activeRole)
     const currentUserName = authName || roleLabel || 'Current User'
+    const apiMode = isTasksApiMode()
+    const canViewAll = apiMode && API_VIEW_ALL_ROLES.has(normalizedActiveRole)
+    const canAssignTasksInWorkspace = !apiMode || API_CAN_ASSIGN_ROLES.has(normalizedActiveRole)
 
-    // Tab state: 'received' | 'created'
+    // Tab state: 'received' | 'created' | 'all'
     const [activeTab, setActiveTab] = useState(defaultTab === 'created' ? 'created' : 'received')
     const [refreshKey, setRefreshKey] = useState(0)
     const [bannerMessage, setBannerMessage] = useState('')
+    const [apiError, setApiError] = useState('')
+    const [allCampusTasks, setAllCampusTasks] = useState([])
 
     // Modals
-    const [isCreateOpen, setIsCreateOpen] = useState(initialCreateOpen)
+    const [isCreateOpen, setIsCreateOpen] = useState(initialCreateOpen && canAssignTasksInWorkspace)
     const [selectedTask, setSelectedTask] = useState(null)
     const [isDetailsOpen, setIsDetailsOpen] = useState(false)
     const [isStatusModalOpen, setIsStatusModalOpen] = useState(false)
@@ -135,15 +175,92 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
         setTimeout(() => setBannerMessage(''), 4000)
     }
 
+    const loadAllFromServer = async () => {
+        if (!apiMode) return
+        const res = await hydrateTasksFromApi()
+        if (!res?.ok && !res?.skipped) {
+            setApiError(res?.error || 'Could not load tasks from server.')
+        } else {
+            setApiError('')
+        }
+        if (canViewAll) {
+            try {
+                const rawAll = await listTasksApi('all')
+                setAllCampusTasks(
+                    Array.isArray(rawAll)
+                        ? rawAll.map((item) => mapApiTask(item, {
+                            mine: Boolean(authEmail && item.assignee?.toLowerCase() === authEmail.toLowerCase()),
+                            assignedByMe: Boolean(authEmail && item.assignedBy?.toLowerCase() === authEmail.toLowerCase()),
+                        }))
+                        : []
+                )
+            } catch {
+                setAllCampusTasks([])
+            }
+        }
+    }
+
+    useEffect(() => {
+        const onUpdated = () => setRefreshKey((k) => k + 1)
+        window.addEventListener(TASKS_UPDATED_EVENT, onUpdated)
+        return () => window.removeEventListener(TASKS_UPDATED_EVENT, onUpdated)
+    }, [])
+
+    useEffect(() => {
+        if (!apiMode) return undefined
+        let cancelled = false
+        hydrateTasksFromApi()
+            .then((res) => {
+                if (cancelled) return
+                if (!res?.ok && !res?.skipped) {
+                    setApiError(res?.error || 'Could not load tasks from server.')
+                } else {
+                    setApiError('')
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) setApiError(err?.message || 'Could not load tasks from server.')
+            })
+        if (canViewAll) {
+            listTasksApi('all')
+                .then((rawAll) => {
+                    if (cancelled) return
+                    setAllCampusTasks(
+                        Array.isArray(rawAll)
+                            ? rawAll.map((item) => mapApiTask(item, {
+                                mine: Boolean(authEmail && item.assignee?.toLowerCase() === authEmail.toLowerCase()),
+                                assignedByMe: Boolean(authEmail && item.assignedBy?.toLowerCase() === authEmail.toLowerCase()),
+                            }))
+                            : []
+                    )
+                })
+                .catch(() => {
+                    if (!cancelled) setAllCampusTasks([])
+                })
+        }
+        return () => {
+            cancelled = true
+        }
+    }, [apiMode, canViewAll, authEmail])
+
     const refreshData = () => {
         setRefreshKey((k) => k + 1)
+        if (apiMode) void loadAllFromServer()
     }
 
     // Dynamic KPI calculation
     const kpis = useMemo(() => {
         void refreshKey
-        return getTaskKpis(activeRole, currentUserId)
-    }, [activeRole, currentUserId, refreshKey])
+        const base = getTaskKpis(activeRole, currentUserId)
+        if (canViewAll) {
+            return {
+                ...base,
+                totalTasks: allCampusTasks.length,
+                overdueTasks: allCampusTasks.filter((t) => isTaskOverdue(t)).length,
+            }
+        }
+        return base
+    }, [activeRole, currentUserId, refreshKey, canViewAll, allCampusTasks])
 
     // Tasks queries
     const receivedTasks = useMemo(() => {
@@ -157,7 +274,12 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
     }, [activeRole, currentUserId, refreshKey])
 
     // Current tab tasks
-    const activeTaskList = activeTab === 'created' ? createdTasks : receivedTasks
+    const activeTaskList =
+        activeTab === 'all' && canViewAll
+            ? allCampusTasks
+            : activeTab === 'created'
+                ? createdTasks
+                : receivedTasks
 
     // Filtered tasks
     const filteredTasks = useMemo(() => {
@@ -167,13 +289,14 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                 const term = searchTerm.toLowerCase()
                 const titleMatch = (task.title || '').toLowerCase().includes(term)
                 const descMatch = (task.instructions || task.description || '').toLowerCase().includes(term)
-                const idMatch = (task.id || '').toLowerCase().includes(term)
+                const idMatch = (task.taskId || task.id || '').toLowerCase().includes(term)
                 if (!titleMatch && !descMatch && !idMatch) return false
             }
 
             // Department filter
             if (filterDepartment) {
-                const dept = (task.department || task.assignedDepartment || '').toLowerCase()
+                const roleLabelText = task.assigneeRole ? getRoleLabel(task.assigneeRole) : ''
+                const dept = (task.department || task.assignedDepartment || roleLabelText || '').toLowerCase()
                 if (!dept.includes(filterDepartment.toLowerCase())) return false
             }
 
@@ -181,7 +304,8 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
             if (filterStaff) {
                 const staffTerm = filterStaff.toLowerCase()
                 const assignees = (task.assigneeNames || []).join(' ').toLowerCase()
-                if (!assignees.includes(staffTerm)) return false
+                const assigner = String(task.assignedBy || '').toLowerCase()
+                if (!assignees.includes(staffTerm) && !assigner.includes(staffTerm)) return false
             }
 
             // Status filter
@@ -271,6 +395,31 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                 </div>
             )}
 
+            {apiError && (
+                <div className="flex items-center justify-between bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl shadow-sm">
+                    <div className="flex items-center gap-2">
+                        <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+                        <span className="text-sm font-medium">{apiError}</span>
+                    </div>
+                    <button
+                        onClick={() => setApiError('')}
+                        className="text-rose-600 hover:text-rose-900"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
+
+            <IntegrationNotice
+                state={apiMode ? 'connected' : 'demo'}
+                title={apiMode ? 'Live Task Management (PostgreSQL)' : 'Local Task Workspace'}
+                description={
+                    apiMode
+                        ? 'Tasks, assignees, status transitions, and audit trails are synced directly with PostgreSQL (/api/v1/tasks).'
+                        : 'Offline preview mode: tasks are stored in this browser.'
+                }
+            />
+
             {/* Page Header */}
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                 <div>
@@ -288,13 +437,15 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <button
-                        onClick={() => setIsCreateOpen(true)}
-                        className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium shadow-sm transition active:scale-[0.98]"
-                    >
-                        <Plus className="w-4 h-4" />
-                        <span>Create Task</span>
-                    </button>
+                    {canAssignTasksInWorkspace && (
+                        <button
+                            onClick={() => setIsCreateOpen(true)}
+                            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium shadow-sm transition active:scale-[0.98]"
+                        >
+                            <Plus className="w-4 h-4" />
+                            <span>Create Task</span>
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -391,6 +542,27 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                                 {createdTasks.length}
                             </span>
                         </button>
+
+                        {canViewAll && (
+                            <button
+                                onClick={() => setActiveTab('all')}
+                                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
+                                    activeTab === 'all'
+                                        ? 'bg-blue-600 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                }`}
+                            >
+                                <Layers className="w-4 h-4" />
+                                <span>All Campus Tasks</span>
+                                <span
+                                    className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                                        activeTab === 'all' ? 'bg-blue-500 text-white' : 'bg-slate-200 text-slate-700'
+                                    }`}
+                                >
+                                    {allCampusTasks.length}
+                                </span>
+                            </button>
+                        )}
                     </div>
 
                     <div className="text-xs text-slate-400 hidden sm:block">
@@ -549,7 +721,7 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                                                         <div className="font-semibold text-slate-900 group-hover:text-blue-600 transition flex items-center gap-1.5">
                                                             <span>{task.title}</span>
                                                             <span className="text-[10px] text-slate-400 font-mono">
-                                                                #{task.id}
+                                                                #{task.taskId || task.id}
                                                             </span>
                                                         </div>
                                                         <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
@@ -577,7 +749,7 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
 
                                             {/* Department */}
                                             <td className="py-3.5 px-4 text-slate-600">
-                                                {task.department || task.assignedDepartment || 'General'}
+                                                {task.department || task.assignedDepartment || (task.assigneeRole ? getRoleLabel(task.assigneeRole) : 'General')}
                                             </td>
 
                                             {/* Priority */}
@@ -642,15 +814,17 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                                                         <Eye className="w-4 h-4" />
                                                     </button>
 
-                                                    <button
-                                                        onClick={(e) => handleOpenStatusModal(task, e)}
-                                                        title="Update Status"
-                                                        className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
-                                                    >
-                                                        Status
-                                                    </button>
+                                                    {(!apiMode || (task.mine && task.status !== 'Completed')) && (
+                                                        <button
+                                                            onClick={(e) => handleOpenStatusModal(task, e)}
+                                                            title="Update Status"
+                                                            className="px-2 py-1 text-[11px] font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+                                                        >
+                                                            Status
+                                                        </button>
+                                                    )}
 
-                                                    {activeTab === 'created' && (
+                                                    {!apiMode && activeTab === 'created' && (
                                                         <button
                                                             onClick={(e) => handleOpenEditModal(task, e)}
                                                             title="Edit Task"
@@ -682,6 +856,7 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                     activeRole={activeRole}
                     currentUserId={currentUserId}
                     currentUserName={currentUserName}
+                    apiMode={apiMode}
                 />
             )}
 
@@ -701,6 +876,8 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                     activeRole={activeRole}
                     currentUserId={currentUserId}
                     currentUserName={currentUserName}
+                    authEmail={authEmail}
+                    apiMode={apiMode}
                     subTab={detailsSubTab}
                     setSubTab={setDetailsSubTab}
                 />
@@ -721,6 +898,7 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                         notify(`Status updated to ${updated.status}`)
                     }}
                     currentUserName={currentUserName}
+                    apiMode={apiMode}
                 />
             )}
 
@@ -732,7 +910,7 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
                         setIsEditModalOpen(false)
                         setSelectedTask(null)
                     }}
-                    onUpdated={(updated) => {
+                    onUpdated={() => {
                         setIsEditModalOpen(false)
                         setSelectedTask(null)
                         refreshData()
@@ -748,7 +926,8 @@ export default function EnterpriseTaskWorkspace({ defaultTab = 'received', initi
 // -------------------------------------------------------------
 // CREATE TASK MODAL
 // -------------------------------------------------------------
-function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, currentUserName }) {
+function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, currentUserName, apiMode = false }) {
+    const todayIso = useMemo(() => new Date().toISOString().split('T')[0], [])
     // Form fields
     const [title, setTitle] = useState('')
     const [department, setDepartment] = useState('Academics & Teaching')
@@ -765,6 +944,9 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
     // 1. Individual
     const [selectedStaffIds, setSelectedStaffIds] = useState([])
     const [staffSearchQuery, setStaffSearchQuery] = useState('')
+    const [apiAssignees, setApiAssignees] = useState([])
+    const [assigneesLoading, setAssigneesLoading] = useState(apiMode)
+    const [assigneesError, setAssigneesError] = useState('')
 
     // 2. Entire Team
     const [selectedTeamId, setSelectedTeamId] = useState(ENTERPRISE_TEAMS[0]?.id || '')
@@ -774,17 +956,48 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [errorMsg, setErrorMsg] = useState('')
 
-    // Employees in selected department
+    useEffect(() => {
+        if (!apiMode) return undefined
+        let cancelled = false
+        listTaskAssigneesApi()
+            .then((rows) => {
+                if (cancelled) return
+                const mapped = (Array.isArray(rows) ? rows : []).map((p) => ({
+                    id: p.id,
+                    name: p.email,
+                    designation: getRoleLabel(p.role),
+                    roleKey: p.role,
+                    category: getRoleLabel(p.role),
+                }))
+                setApiAssignees(mapped)
+                setAssigneesError('')
+                setAssigneesLoading(false)
+            })
+            .catch((err) => {
+                if (cancelled) return
+                setApiAssignees([])
+                setAssigneesLoading(false)
+                setAssigneesError(err?.message || 'Could not load eligible staff from server.')
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [apiMode])
+
+    // Employees in selected department (local) or server assignees (API mode)
     const departmentStaff = useMemo(() => {
-        return getEmployeesByDepartment(department)
-    }, [department])
+        return apiMode ? apiAssignees : getEmployeesByDepartment(department)
+    }, [apiMode, apiAssignees, department])
 
     // Filtered staff for individual search
     const filteredStaff = useMemo(() => {
         if (!staffSearchQuery) return departmentStaff
         const q = staffSearchQuery.toLowerCase()
         return departmentStaff.filter(
-            (e) => e.name.toLowerCase().includes(q) || (e.designation || '').toLowerCase().includes(q)
+            (e) =>
+                e.name.toLowerCase().includes(q) ||
+                (e.designation || '').toLowerCase().includes(q) ||
+                (e.roleKey || '').toLowerCase().includes(q)
         )
     }, [departmentStaff, staffSearchQuery])
 
@@ -813,13 +1026,13 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
         )
     }
 
-    const handleSubmit = (saveAsDraft = false) => {
+    const handleSubmit = async (saveAsDraft = false) => {
         setErrorMsg('')
         if (!title.trim()) {
             setErrorMsg('Task Title is required.')
             return
         }
-        if (!department) {
+        if (!apiMode && !department) {
             setErrorMsg('Please select a Department.')
             return
         }
@@ -827,18 +1040,52 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
             setErrorMsg('Due Date is required.')
             return
         }
+        if (apiMode && dueDate < todayIso) {
+            setErrorMsg('Due Date cannot be in the past.')
+            return
+        }
         if (!instructions.trim()) {
             setErrorMsg('Detailed Instructions are required.')
             return
         }
 
-        if (scope === 'Individual' && selectedStaffIds.length === 0) {
-            setErrorMsg('Please select at least one staff member for Individual assignment.')
+        if ((apiMode || scope === 'Individual') && selectedStaffIds.length === 0) {
+            setErrorMsg('Please select at least one staff member.')
             return
         }
 
         setIsSubmitting(true)
         try {
+            if (apiMode) {
+                const selectedPeople = apiAssignees.filter((e) => selectedStaffIds.includes(e.id))
+                const clientRefs = {}
+                for (const p of selectedPeople) {
+                    clientRefs[p.id] =
+                        typeof crypto !== 'undefined' && crypto.randomUUID
+                            ? crypto.randomUUID()
+                            : `task-${Date.now()}-${p.id}`
+                }
+                const { created, failed } = await assignTasksViaApi({
+                    title: title.trim(),
+                    description: instructions.trim(),
+                    priority: ['High', 'Medium', 'Low'].includes(priority) ? priority : 'Medium',
+                    dueDate,
+                    assignees: selectedPeople,
+                    clientRefs,
+                })
+                if (failed.length > 0 && created.length === 0) {
+                    setErrorMsg(failed[0]?.message || 'Failed to assign task on server.')
+                    setIsSubmitting(false)
+                    return
+                }
+                onSuccess({
+                    title: title.trim(),
+                    createdCount: created.length,
+                    failedCount: failed.length,
+                })
+                return
+            }
+
             let assigneeRole = 'teacher'
             let assigneeUserIds = []
             let assigneeNames = []
@@ -943,26 +1190,28 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            {/* Department */}
-                            <div>
-                                <label className="block text-slate-700 font-semibold mb-1">
-                                    Department <span className="text-rose-500">*</span>
-                                </label>
-                                <select
-                                    value={department}
-                                    onChange={(e) => {
-                                        setDepartment(e.target.value)
-                                        setSelectedStaffIds([])
-                                    }}
-                                    className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800"
-                                >
-                                    {ENTERPRISE_DEPARTMENTS.map((d) => (
-                                        <option key={d.id} value={d.name}>
-                                            {d.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                            {/* Department (offline mode only; API tasks derive target role from selected staff) */}
+                            {!apiMode && (
+                                <div>
+                                    <label className="block text-slate-700 font-semibold mb-1">
+                                        Department <span className="text-rose-500">*</span>
+                                    </label>
+                                    <select
+                                        value={department}
+                                        onChange={(e) => {
+                                            setDepartment(e.target.value)
+                                            setSelectedStaffIds([])
+                                        }}
+                                        className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800"
+                                    >
+                                        {ENTERPRISE_DEPARTMENTS.map((d) => (
+                                            <option key={d.id} value={d.name}>
+                                                {d.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
 
                             {/* Due Date */}
                             <div>
@@ -971,6 +1220,7 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
                                 </label>
                                 <input
                                     type="date"
+                                    min={apiMode ? todayIso : undefined}
                                     value={dueDate}
                                     onChange={(e) => setDueDate(e.target.value)}
                                     className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800"
@@ -990,7 +1240,7 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
                                     <option value="Low">Low</option>
                                     <option value="Medium">Medium</option>
                                     <option value="High">High</option>
-                                    <option value="Critical">Critical</option>
+                                    {!apiMode && <option value="Critical">Critical</option>}
                                 </select>
                             </div>
                         </div>
@@ -1000,61 +1250,71 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
                     <div className="space-y-4">
                         <div className="flex items-center gap-2 text-slate-900 font-bold uppercase tracking-wider text-[11px] pb-1 border-b border-slate-100">
                             <Users className="w-4 h-4 text-blue-600" />
-                            <span>Section B — Assignment Scope</span>
+                            <span>{apiMode ? 'Section B — Assign Staff (PostgreSQL)' : 'Section B — Assignment Scope'}</span>
                         </div>
 
-                        {/* Scope Selector Pills */}
-                        <div className="grid grid-cols-3 gap-3">
-                            {[
-                                { id: 'Individual', label: 'Individual', icon: User, desc: 'Selected staff members' },
-                                { id: 'Entire Team', label: 'Entire Team', icon: Users, desc: 'Functional school team' },
-                                { id: 'Department', label: 'Department', icon: Building2, desc: 'All staff in department' }
-                            ].map((s) => {
-                                const Icon = s.icon
-                                const active = scope === s.id
-                                return (
-                                    <button
-                                        key={s.id}
-                                        type="button"
-                                        onClick={() => setScope(s.id)}
-                                        className={`p-3 rounded-xl border text-left transition flex flex-col items-start ${
-                                            active
-                                                ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-500/20 text-blue-900'
-                                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                                        }`}
-                                    >
-                                        <div className="flex items-center gap-2 font-bold text-xs">
-                                            <Icon className={`w-4 h-4 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
-                                            <span>{s.label}</span>
-                                        </div>
-                                        <span className="text-[10px] text-slate-500 mt-1">{s.desc}</span>
-                                    </button>
-                                )
-                            })}
-                        </div>
+                        {/* Scope Selector Pills (offline mode only; backend assigns individual staff members) */}
+                        {!apiMode && (
+                            <div className="grid grid-cols-3 gap-3">
+                                {[
+                                    { id: 'Individual', label: 'Individual', icon: User, desc: 'Selected staff members' },
+                                    { id: 'Entire Team', label: 'Entire Team', icon: Users, desc: 'Functional school team' },
+                                    { id: 'Department', label: 'Department', icon: Building2, desc: 'All staff in department' }
+                                ].map((s) => {
+                                    const Icon = s.icon
+                                    const active = scope === s.id
+                                    return (
+                                        <button
+                                            key={s.id}
+                                            type="button"
+                                            onClick={() => setScope(s.id)}
+                                            className={`p-3 rounded-xl border text-left transition flex flex-col items-start ${
+                                                active
+                                                    ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-500/20 text-blue-900'
+                                                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            <div className="flex items-center gap-2 font-bold text-xs">
+                                                <Icon className={`w-4 h-4 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+                                                <span>{s.label}</span>
+                                            </div>
+                                            <span className="text-[10px] text-slate-500 mt-1">{s.desc}</span>
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        )}
 
                         {/* Dynamic Sub-form based on Scope */}
-                        {scope === 'Individual' && (
+                        {(apiMode || scope === 'Individual') && (
                             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
                                 <div className="flex items-center justify-between">
                                     <span className="font-semibold text-slate-800">
-                                        Select Staff Members ({departmentStaff.length} available in {department})
+                                        {apiMode
+                                            ? `Select Eligible Staff (${departmentStaff.length} available)`
+                                            : `Select Staff Members (${departmentStaff.length} available in ${department})`}
                                     </span>
                                     <button
                                         type="button"
                                         onClick={handleSelectAllStaff}
                                         className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold"
                                     >
-                                        {selectedStaffIds.length === departmentStaff.length ? 'Deselect All' : 'Select All'}
+                                        {departmentStaff.length > 0 && selectedStaffIds.length === departmentStaff.length ? 'Deselect All' : 'Select All'}
                                     </button>
                                 </div>
+
+                                {assigneesError && (
+                                    <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-[11px]">
+                                        {assigneesError}
+                                    </div>
+                                )}
 
                                 {/* Search within department staff */}
                                 <div className="relative">
                                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                     <input
                                         type="text"
-                                        placeholder="Search staff by name or designation..."
+                                        placeholder="Search staff by email or role..."
                                         value={staffSearchQuery}
                                         onChange={(e) => setStaffSearchQuery(e.target.value)}
                                         className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800"
@@ -1063,7 +1323,9 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
 
                                 {/* Staff list with checkboxes */}
                                 <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                                    {filteredStaff.length === 0 ? (
+                                    {assigneesLoading ? (
+                                        <p className="text-slate-400 text-center py-3">Loading staff directory...</p>
+                                    ) : filteredStaff.length === 0 ? (
                                         <p className="text-slate-400 text-center py-3">No matching staff found.</p>
                                     ) : (
                                         filteredStaff.map((emp) => {
@@ -1105,7 +1367,7 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
                             </div>
                         )}
 
-                        {scope === 'Entire Team' && (
+                        {!apiMode && scope === 'Entire Team' && (
                             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
                                 <div>
                                     <label className="block text-slate-700 font-semibold mb-1">
@@ -1172,7 +1434,7 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
                             </div>
                         )}
 
-                        {scope === 'Department' && (
+                        {!apiMode && scope === 'Department' && (
                             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                                 <div className="flex items-center justify-between">
                                     <span className="font-semibold text-slate-800">
@@ -1225,18 +1487,20 @@ function CreateTaskModal({ onClose, onSuccess, activeRole, currentUserId, curren
                     </button>
 
                     <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => handleSubmit(true)}
-                            disabled={isSubmitting}
-                            className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl shadow-sm transition"
-                        >
-                            Save as Draft
-                        </button>
+                        {!apiMode && (
+                            <button
+                                type="button"
+                                onClick={() => handleSubmit(true)}
+                                disabled={isSubmitting}
+                                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl shadow-sm transition"
+                            >
+                                Save as Draft
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={() => handleSubmit(false)}
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || (apiMode && assigneesLoading)}
                             className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition active:scale-[0.98]"
                         >
                             {isSubmitting ? 'Creating...' : 'Create Task'}
@@ -1258,17 +1522,59 @@ function TaskDetailsModal({
     activeRole,
     currentUserId,
     currentUserName,
+    authEmail = '',
+    apiMode = false,
     subTab,
     setSubTab
 }) {
-    const isCreator =
-        task.assignedByRole === activeRole ||
-        (currentUserId && task.assignedById === currentUserId) ||
-        ['super-admin', 'admin', 'director', 'principal'].includes(activeRole)
+    const [detailTask, setDetailTask] = useState(task)
+    const [actionError, setActionError] = useState('')
 
-    const isAssignee =
-        task.assigneeRole === activeRole ||
-        (currentUserId && task.assigneeUserIds?.includes(currentUserId))
+    useEffect(() => {
+        if (!apiMode || !task?.id) return undefined
+        let cancelled = false
+        getTaskApi(task.id)
+            .then((raw) => {
+                if (cancelled || !raw) return
+                const mapped = mapApiTask(raw, {
+                    mine: task.mine,
+                    assignedByMe: task.assignedByMe,
+                })
+                const formattedHistory = Array.isArray(raw.history)
+                    ? raw.history.map((ev, idx) => ({
+                        id: `${raw.id}-ev-${idx}`,
+                        actor: ev.actor || getRoleLabel(ev.actorRole) || 'Staff',
+                        timestamp: ev.at ? new Date(ev.at).toLocaleString('en-GB') : '',
+                        action: String(ev.action || 'STATUS').toUpperCase(),
+                        previousStatus: ev.fromStatus || null,
+                        newStatus: ev.toStatus || null,
+                        remarks: ev.remark || '',
+                    }))
+                    : []
+                setDetailTask({
+                    ...mapped,
+                    statusHistory: formattedHistory,
+                })
+            })
+            .catch((err) => {
+                if (!cancelled) setActionError(err?.message || 'Could not load task history.')
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [apiMode, task])
+
+    const current = detailTask?.id === task?.id ? detailTask : task
+    const isCreator = apiMode
+        ? Boolean(current.assignedByMe)
+        : current.assignedByRole === activeRole ||
+          (currentUserId && current.assignedById === currentUserId) ||
+          ['super-admin', 'admin', 'director', 'principal'].includes(activeRole)
+
+    const isAssignee = apiMode
+        ? Boolean(current.mine || (authEmail && current.assignee?.toLowerCase() === authEmail.toLowerCase()))
+        : current.assigneeRole === activeRole ||
+          (currentUserId && current.assigneeUserIds?.includes(currentUserId))
 
     const [commentText, setCommentText] = useState('')
     const [actionRemark, setActionRemark] = useState('')
@@ -1276,15 +1582,15 @@ function TaskDetailsModal({
     const [isSubmittingAction, setIsSubmittingAction] = useState(false)
     const [actionPrompt, setActionPrompt] = useState(null) // 'submit' | 'cancel' | 'reject' | null
 
-    const statusBadge = getStatusBadge(task.status)
-    const priorityBadge = getPriorityBadge(task.priority)
-    const overdue = isTaskOverdue(task)
+    const statusBadge = getStatusBadge(current.status)
+    const priorityBadge = getPriorityBadge(current.priority)
+    const overdue = isTaskOverdue(current)
 
-    // Handle posting a comment
+    // Handle posting a comment (offline mode only)
     const handlePostComment = (e) => {
         e.preventDefault()
-        if (!commentText.trim()) return
-        const updated = addTaskComment(task.id, {
+        if (apiMode || !commentText.trim()) return
+        const updated = addTaskComment(current.id, {
             text: commentText.trim(),
             authorName: currentUserName,
             authorRole: activeRole
@@ -1297,24 +1603,36 @@ function TaskDetailsModal({
 
     // Lifecycle Actions
     const handleAcknowledge = () => {
+        if (apiMode) return
         setIsSubmittingAction(true)
-        const updated = acknowledgeTask(task.id, currentUserName, 'Task acknowledged by assignee.')
+        const updated = acknowledgeTask(current.id, currentUserName, 'Task acknowledged by assignee.')
         setIsSubmittingAction(false)
         if (updated) onUpdated(updated)
     }
 
-    const handleStart = () => {
+    const handleStart = async () => {
+        setActionError('')
         setIsSubmittingAction(true)
-        const updated = startTask(task.id, currentUserName, 'Assignee began execution of the task.')
+        if (apiMode) {
+            const res = await setTaskStatusViaApi(current.id, 'In Progress', 'Task execution started.')
+            setIsSubmittingAction(false)
+            if (!res?.ok) {
+                setActionError(res?.error || 'Could not update task status.')
+                return
+            }
+            onUpdated({ ...current, status: 'In Progress' })
+            return
+        }
+        const updated = startTask(current.id, currentUserName, 'Assignee began execution of the task.')
         setIsSubmittingAction(false)
         if (updated) onUpdated(updated)
     }
 
     const handleSubmitEvidence = () => {
-        if (!evidenceNote.trim()) return
+        if (apiMode || !evidenceNote.trim()) return
         setIsSubmittingAction(true)
         const updated = submitTaskForVerification({
-            taskId: task.id,
+            taskId: current.id,
             evidenceText: evidenceNote.trim(),
             submitterName: currentUserName
         })
@@ -1324,10 +1642,22 @@ function TaskDetailsModal({
         if (updated) onUpdated(updated)
     }
 
-    const handleComplete = () => {
+    const handleComplete = async () => {
+        setActionError('')
         setIsSubmittingAction(true)
+        if (apiMode) {
+            const res = await setTaskStatusViaApi(current.id, 'Completed', actionRemark || 'Task completed.')
+            setIsSubmittingAction(false)
+            if (!res?.ok) {
+                setActionError(res?.error || 'Could not complete task.')
+                return
+            }
+            setActionRemark('')
+            onUpdated({ ...current, status: 'Completed' })
+            return
+        }
         const updated = closeTask({
-            taskId: task.id,
+            taskId: current.id,
             actorName: currentUserName,
             closureRemarks: actionRemark || 'Task approved and completed.'
         })
@@ -1337,9 +1667,9 @@ function TaskDetailsModal({
     }
 
     const handleReject = () => {
-        if (!actionRemark.trim()) return
+        if (apiMode || !actionRemark.trim()) return
         setIsSubmittingAction(true)
-        const updated = rejectTask(task.id, actionRemark.trim(), currentUserName)
+        const updated = rejectTask(current.id, actionRemark.trim(), currentUserName)
         setIsSubmittingAction(false)
         setActionPrompt(null)
         setActionRemark('')
@@ -1347,9 +1677,9 @@ function TaskDetailsModal({
     }
 
     const handleCancel = () => {
-        if (!actionRemark.trim()) return
+        if (apiMode || !actionRemark.trim()) return
         setIsSubmittingAction(true)
-        const updated = cancelTask(task.id, actionRemark.trim(), currentUserName)
+        const updated = cancelTask(current.id, actionRemark.trim(), currentUserName)
         setIsSubmittingAction(false)
         setActionPrompt(null)
         setActionRemark('')
@@ -1365,7 +1695,7 @@ function TaskDetailsModal({
                         <div>
                             <div className="flex items-center gap-2.5 mb-1.5">
                                 <span className="font-mono text-xs font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-lg border border-slate-200">
-                                    {task.id}
+                                    {current.taskId || current.id}
                                 </span>
                                 <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${priorityBadge.bg}`}>
                                     {priorityBadge.label} Priority
@@ -1379,7 +1709,7 @@ function TaskDetailsModal({
                                     </span>
                                 )}
                             </div>
-                            <h2 className="text-xl font-bold text-slate-900 tracking-tight">{task.title}</h2>
+                            <h2 className="text-xl font-bold text-slate-900 tracking-tight">{current.title}</h2>
                         </div>
                         <button
                             onClick={onClose}
@@ -1411,51 +1741,60 @@ function TaskDetailsModal({
                             }`}
                         >
                             <History className="w-3.5 h-3.5" />
-                            <span>Audit Trail ({task.statusHistory?.length || 0})</span>
+                            <span>Audit Trail ({current.statusHistory?.length || 0})</span>
                         </button>
-                        <button
-                            onClick={() => setSubTab('comments')}
-                            className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition ${
-                                subTab === 'comments'
-                                    ? 'bg-blue-600 text-white shadow-sm'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                            }`}
-                        >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>Discussion ({task.comments?.length || 0})</span>
-                        </button>
+                        {!apiMode && (
+                            <button
+                                onClick={() => setSubTab('comments')}
+                                className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition ${
+                                    subTab === 'comments'
+                                        ? 'bg-blue-600 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                                }`}
+                            >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>Discussion ({current.comments?.length || 0})</span>
+                            </button>
+                        )}
                     </div>
                 </div>
 
                 {/* Body Content */}
                 <div className="p-6 overflow-y-auto flex-1 space-y-5 text-xs">
+                    {actionError && (
+                        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 shrink-0" />
+                            <span>{actionError}</span>
+                        </div>
+                    )}
+
                     {/* TAB 1: OVERVIEW */}
                     {subTab === 'overview' && (
                         <div className="space-y-5">
                             {/* Metadata Grid */}
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
                                 <div>
-                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Department</span>
+                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Department / Role</span>
                                     <span className="font-semibold text-slate-800 text-xs mt-0.5 block">
-                                        {task.department || task.assignedDepartment || 'General'}
+                                        {current.department || current.assignedDepartment || (current.assigneeRole ? getRoleLabel(current.assigneeRole) : 'General')}
                                     </span>
                                 </div>
                                 <div>
                                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Assignment Scope</span>
                                     <span className="font-semibold text-slate-800 text-xs mt-0.5 block">
-                                        {task.scope || 'Individual'}
+                                        {current.scope || 'Individual'}
                                     </span>
                                 </div>
                                 <div>
                                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Created By</span>
                                     <span className="font-semibold text-slate-800 text-xs mt-0.5 block">
-                                        {task.assignedBy || 'Admin'}
+                                        {current.assignedBy || 'Admin'}
                                     </span>
                                 </div>
                                 <div>
                                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Due Date</span>
                                     <span className={`font-semibold text-xs mt-0.5 block ${overdue ? 'text-rose-600 font-bold' : 'text-slate-800'}`}>
-                                        {task.dueDate || '—'}
+                                        {current.dueDate || '—'}
                                     </span>
                                 </div>
                             </div>
@@ -1466,7 +1805,7 @@ function TaskDetailsModal({
                                     Assigned Staff Members
                                 </span>
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                    {(task.assigneeNames || []).map((name, idx) => (
+                                    {(current.assigneeNames || []).map((name, idx) => (
                                         <span
                                             key={idx}
                                             className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-lg text-slate-700 font-medium"
@@ -1484,12 +1823,12 @@ function TaskDetailsModal({
                                     Detailed Instructions
                                 </span>
                                 <div className="p-4 bg-white border border-slate-200 rounded-xl whitespace-pre-wrap text-slate-700 leading-relaxed font-sans">
-                                    {task.instructions || task.description || 'No detailed instructions recorded.'}
+                                    {current.instructions || current.description || 'No detailed instructions recorded.'}
                                 </div>
                             </div>
 
                             {/* Completion Evidence if present */}
-                            {task.completionEvidence && (
+                            {current.completionEvidence && (
                                 <div className="p-4 bg-purple-50/50 border border-purple-200 rounded-xl space-y-2">
                                     <div className="flex items-center justify-between">
                                         <span className="font-bold text-purple-900 text-xs flex items-center gap-1.5">
@@ -1497,23 +1836,23 @@ function TaskDetailsModal({
                                             Submitted Completion Evidence
                                         </span>
                                         <span className="text-[10px] text-purple-600 font-medium">
-                                            {task.completionEvidence.submittedAt}
+                                            {current.completionEvidence.submittedAt}
                                         </span>
                                     </div>
                                     <p className="text-slate-700 bg-white p-3 rounded-lg border border-purple-100">
-                                        {task.completionEvidence.text}
+                                        {current.completionEvidence.text}
                                     </p>
-                                    {task.completionEvidence.fileUrl && (
+                                    {current.completionEvidence.fileUrl && (
                                         <div className="flex items-center gap-2 text-blue-600 text-[11px] font-semibold">
                                             <FileText className="w-4 h-4" />
-                                            <span>{task.completionEvidence.fileUrl}</span>
+                                            <span>{current.completionEvidence.fileUrl}</span>
                                         </div>
                                     )}
                                 </div>
                             )}
 
                             {/* Manager Feedback if present */}
-                            {task.managerFeedback && (
+                            {current.managerFeedback && (
                                 <div className="p-4 bg-emerald-50/50 border border-emerald-200 rounded-xl space-y-2">
                                     <div className="flex items-center justify-between">
                                         <span className="font-bold text-emerald-900 text-xs flex items-center gap-1.5">
@@ -1521,11 +1860,11 @@ function TaskDetailsModal({
                                             Manager Review Feedback
                                         </span>
                                         <span className="text-[10px] text-emerald-600 font-medium">
-                                            {task.managerFeedback.reviewedAt}
+                                            {current.managerFeedback.reviewedAt}
                                         </span>
                                     </div>
                                     <p className="text-slate-700 bg-white p-3 rounded-lg border border-emerald-100">
-                                        {task.managerFeedback.remarks}
+                                        {current.managerFeedback.remarks}
                                     </p>
                                 </div>
                             )}
@@ -1624,7 +1963,7 @@ function TaskDetailsModal({
                                 Chronological Activity History
                             </span>
                             <div className="space-y-3 relative before:absolute before:left-4 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                                {(task.statusHistory || []).map((h, i) => (
+                                {(current.statusHistory || []).map((h, i) => (
                                     <div key={h.id || i} className="relative pl-9 flex flex-col">
                                         <div className="absolute left-2.5 top-1.5 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white ring-2 ring-blue-100" />
                                         <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
@@ -1645,12 +1984,16 @@ function TaskDetailsModal({
                                                         <span>
                                                             <strong className="text-slate-700">{h.previousStatus}</strong> &rarr; <strong className="text-blue-600">{h.newStatus}</strong>
                                                         </span>
+                                                    ) : h.newStatus ? (
+                                                        <span>
+                                                            Status set to <strong className="text-blue-600">{h.newStatus}</strong>
+                                                        </span>
                                                     ) : (
                                                         h.remarks
                                                     )}
                                                 </span>
                                             </div>
-                                            {h.remarks && h.previousStatus && (
+                                            {h.remarks && (h.previousStatus || h.newStatus) && (
                                                 <p className="text-[11px] text-slate-600 mt-1 italic">
                                                     "{h.remarks}"
                                                 </p>
@@ -1663,7 +2006,7 @@ function TaskDetailsModal({
                     )}
 
                     {/* TAB 3: DISCUSSION / COMMENTS */}
-                    {subTab === 'comments' && (
+                    {!apiMode && subTab === 'comments' && (
                         <div className="space-y-4">
                             <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider block">
                                 Task Discussion & Clarifications Thread
@@ -1671,12 +2014,12 @@ function TaskDetailsModal({
 
                             {/* Comments List */}
                             <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-                                {!task.comments || task.comments.length === 0 ? (
+                                {!current.comments || current.comments.length === 0 ? (
                                     <p className="text-slate-400 text-center py-6">
                                         No comments posted yet. Ask a question or post an update below.
                                     </p>
                                 ) : (
-                                    task.comments.map((comm) => (
+                                    current.comments.map((comm) => (
                                         <div key={comm.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-1.5">
@@ -1720,12 +2063,14 @@ function TaskDetailsModal({
                 {/* Footer: Contextual Lifecycle Actions */}
                 <div className="px-6 py-4 border-t border-slate-200 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs text-slate-500 font-medium">
-                        Progress: <strong className="text-slate-800">{task.progressPercentage || 0}%</strong>
+                        {apiMode
+                            ? 'Task content is immutable on server; assignee updates status.'
+                            : <>Progress: <strong className="text-slate-800">{current.progressPercentage || 0}%</strong></>}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
                         {/* Recipient Actions */}
-                        {isAssignee && task.status === 'Assigned' && (
+                        {!apiMode && isAssignee && current.status === 'Assigned' && (
                             <button
                                 onClick={handleAcknowledge}
                                 disabled={isSubmittingAction}
@@ -1735,7 +2080,10 @@ function TaskDetailsModal({
                             </button>
                         )}
 
-                        {isAssignee && (task.status === 'Assigned' || task.status === 'Acknowledged' || task.status === 'Rejected') && (
+                        {isAssignee && (
+                            (apiMode && (current.status === 'Pending' || current.status === 'Incomplete')) ||
+                            (!apiMode && (current.status === 'Assigned' || current.status === 'Acknowledged' || current.status === 'Rejected'))
+                        ) && (
                             <button
                                 onClick={handleStart}
                                 disabled={isSubmittingAction}
@@ -1745,15 +2093,20 @@ function TaskDetailsModal({
                             </button>
                         )}
 
-                        {isAssignee && task.status === 'In Progress' && (
+                        {isAssignee && (
+                            (apiMode && current.status !== 'Completed') ||
+                            (!apiMode && current.status === 'In Progress')
+                        ) && (
                             <>
-                                <button
-                                    onClick={() => setActionPrompt('submit')}
-                                    disabled={isSubmittingAction}
-                                    className="px-4 py-1.5 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-xl shadow-sm transition"
-                                >
-                                    Submit Deliverables
-                                </button>
+                                {!apiMode && (
+                                    <button
+                                        onClick={() => setActionPrompt('submit')}
+                                        disabled={isSubmittingAction}
+                                        className="px-4 py-1.5 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-xl shadow-sm transition"
+                                    >
+                                        Submit Deliverables
+                                    </button>
+                                )}
                                 <button
                                     onClick={handleComplete}
                                     disabled={isSubmittingAction}
@@ -1764,8 +2117,8 @@ function TaskDetailsModal({
                             </>
                         )}
 
-                        {/* Creator Actions */}
-                        {isCreator && (task.status === 'Submitted' || task.status === 'Submitted for Verification') && (
+                        {/* Creator Actions (offline mode only) */}
+                        {!apiMode && isCreator && (current.status === 'Submitted' || current.status === 'Submitted for Verification') && (
                             <>
                                 <button
                                     onClick={() => setActionPrompt('reject')}
@@ -1784,7 +2137,7 @@ function TaskDetailsModal({
                             </>
                         )}
 
-                        {isCreator && task.status !== 'Completed' && task.status !== 'Cancelled' && (
+                        {!apiMode && isCreator && current.status !== 'Completed' && current.status !== 'Cancelled' && (
                             <button
                                 onClick={() => setActionPrompt('cancel')}
                                 disabled={isSubmittingAction}
@@ -1810,14 +2163,28 @@ function TaskDetailsModal({
 // -------------------------------------------------------------
 // QUICK STATUS UPDATE MODAL
 // -------------------------------------------------------------
-function UpdateStatusModal({ task, onClose, onUpdated, currentUserName }) {
-    const [status, setStatus] = useState(task.status || 'In Progress')
+function UpdateStatusModal({ task, onClose, onUpdated, currentUserName, apiMode = false }) {
+    const initialApiStatus =
+        task.status === 'Pending' || task.status === 'Incomplete' ? 'In Progress' : 'Completed'
+    const [status, setStatus] = useState(apiMode ? initialApiStatus : (task.status || 'In Progress'))
     const [remark, setRemark] = useState('')
     const [progress, setProgress] = useState(task.progressPercentage || 0)
     const [isSaving, setIsSaving] = useState(false)
+    const [errorMsg, setErrorMsg] = useState('')
 
-    const handleSave = () => {
+    const handleSave = async () => {
+        setErrorMsg('')
         setIsSaving(true)
+        if (apiMode) {
+            const res = await setTaskStatusViaApi(task.id, status, remark.trim() || `Status updated to ${status}`)
+            setIsSaving(false)
+            if (!res?.ok) {
+                setErrorMsg(res?.error || 'Could not update task status.')
+                return
+            }
+            onUpdated({ ...task, status })
+            return
+        }
         const updated = updateTaskStatus(
             task.id,
             status,
@@ -1835,7 +2202,7 @@ function UpdateStatusModal({ task, onClose, onUpdated, currentUserName }) {
                 <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
                     <div>
                         <h3 className="text-sm font-bold text-slate-900">Update Task Status</h3>
-                        <p className="text-[11px] text-slate-500">#{task.id} — {task.title}</p>
+                        <p className="text-[11px] text-slate-500">#{task.taskId || task.id} — {task.title}</p>
                     </div>
                     <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
                         <X className="w-4 h-4" />
@@ -1843,6 +2210,11 @@ function UpdateStatusModal({ task, onClose, onUpdated, currentUserName }) {
                 </div>
 
                 <div className="p-6 space-y-4 text-xs">
+                    {errorMsg && (
+                        <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-[11px]">
+                            {errorMsg}
+                        </div>
+                    )}
                     <div>
                         <label className="block text-slate-700 font-semibold mb-1">New Status</label>
                         <select
@@ -1855,32 +2227,45 @@ function UpdateStatusModal({ task, onClose, onUpdated, currentUserName }) {
                             }}
                             className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 font-semibold"
                         >
-                            <option value="Draft">Draft</option>
-                            <option value="Assigned">Assigned</option>
-                            <option value="Acknowledged">Acknowledged</option>
-                            <option value="In Progress">In Progress</option>
-                            <option value="Submitted">Submitted</option>
-                            <option value="Completed">Completed</option>
-                            <option value="Rejected">Rejected</option>
-                            <option value="Cancelled">Cancelled</option>
+                            {apiMode ? (
+                                <>
+                                    {(task.status === 'Pending' || task.status === 'Incomplete') && (
+                                        <option value="In Progress">In Progress</option>
+                                    )}
+                                    <option value="Completed">Completed</option>
+                                </>
+                            ) : (
+                                <>
+                                    <option value="Draft">Draft</option>
+                                    <option value="Assigned">Assigned</option>
+                                    <option value="Acknowledged">Acknowledged</option>
+                                    <option value="In Progress">In Progress</option>
+                                    <option value="Submitted">Submitted</option>
+                                    <option value="Completed">Completed</option>
+                                    <option value="Rejected">Rejected</option>
+                                    <option value="Cancelled">Cancelled</option>
+                                </>
+                            )}
                         </select>
                     </div>
 
-                    <div>
-                        <div className="flex justify-between text-slate-700 font-semibold mb-1">
-                            <span>Execution Progress</span>
-                            <span>{progress}%</span>
+                    {!apiMode && (
+                        <div>
+                            <div className="flex justify-between text-slate-700 font-semibold mb-1">
+                                <span>Execution Progress</span>
+                                <span>{progress}%</span>
+                            </div>
+                            <input
+                                type="range"
+                                min="0"
+                                max="100"
+                                step="5"
+                                value={progress}
+                                onChange={(e) => setProgress(Number(e.target.value))}
+                                className="w-full"
+                            />
                         </div>
-                        <input
-                            type="range"
-                            min="0"
-                            max="100"
-                            step="5"
-                            value={progress}
-                            onChange={(e) => setProgress(Number(e.target.value))}
-                            className="w-full"
-                        />
-                    </div>
+                    )}
 
                     <div>
                         <label className="block text-slate-700 font-semibold mb-1">Status Note / Remarks</label>
