@@ -230,7 +230,17 @@ def _readers_for(collection: str) -> set[str]:
         return writers | {"prm", "pro", "principal", "director"}
     if collection.startswith("transport-"):
         # Finance roles need routes/drivers/vehicles for Transport Finance dropdowns.
-        return writers | {"principal", "director", "jointdirector", "accounthead", "financemanager", "accountassistant"}
+        # PRM/PRO need routes (+ stops) for Add Admission transport pickers (read-only).
+        return writers | {
+            "principal",
+            "director",
+            "jointdirector",
+            "accounthead",
+            "financemanager",
+            "accountassistant",
+            "prm",
+            "pro",
+        }
     if collection.startswith("jd-"):
         return writers | {"jointdirectoraudit", "principal", "director"}
     if collection == "biometric-attendance":

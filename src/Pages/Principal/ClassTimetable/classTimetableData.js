@@ -19,11 +19,13 @@ import {
     getAllocationByEmployeeId,
     getAllocations,
     getGrades as getAllocationGrades,
+    getTeacherById,
     getTeacherNames,
     getTeachers,
     hydrateTeacherAllocationsFromApi,
     hydrateTeachersFromDirectory,
     isUsingDemoTeacherRoster,
+    resolveSubjectToMaster,
 } from '../TeacherAllocation/teacherAllocationData'
 
 export const STORAGE_KEY = 'principal-class-timetables'
@@ -115,6 +117,68 @@ export const getTimetableRoutes = (pathname = '') => {
 const classKeysMatch = (left, right) => {
     const normalize = (value) => String(value || '').trim().toLowerCase().replace(/^grade\s+/, '')
     return normalize(left) === normalize(right)
+}
+
+const subjectsMatch = (left, right) => {
+    const a = String(left || '').trim()
+    const b = String(right || '').trim()
+    if (!a || !b) return false
+    if (a.toLowerCase() === b.toLowerCase()) return true
+    const leftMaster = resolveSubjectToMaster(a)
+    const rightMaster = resolveSubjectToMaster(b)
+    return Boolean(leftMaster) && leftMaster.toLowerCase() === String(rightMaster || '').toLowerCase()
+}
+
+/**
+ * Teachers allocated to teach ``subject`` for class/section (Teacher Allocation mappings).
+ * Prefer exact class+section+subject hits; if none, fall back to class+subject (any section)
+ * so Grade 6-D can still pick the Grade 6 Maths teacher mapped on 6-A.
+ * Never returns the full campus roster.
+ */
+export const getTeachersForClassSubject = (className = '', section = '', subject = '') => {
+    if (!className || !subject) return []
+    const wantSection = String(section || '').trim().toUpperCase()
+
+    const collect = ({ requireSection }) => {
+        const names = []
+        getAllocations().forEach((allocation) => {
+            const status = String(allocation?.status || 'Active').trim().toLowerCase()
+            if (status === 'inactive' || status === 'not allocated') return
+
+            const mappings = Array.isArray(allocation?.mappings) ? allocation.mappings : []
+            const mappingHit = mappings.some((item) => {
+                if (!classKeysMatch(item.className, className)) return false
+                if (!subjectsMatch(item.subject, subject)) return false
+                if (!requireSection || !wantSection) return true
+                const mapSection = String(item.section || '').trim().toUpperCase()
+                // Empty mapping section = teaches the whole class (all sections).
+                return !mapSection || mapSection === wantSection
+            })
+
+            // Legacy allocations: subjects[] + teachingClasses[] without per-row mappings.
+            const teachingClasses = Array.isArray(allocation?.teachingClasses)
+                ? allocation.teachingClasses
+                : []
+            const subjects = Array.isArray(allocation?.subjects) ? allocation.subjects : []
+            const classHit = teachingClasses.some((entry) => classKeysMatch(entry, className))
+                || mappings.some((item) => classKeysMatch(item.className, className))
+                || classKeysMatch(allocation?.classTeacher?.className, className)
+            const subjectHit = subjects.some((entry) => subjectsMatch(entry, subject))
+            const legacyHit = !mappings.length && classHit && subjectHit
+
+            if (!mappingHit && !legacyHit) return
+
+            const teacher = getTeacherById(allocation.employeeId)
+            const name = String(teacher?.name || allocation.teacherName || allocation.name || '').trim()
+            if (name) names.push(name)
+        })
+        return [...new Set(names)].sort((a, b) => a.localeCompare(b))
+    }
+
+    const exact = collect({ requireSection: true })
+    if (exact.length) return exact
+    // Same grade, same subject, other / unspecified section (e.g. Maths on 6-A while building 6-D).
+    return collect({ requireSection: false })
 }
 
 export const getSubjectsForTimetableTeacher = (employeeId, className = '', section = '') => {
@@ -388,6 +452,8 @@ export const createTimelineRow = () => ({
 
 export const defaultClassTimetableForm = () => ({
     timetableId: '',
+    className: '',
+    section: '',
     academicYear: '',
     term: '',
     ownerTeacherId: '',

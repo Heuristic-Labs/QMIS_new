@@ -196,6 +196,16 @@ def post_transport_enrollment_fee_route(
     return actions.post_transport_enrollment_fee(db, user, body)
 
 
+@router.post("/actions/apply-fee-structures")
+def apply_fee_structures_route(
+    body: dict | None = Body(None),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_any("finance.write", "admissions.write")),
+) -> dict:
+    """Apply campus fee structures onto enrolled students (creates unpaid installments)."""
+    return actions.apply_fee_structures(db, user, body or {})
+
+
 @router.get("/{collection}")
 def list_finance_collection(
     collection: str,

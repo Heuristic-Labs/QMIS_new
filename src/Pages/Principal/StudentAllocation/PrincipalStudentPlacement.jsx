@@ -8,8 +8,8 @@ const BASE = '/principal/student-allocation-approval'
 export const PrincipalPendingPlacement = () => (
     <PendingPlacementList
         basePath={BASE}
-        title='Student section assignment'
-        subtitle='Principal override: assign any enrolled student to a section. Roll number is automatic.'
+        title='Section assignment'
+        subtitle='Assign any enrolled student to a section. Roll number is assigned automatically.'
     />
 )
 

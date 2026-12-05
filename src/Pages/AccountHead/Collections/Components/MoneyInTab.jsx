@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
-import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, DataToolbar, StatusBadge } from '../../../../Common/ui'
 import { paymentModeLabel, TRANSACTION_STATUSES } from '../../financeDomain/financeConstants'
 import { useFinance } from '../../financeDomain/FinanceContext'
 import { formatCurrency, formatDisplayDate } from '../../financeDomain/financeHelpers'
-import { INCOME_REGISTER, MONEY_IN_SUMMARY } from '../collectionsData'
 import { SummaryCards } from './CollectionsShared'
 
 const SOURCE_FILTERS = ['All Sources', 'Student Fees', 'Transport Fees', 'Canteen', 'Donations', 'Other']
@@ -18,19 +17,48 @@ const columns = [
 ]
 
 const MoneyInTab = () => {
-    const { postedInflow, students } = useFinance()
+    const { postedInflow, students, receipts = [] } = useFinance()
     const [query, setQuery] = useState('')
     const [source, setSource] = useState(SOURCE_FILTERS[0])
-    const liveRows = useMemo(() => postedInflow.map((item) => ({
-        id: item.id,
-        date: formatDisplayDate(item.transactionDate),
-        source: item.category || 'Student Fees',
-        reference: item.receiptNo || item.transactionNo,
-        mode: paymentModeLabel(item.paymentMode),
-        amount: `+${formatCurrency(item.amount)}`,
-        status: item.status === TRANSACTION_STATUSES.POSTED ? 'Cleared' : item.status,
-        student: students.find((row) => row.id === item.studentId)?.name,
-    })), [postedInflow, students])
+
+    const liveRows = useMemo(() => {
+        if (postedInflow.length) {
+            return postedInflow.map((item) => ({
+                id: item.id,
+                date: formatDisplayDate(item.transactionDate),
+                source: item.category || 'Student Fees',
+                reference: item.receiptNo || item.transactionNo,
+                mode: paymentModeLabel(item.paymentMode),
+                amount: `+${formatCurrency(item.amount)}`,
+                status: item.status === TRANSACTION_STATUSES.POSTED ? 'Cleared' : item.status,
+                student: students.find((row) => row.id === item.studentId)?.name || item.admissionNo,
+            }))
+        }
+        // Fallback: show issued receipts when no transaction rows yet (e.g. admission desk collections).
+        return receipts.map((item) => ({
+            id: item.id || item.receiptNo,
+            date: formatDisplayDate(item.paymentDate),
+            source: (item.feeHeads || []).join(', ') || 'Student Fees',
+            reference: item.receiptNo,
+            mode: paymentModeLabel(item.paymentMode),
+            amount: `+${formatCurrency(item.amountPaid)}`,
+            status: item.status || 'Issued',
+            student: students.find((row) => row.id === item.studentId)?.name || item.studentName || item.admissionNo,
+        }))
+    }, [postedInflow, receipts, students])
+
+    const summaryCards = useMemo(() => {
+        const total = liveRows.reduce((sum, row) => {
+            const raw = String(row.amount || '').replace(/[^\d.-]/g, '')
+            return sum + (Number(raw) || 0)
+        }, 0)
+        return [
+            { label: 'Total Collections', value: formatCurrency(total), sub: `${liveRows.length} rows`, iconTone: 'success' },
+            { label: 'Fee Collections', value: String(postedInflow.length), sub: 'Posted transactions', iconTone: 'info' },
+            { label: 'Non-fee Income', value: String(receipts.length), sub: 'Issued receipts', iconTone: 'info' },
+        ]
+    }, [liveRows, postedInflow.length, receipts.length])
+
     const filteredRows = useMemo(() => liveRows.filter((row) => {
         if (source !== SOURCE_FILTERS[0] && row.source !== source) return false
         const normalizedQuery = query.trim().toLowerCase()
@@ -40,22 +68,25 @@ const MoneyInTab = () => {
 
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='demo' title='Sample income summary' description='The summary cards are reference analytics, not totals calculated from the browser-stored register below.' />
-            <SummaryCards cards={MONEY_IN_SUMMARY} />
+            <SummaryCards cards={summaryCards} />
 
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='live-inflow-title'>
-                <div className='px-4 pt-4 sm:px-5'><h3 id='live-inflow-title' className='text-base font-semibold text-[var(--erp-ink)]'>Browser-stored inflows</h3><p className='mt-1 text-xs text-[var(--erp-muted)]'>Created from fee and other local finance workflows in this browser.</p></div>
-                <DataToolbar query={query} onQueryChange={setQuery} searchLabel='Search browser-stored inflows' searchPlaceholder='Reference, source, student or amount…' resultCount={filteredRows.length} onReset={() => { setQuery(''); setSource(SOURCE_FILTERS[0]) }} filters={(
+                <div className='px-4 pt-4 sm:px-5'>
+                    <h3 id='live-inflow-title' className='text-base font-semibold text-[var(--erp-ink)]'>Inflows</h3>
+                </div>
+                <DataToolbar query={query} onQueryChange={setQuery} searchLabel='Search inflows' searchPlaceholder='Reference, source, student or amount…' resultCount={filteredRows.length} onReset={() => { setQuery(''); setSource(SOURCE_FILTERS[0]) }} filters={(
                     <label className='grid gap-1 text-xs font-semibold text-[var(--erp-slate)]'>Source
                         <select value={source} onChange={(event) => setSource(event.target.value)} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm'>{SOURCE_FILTERS.map((item) => <option key={item}>{item}</option>)}</select>
                     </label>
                 )} />
-                <DataTable caption='Browser-stored inflows' rows={filteredRows} columns={columns} rowKey='id' emptyTitle='No browser-stored inflows' emptyDescription='Record a confirmed local collection to populate this register.' />
-            </section>
-
-            <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='sample-income-title'>
-                <div className='px-4 py-4 sm:px-5'><h3 id='sample-income-title' className='text-base font-semibold text-[var(--erp-ink)]'>Sample income reference</h3><p className='mt-1 text-xs text-[var(--erp-muted)]'>Static design fixture · never included in browser-stored totals.</p></div>
-                <DataTable caption='Sample income reference' rows={INCOME_REGISTER} columns={columns} rowKey='id' />
+                <DataTable
+                    caption='Finance inflows'
+                    rows={filteredRows}
+                    columns={columns}
+                    rowKey='id'
+                    emptyTitle='No inflows recorded'
+                    emptyDescription='Record a fee collection or admission fee clearance to populate this register.'
+                />
             </section>
         </div>
     )

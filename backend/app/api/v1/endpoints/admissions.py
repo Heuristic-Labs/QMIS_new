@@ -164,3 +164,14 @@ def waive_registration_fee_route(
 ) -> dict:
     """Finance-only registration-fee waiver (role-checked: Account Head / Finance Manager / Super Admin / MD)."""
     return svc.waive_registration_fee(db, user, admission_id, body)
+
+
+@router.post("/{admission_id}/collect-fee")
+def collect_registration_fee_route(
+    admission_id: UUID,
+    body: dict[str, Any] = Body(default={}),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_any("finance.collect", "finance.write")),
+) -> dict:
+    """Finance desk: record a settled Admission / Registration receipt for a pending admission."""
+    return svc.collect_registration_fee(db, user, admission_id, body or {})

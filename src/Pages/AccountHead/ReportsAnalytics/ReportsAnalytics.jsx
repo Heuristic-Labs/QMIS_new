@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Download } from 'lucide-react'
-import { IntegrationNotice, PageHeader } from '../../../Common/ui'
+import { PageHeader } from '../../../Common/ui'
 import FinancialOverviewTab from './Components/FinancialOverviewTab'
 import IncomeReportsTab from './Components/IncomeReportsTab'
 import ExpenditureReportsTab from './Components/ExpenditureReportsTab'
@@ -15,19 +15,11 @@ const ReportsAnalytics = () => {
         <section className='space-y-5'>
             <PageHeader
                 title='Reports & analytics'
-                description='Review finance report designs while the reporting and export APIs are being implemented.'
-                context='Academic year 2025–26 · reference dataset · all modules'
                 actions={(
                     <button type='button' disabled title='Export requires the connected finance reporting API.' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-60'>
                         <Download aria-hidden='true' size={16} /> Export unavailable
                     </button>
                 )}
-            />
-
-            <IntegrationNotice
-                state='demo'
-                title='Sample analytics dataset'
-                description='Charts and comparisons on this page are labelled design fixtures. They are not generated from posted ledger entries, reconciliation or a reporting warehouse.'
             />
 
             <div className='rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white px-4 pt-3 sm:px-5'>

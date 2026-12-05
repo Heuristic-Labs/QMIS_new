@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, DataToolbar, StatusBadge } from '../../../../Common/ui'
 import { EXPENSE_CLAIMS, FUEL_SUMMARY } from '../transportFinanceData'
 import { StaffAvatar, SummaryCards } from './TransportShared'
 
@@ -26,7 +26,6 @@ const FuelExpenseClaimsTab = ({ expenseClaims = EXPENSE_CLAIMS }) => {
     ]
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='demo' title='Sample transport claims' description='Claims are reference data only. Review, rejection rationale, approval, disbursement and audit history require the connected expense workflow.' />
             <SummaryCards cards={FUEL_SUMMARY} />
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='transport-claims-title'>
                 <div className='px-4 pt-4 sm:px-5'><h3 id='transport-claims-title' className='text-base font-semibold text-[var(--erp-ink)]'>Fuel & expense claims</h3></div>

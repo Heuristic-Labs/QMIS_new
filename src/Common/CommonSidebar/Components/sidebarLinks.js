@@ -1708,6 +1708,7 @@ export const teacherSidebarLinks = [
         to: "#0",
         icon: GraduationCap,
         subLinks: [
+            { icon: Users, title: "My class students", to: "/teacher/student-allocation" },
             { icon: GraduationCap, title: "Students List", to: "/teacher/user-management/students-list" },
             { icon: FileText, title: "CA / PCA", to: "/teacher/unit-tests" },
             { icon: CalendarCheck, title: "Exam", to: "/teacher/student-evaluation/exam" },
@@ -1722,9 +1723,13 @@ export const teacherSidebarLinks = [
     },
     {
         id: 2,
-        title: "Attendance & Leave Management",
-        to: "/teacher/attendance-and-leave",
+        title: "Attendance & Leave",
+        to: "#0",
         icon: CalendarCheck,
+        subLinks: [
+            { icon: UsersRound, title: "Class Attendance", to: "/teacher/attendance/class-attendance" },
+            { icon: CalendarCheck, title: "Attendance & Leave", to: "/teacher/attendance-and-leave" },
+        ],
     },
     {
         id: 19,
@@ -1829,7 +1834,8 @@ export const coordinatorSidebarLinks = [
         subLinks: [
             { icon: GraduationCap, title: "Students List", to: "/coordinator/user-management/students-list" },
             { icon: FileText, title: "CA / PCA", to: "/coordinator/unit-tests" },
-            { icon: CalendarCheck, title: "Exam", to: "/coordinator/student-evaluation/exam" },
+            { icon: CalendarCheck, title: "Exam Schedule", to: "/coordinator/student-evaluation/exam-schedule" },
+            { icon: CalendarDays, title: "Exam Details", to: "/coordinator/student-evaluation/exam" },
             { icon: CircleHelp, title: "Question Bank", to: "/coordinator/student-deliverables/sample-questions" },
             { icon: ClipboardPen, title: "Mark Entry", to: "/coordinator/student-evaluation/mark-entry" },
             { icon: CheckCircle2, title: "Marks Verification", to: "/coordinator/student-evaluation/mark-entry-approval" },
@@ -1842,9 +1848,13 @@ export const coordinatorSidebarLinks = [
     },
     {
         id: 2,
-        title: "Attendance & Leave Management",
-        to: "/coordinator/attendance-and-leave",
+        title: "Attendance & Leave",
+        to: "#0",
         icon: CalendarCheck,
+        subLinks: [
+            { icon: UsersRound, title: "Class Attendance", to: "/coordinator/attendance/class-attendance" },
+            { icon: CalendarCheck, title: "Attendance & Leave", to: "/coordinator/attendance-and-leave" },
+        ],
     },
     {
         id: 19,
@@ -3139,7 +3149,7 @@ export const principalSidebarLinks = [
     },
     {
         id: 7,
-        title: "Student Allocation",
+        title: "Section assignment",
         to: "/principal/student-allocation-approval",
         icon: UserPlus,
     },

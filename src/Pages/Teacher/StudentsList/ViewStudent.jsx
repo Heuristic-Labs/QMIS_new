@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams, NavLink } from 'react-router-dom'
 import {
     ArrowLeft,
@@ -6,14 +6,12 @@ import {
     Users,
     CreditCard,
     BookOpen,
-    CheckCircle2,
-    AlertCircle,
     Phone,
     Mail,
     Award,
     Printer
 } from 'lucide-react'
-import { getStudentById } from './studentsListData'
+import { ensureTeacherStudentDetail, hydrateTeacherStudentsList } from './studentsListData'
 import StudentAttendanceDetails from './Components/StudentAttendanceDetails'
 import StudentResultDetails from './Components/StudentResultDetails'
 
@@ -29,7 +27,32 @@ const Field = ({ label, value }) => (
 const ViewStudent = () => {
     const { id } = useParams()
     const navigate = useNavigate()
-    const student = getStudentById(id)
+    const [student, setStudent] = useState(null)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+
+    useEffect(() => {
+        let cancelled = false
+        setLoading(true)
+        setError('')
+        ;(async () => {
+            try {
+                await hydrateTeacherStudentsList()
+                const detail = await ensureTeacherStudentDetail(id)
+                if (!cancelled) setStudent(detail)
+            } catch (err) {
+                if (!cancelled) {
+                    setStudent(null)
+                    setError(err?.message || 'Student could not be loaded.')
+                }
+            } finally {
+                if (!cancelled) setLoading(false)
+            }
+        })()
+        return () => {
+            cancelled = true
+        }
+    }, [id])
 
     return (
         <section className='space-y-6'>
@@ -61,9 +84,13 @@ const ViewStudent = () => {
                 </div>
             </div>
 
-            {!student ? (
+            {loading ? (
                 <div className='bg-white rounded-2xl shadow-md p-8 text-center text-slate-500'>
-                    Student record not found or could not be loaded.
+                    Loading student profile…
+                </div>
+            ) : !student ? (
+                <div className='bg-white rounded-2xl shadow-md p-8 text-center text-slate-500'>
+                    {error || 'Student record not found or could not be loaded.'}
                 </div>
             ) : (
                 <>
@@ -84,18 +111,45 @@ const ViewStudent = () => {
                                         </span>
                                     </div>
                                     <p className='text-sm text-slate-500 mt-1'>
-                                        Admission No: <strong>{student.admissionNumber}</strong> • Class: <strong>{student.className} - {student.section}</strong> (Allotted Class 10-A)
+                                        Admission No: <strong>{student.admissionNumber}</strong> • Class: <strong>{student.classSection || `${student.className}${student.section ? ` - ${student.section}` : ''}`}</strong>
                                     </p>
                                 </div>
                             </div>
 
                             {/* Fee Badge */}
                             <div className='p-3 rounded-xl border flex items-center gap-3 self-start sm:self-auto bg-slate-50 border-slate-200'>
-                                <CreditCard className={student.feeStatus === 'Paid' ? 'text-emerald-600' : 'text-amber-600'} size={24} />
+                                <CreditCard
+                                    className={
+                                        student.feeStatus === 'Paid' || student.feeStatus === 'Cleared'
+                                            ? 'text-emerald-600'
+                                            : student.feeStatus === 'Pending' || student.feeStatus === 'Partial'
+                                              ? 'text-amber-600'
+                                              : 'text-slate-400'
+                                    }
+                                    size={24}
+                                />
                                 <div>
-                                    <span className='text-xs text-slate-500 block uppercase font-semibold'>Current Fee Status</span>
-                                    <span className={`text-sm font-bold ${student.feeStatus === 'Paid' ? 'text-emerald-700' : 'text-amber-700'}`}>
-                                        {student.feeStatus === 'Paid' ? 'Paid in Full' : `Pending (${student.pendingFeeAmount})`}
+                                    <span className='text-xs text-slate-500 block uppercase font-semibold'>
+                                        Academic year fee status
+                                    </span>
+                                    <span
+                                        className={`text-sm font-bold ${
+                                            student.feeStatus === 'Paid' || student.feeStatus === 'Cleared'
+                                                ? 'text-emerald-700'
+                                                : student.feeStatus === 'Pending' || student.feeStatus === 'Partial'
+                                                  ? 'text-amber-700'
+                                                  : 'text-slate-600'
+                                        }`}
+                                    >
+                                        {student.feeStatus === 'Paid'
+                                            ? 'Paid in Full'
+                                            : student.feeStatus === 'Cleared'
+                                              ? 'Cleared'
+                                              : student.feeStatus === 'Partial'
+                                                ? `Partial · due ${student.pendingFeeAmount || '—'}`
+                                                : student.feeStatus === 'Pending'
+                                                  ? `Pending (${student.pendingFeeAmount || '—'})`
+                                                  : '—'}
                                     </span>
                                 </div>
                             </div>
@@ -126,40 +180,34 @@ const ViewStudent = () => {
                         <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 bg-slate-50 p-5 rounded-xl border border-slate-100'>
                             <div className='space-y-1'>
                                 <span className='text-xs font-semibold text-slate-500 uppercase'>Father / Primary Guardian</span>
-                                <p className='text-sm font-bold text-slate-900'>{student.parentName}</p>
-                                <p className='text-xs text-slate-500'>Occupation: {student.parentOccupation || 'Professional'}</p>
+                                <p className='text-sm font-bold text-slate-900'>{student.parentName || '—'}</p>
+                                <p className='text-xs text-slate-500'>Occupation: {student.parentOccupation || '—'}</p>
                             </div>
                             <div className='space-y-1'>
                                 <span className='text-xs font-semibold text-slate-500 uppercase'>Mother Name</span>
-                                <p className='text-sm font-bold text-slate-900'>{student.motherName || 'Not recorded'}</p>
-                                <p className='text-xs text-slate-500'>Relationship: Parent</p>
+                                <p className='text-sm font-bold text-slate-900'>{student.motherName || '—'}</p>
                             </div>
                             <div className='space-y-1'>
                                 <span className='text-xs font-semibold text-slate-500 uppercase'>Primary Contact Phone</span>
                                 <div className='flex items-center gap-1.5 text-sm font-bold text-slate-900'>
                                     <Phone size={14} className='text-slate-400' />
-                                    {student.parentContact || student.mobileNumber}
+                                    {student.parentContact && student.parentContact !== '—'
+                                        ? student.parentContact
+                                        : student.mobileNumber || '—'}
                                 </div>
-                                <p className='text-xs text-slate-500'>Available during school hours</p>
                             </div>
                             <div className='space-y-1'>
                                 <span className='text-xs font-semibold text-slate-500 uppercase'>Parent Email</span>
                                 <div className='flex items-center gap-1.5 text-sm font-medium text-slate-800'>
                                     <Mail size={14} className='text-slate-400' />
-                                    {student.parentEmail || 'parent.contact@email.com'}
+                                    {student.parentEmail || '—'}
                                 </div>
                             </div>
                             <div className='space-y-1'>
                                 <span className='text-xs font-semibold text-slate-500 uppercase'>Residential Address</span>
                                 <p className='text-sm text-slate-800'>
-                                    {student.city}, {student.state}, {student.country}
+                                    {[student.city, student.state, student.country].filter(Boolean).join(', ') || '—'}
                                 </p>
-                            </div>
-                            <div className='space-y-1'>
-                                <span className='text-xs font-semibold text-slate-500 uppercase'>Emergency Verification</span>
-                                <span className='inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200'>
-                                    <CheckCircle2 size={12} /> Contact Verified
-                                </span>
                             </div>
                         </div>
                     </div>
@@ -172,30 +220,30 @@ const ViewStudent = () => {
                                 <h2 className='text-lg font-bold text-slate-900'>Fee Status & Payment History</h2>
                             </div>
                             <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                                student.feeStatus === 'Paid'
+                                student.feeStatus === 'Paid' || student.feeStatus === 'Cleared'
                                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                    : student.feeStatus === 'Pending'
+                                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                      : 'bg-slate-50 text-slate-600 border border-slate-200'
                             }`}>
-                                {student.feeStatus === 'Paid' ? 'Paid in Full' : 'Fee Pending'}
+                                {student.feeStatus && student.feeStatus !== '—' ? student.feeStatus : 'Not available'}
                             </span>
                         </div>
                         <div className='grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4'>
                             <div className='p-4 rounded-xl bg-slate-50 border border-slate-100'>
-                                <span className='text-xs text-slate-500 block uppercase font-semibold'>Total Annual Fees</span>
-                                <span className='text-lg font-bold text-slate-900'>{student.totalFees || '₹65,000'}</span>
+                                <span className='text-xs text-slate-500 block uppercase font-semibold'>Registration / recorded fees</span>
+                                <span className='text-lg font-bold text-slate-900'>{student.totalFees || '—'}</span>
                             </div>
                             <div className='p-4 rounded-xl bg-slate-50 border border-slate-100'>
-                                <span className='text-xs text-slate-500 block uppercase font-semibold'>Term 1 (Academic 2025-26)</span>
-                                <span className='text-sm font-semibold text-emerald-600 block mt-1'>
-                                    {student.term1Status || 'Paid (₹32,500)'}
+                                <span className='text-xs text-slate-500 block uppercase font-semibold'>Fee group</span>
+                                <span className='text-sm font-semibold text-slate-700 block mt-1'>
+                                    {student.admissionSnapshot?.feesGroup || student.term1Status || '—'}
                                 </span>
                             </div>
                             <div className='p-4 rounded-xl bg-slate-50 border border-slate-100'>
-                                <span className='text-xs text-slate-500 block uppercase font-semibold'>Term 2 (Academic 2025-26)</span>
-                                <span className={`text-sm font-semibold block mt-1 ${
-                                    student.feeStatus === 'Paid' ? 'text-emerald-600' : 'text-rose-600'
-                                }`}>
-                                    {student.term2Status || (student.feeStatus === 'Paid' ? 'Paid (₹32,500)' : 'Pending (₹18,500 Due)')}
+                                <span className='text-xs text-slate-500 block uppercase font-semibold'>Pending amount</span>
+                                <span className='text-sm font-semibold block mt-1 text-slate-700'>
+                                    {student.pendingFeeAmount || '—'}
                                 </span>
                             </div>
                         </div>
@@ -210,19 +258,19 @@ const ViewStudent = () => {
                         <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'>
                             <div className='p-3.5 rounded-xl bg-slate-50 border border-slate-100'>
                                 <span className='text-xs text-slate-500 block uppercase font-semibold'>Admission Date</span>
-                                <span className='text-sm font-bold text-slate-800'>{student.studentHistory?.admissionDate || '12-06-2023'}</span>
+                                <span className='text-sm font-bold text-slate-800'>{student.studentHistory?.admissionDate || '—'}</span>
                             </div>
                             <div className='p-3.5 rounded-xl bg-slate-50 border border-slate-100'>
                                 <span className='text-xs text-slate-500 block uppercase font-semibold'>Previous School</span>
-                                <span className='text-sm font-bold text-slate-800'>{student.studentHistory?.previousSchool || 'Secondary School'}</span>
+                                <span className='text-sm font-bold text-slate-800'>{student.studentHistory?.previousSchool || '—'}</span>
                             </div>
                             <div className='p-3.5 rounded-xl bg-slate-50 border border-slate-100'>
-                                <span className='text-xs text-slate-500 block uppercase font-semibold'>Academic Standing</span>
-                                <span className='text-sm font-bold text-indigo-700'>{student.studentHistory?.academicStanding || 'A Grade (Distinction)'}</span>
+                                <span className='text-xs text-slate-500 block uppercase font-semibold'>Placement / status</span>
+                                <span className='text-sm font-bold text-indigo-700'>{student.studentHistory?.academicStanding || student.placementStatus || '—'}</span>
                             </div>
                             <div className='p-3.5 rounded-xl bg-slate-50 border border-slate-100'>
                                 <span className='text-xs text-slate-500 block uppercase font-semibold'>Overall Attendance Rate</span>
-                                <span className='text-sm font-bold text-emerald-700'>{student.studentHistory?.attendanceRate || '95.5%'}</span>
+                                <span className='text-sm font-bold text-emerald-700'>{student.studentHistory?.attendanceRate || '—'}</span>
                             </div>
                         </div>
                         {student.studentHistory?.achievements && (

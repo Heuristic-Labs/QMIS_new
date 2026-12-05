@@ -5,7 +5,6 @@ import {
     ConfirmAction,
     DataTable,
     DataToolbar,
-    IntegrationNotice,
     PageHeader,
     Pagination,
     StatusBadge,
@@ -176,23 +175,12 @@ const Approvals = () => {
         { key: 'updatedAt', label: 'Last changed', render: (row) => formatWhen(row.updatedAt) || 'Not recorded' },
     ]
 
-    const notice = financeStatus === 'loading'
-        ? { state: 'syncing', title: 'Loading approval requests from the Finance server…', description: 'Decisions are available once the server records have loaded.' }
-        : financeStatus === 'error'
-            ? { state: 'failed', title: 'Approval requests could not be loaded', description: `${financeError || 'The Finance server did not respond.'} No decision can be made until the records load.` }
-            : { state: 'connected', title: 'Approvals recorded on the Finance server', description: 'Each decision is checked against your role and approval limit by the server, and kept with its history and audit entry. Decided requests cannot be changed.' }
-
     const decisionMeta = decision ? DECISIONS[decision.kind] : null
 
     if (!canDecide) {
         return (
             <section className='space-y-5'>
-                <PageHeader title='Finance approvals' description='Claims and expenses are approved by the Finance Head.' />
-                <IntegrationNotice
-                    state='disconnected'
-                    title='Finance approvals are not available for your role'
-                    description='Only the Finance Head can review and decide approval requests. The Finance server refuses decisions from other roles.'
-                />
+                <PageHeader title='Finance approvals' />
             </section>
         )
     }
@@ -201,24 +189,19 @@ const Approvals = () => {
         <section className='space-y-5'>
             <PageHeader
                 title='Finance approvals'
-                description='Review claims and expenses before posting or settlement. Approving posts the amount as a ledger expense; payment remains a separate step.'
-                context={financeStatus === 'ready' ? `${pendingCount} requests await an Account Head decision` : undefined}
+                context={financeStatus === 'ready' ? `${pendingCount} pending` : financeStatus === 'error' ? (financeError || 'Could not load') : undefined}
                 actions={(
-                    <button type='button' disabled title='Export requires the connected finance reporting API.' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-60'>
-                        <Download aria-hidden='true' size={16} /> Export unavailable
-                    </button>
+                    <>
+                        {financeStatus === 'error' ? (
+                            <button type='button' onClick={() => { reloadFinance().catch(() => {}) }} className='inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--erp-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--erp-ink)]'>
+                                <RefreshCw aria-hidden='true' size={15} /> Try again
+                            </button>
+                        ) : null}
+                        <button type='button' disabled title='Export requires the connected finance reporting API.' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-60'>
+                            <Download aria-hidden='true' size={16} /> Export unavailable
+                        </button>
+                    </>
                 )}
-            />
-
-            <IntegrationNotice
-                state={notice.state}
-                title={notice.title}
-                description={notice.description}
-                action={financeStatus === 'error' ? (
-                    <button type='button' onClick={() => { reloadFinance().catch(() => {}) }} className='inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--erp-line-strong)] bg-white px-3 text-sm font-semibold text-[var(--erp-ink)]'>
-                        <RefreshCw aria-hidden='true' size={15} /> Try again
-                    </button>
-                ) : null}
             />
 
             <FinancialActionFlow current='Approve' completed={['Calculate', 'Review']} title='Expense and claim lifecycle' />

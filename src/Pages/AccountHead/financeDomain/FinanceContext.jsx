@@ -26,6 +26,7 @@ import {
 import { getFineRuleForCategory } from './financeMasters'
 import { FINANCE_LEDGER_ROLES } from './financeRoleAccess'
 import {
+    applyFeeStructuresApi,
     collectPaymentApi,
     decideApprovalApi,
     gatewayIntentApi,
@@ -51,12 +52,23 @@ import { useAuth } from '../../../context/AuthContext'
  * server's decide-approval action, which checks the approver's role and approval limit.
  *
  * Master configuration the UI may edit (saved with PUT /finance/{collection}): fee categories, fee
- * structures, fine rules, bank accounts, POS terminals and the annual budget.
+ * structures, fine rules, bank accounts, POS terminals, annual budget, book-fee breakup and fee projections.
  */
 
 const FinanceContext = createContext(null)
 
-const CONFIG_KEYS = ['feeCategories', 'feeStructures', 'fineRules', 'bankAccounts', 'posTerminals', 'annualBudget']
+const CONFIG_KEYS = [
+    'feeCategories',
+    'feeStructures',
+    'fineRules',
+    'bankAccounts',
+    'posTerminals',
+    'annualBudget',
+    'bookFeeBreakup',
+    'feeProjections',
+    'transportFleet',
+    'transportMaintenance',
+]
 
 const LIST_KEYS = [
     'students',
@@ -109,6 +121,7 @@ export const FinanceProvider = ({ children }) => {
     const decidingRef = useRef(false)
     const syncedRef = useRef({})
     const saveQueueRef = useRef(Promise.resolve())
+    const feeBackfillRef = useRef(false)
 
     const ownsData = Boolean(sessionKey) && store.key === sessionKey
     const data = ownsData ? store.data : EMPTY_DATA
@@ -212,6 +225,10 @@ export const FinanceProvider = ({ children }) => {
         concessions,
         installments,
         annualBudget,
+        bookFeeBreakup,
+        feeProjections,
+        transportFleet,
+        transportMaintenance,
         transactions,
         receipts,
         cheques,
@@ -401,11 +418,69 @@ export const FinanceProvider = ({ children }) => {
         runServerAction(sendPaymentLinkApi, { linkId, channel, to: String(to || '').trim() }, 'Nothing was sent')
     ), [runServerAction])
 
+    /**
+     * Apply fee structures onto enrolled students (creates unpaid academic installments).
+     * Takes the full server snapshot so auto-created Grade structures are kept.
+     */
+    const applyFeeStructures = useCallback(async (body = {}) => {
+        if (!wantsLedger) return { success: false, message: NOT_CONNECTED('Apply fee structures') }
+        if (store.key !== sessionKey || store.error) {
+            return { success: false, message: 'Finance records have not loaded from the server yet.' }
+        }
+        try {
+            const result = await applyFeeStructuresApi(body)
+            if (result?.state?.data) {
+                const next = normalizeData(result.state.data)
+                markSynced(next)
+                setStore((prev) => ({
+                    ...prev,
+                    error: null,
+                    savedAt: result.state.savedAt ?? prev.savedAt,
+                    data: next,
+                }))
+            }
+            return { ...result, success: true }
+        } catch (error) {
+            return {
+                success: false,
+                message: error?.message || 'Fee structures could not be applied.',
+                status: error?.status,
+            }
+        }
+    }, [markSynced, sessionKey, store.error, store.key, wantsLedger])
+
     const addFeeStructure = useCallback((structure) => {
         const id = structure.id || `FS-${Date.now()}`
         updateConfig('feeStructures', (prev) => [{ ...structure, id, status: structure.status || 'ACTIVE' }, ...prev])
+        // After the structure master saves, generate matching unpaid installments.
+        saveQueueRef.current = saveQueueRef.current.then(async () => {
+            await applyFeeStructures({}).catch(() => {})
+        })
         return id
-    }, [updateConfig])
+    }, [applyFeeStructures, updateConfig])
+
+    // One-shot: attach missing academic fees and collapse duplicate unpaid heads (e.g. 2× Books Fee / term).
+    useEffect(() => {
+        if (!ownsData || financeStatus !== 'ready' || feeBackfillRef.current) return undefined
+        const roster = data.students || []
+        if (!roster.length) {
+            feeBackfillRef.current = true
+            return undefined
+        }
+        feeBackfillRef.current = true
+        let cancelled = false
+        applyFeeStructures({}).then((result) => {
+            if (cancelled || !result?.success) return
+            if (result.generatedCount > 0) {
+                toast.success(`Synced academic fee installments for ${result.studentsMatched || roster.length} student(s).`, {
+                    toastId: 'finance-fee-backfill',
+                })
+            }
+        })
+        return () => {
+            cancelled = true
+        }
+    }, [applyFeeStructures, data.students, financeStatus, ownsData])
 
     const addFeeCategory = useCallback((name) => {
         const label = String(name || '').trim()
@@ -429,6 +504,12 @@ export const FinanceProvider = ({ children }) => {
             row.id === id ? { ...row, [field]: Number(value) || 0 } : row
         )))
     }, [updateConfig])
+
+    const setAnnualBudget = useCallback((updater) => updateConfig('annualBudget', updater), [updateConfig])
+    const setBookFeeBreakup = useCallback((updater) => updateConfig('bookFeeBreakup', updater), [updateConfig])
+    const setFeeProjections = useCallback((updater) => updateConfig('feeProjections', updater), [updateConfig])
+    const setTransportFleet = useCallback((updater) => updateConfig('transportFleet', updater), [updateConfig])
+    const setTransportMaintenance = useCallback((updater) => updateConfig('transportMaintenance', updater), [updateConfig])
 
     // Ledger and receipt actions without a server connection in this release. They change nothing.
     const issueActivityFeeReceipt = useCallback(() => blocked('Activity fee receipts'), [])
@@ -503,6 +584,15 @@ export const FinanceProvider = ({ children }) => {
         rawInstallments: installments,
         annualBudget,
         updateAnnualBudget,
+        setAnnualBudget,
+        bookFeeBreakup,
+        setBookFeeBreakup,
+        feeProjections,
+        setFeeProjections,
+        transportFleet,
+        setTransportFleet,
+        transportMaintenance,
+        setTransportMaintenance,
         recordVoucherAction,
         transactions,
         receipts,
@@ -536,6 +626,7 @@ export const FinanceProvider = ({ children }) => {
         reprintReceipt,
         sendReceipt,
         addFeeStructure,
+        applyFeeStructures,
         addFeeCategory,
         setFeeStructures,
         setFineRules,
@@ -559,6 +650,7 @@ export const FinanceProvider = ({ children }) => {
     }), [
         addFeeCategory,
         addFeeStructure,
+        applyFeeStructures,
         addManualEntry,
         annualBudget,
         apiOn,
@@ -566,6 +658,7 @@ export const FinanceProvider = ({ children }) => {
         auditLog,
         bankAccounts,
         bankBookEntries,
+        bookFeeBreakup,
         cashBookEntries,
         cheques,
         collectFeePayment,
@@ -575,6 +668,7 @@ export const FinanceProvider = ({ children }) => {
         decideApproval,
         editNarration,
         feeCategories,
+        feeProjections,
         feeStructures,
         financeError,
         financeStatus,
@@ -605,13 +699,20 @@ export const FinanceProvider = ({ children }) => {
         reverseTransaction,
         sendPaymentLink,
         sendReceipt,
+        setAnnualBudget,
         setBankAccounts,
+        setBookFeeBreakup,
+        setFeeProjections,
         setFeeStructures,
         setFineRules,
         setPosTerminals,
+        setTransportFleet,
+        setTransportMaintenance,
         settleCheque,
         students,
         transactions,
+        transportFleet,
+        transportMaintenance,
         updateAnnualBudget,
         waiveFine,
     ])

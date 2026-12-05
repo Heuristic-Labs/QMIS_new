@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { DataTable, DataToolbar, IntegrationNotice } from '../../../../Common/ui'
+import { DataTable, DataToolbar } from '../../../../Common/ui'
 import {
     matchesWalletRole,
     SPENDING_HISTORY,
@@ -37,7 +37,6 @@ const SpendingHistoryTab = ({ spendingHistory = SPENDING_HISTORY, initialRole = 
 
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='demo' title='Sample spending reference' description='Spending rows and summary cards are demonstration records. Production disputes, merchant evidence and balance effects require the connected wallet ledger.' />
             <SummaryCards cards={SPENDING_SUMMARY} />
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='wallet-spending-register-title'>
                 <div className='px-4 pt-4 sm:px-5'><h3 id='wallet-spending-register-title' className='text-base font-semibold text-[var(--erp-ink)]'>Spending history</h3></div>

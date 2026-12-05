@@ -4,7 +4,6 @@ import { Download, Mail, MessageCircle, Printer, RotateCcw } from 'lucide-react'
 import { paymentModeLabel } from '../../financeDomain/financeConstants'
 import { formatCurrency, formatDisplayDate } from '../../financeDomain/financeHelpers'
 import { DELIVERY_TONE_CLASSES, channelLabel, describeDelivery } from '../../financeDomain/financeDelivery'
-import IntegrationNotice from '../../../../Common/ui/IntegrationNotice'
 import Drawer from '../../../../Common/ui/Drawer'
 
 const Field = ({ label, value }) => (
@@ -66,21 +65,6 @@ const ReceiptDetailsDrawer = ({
 
     return (
         <Drawer open={isOpen} onClose={onClose} title={`Receipt ${receipt.receiptNo}`} description='Payment record and delivery actions'>
-                {canSend ? (
-                    <IntegrationNotice
-                        state='connected'
-                        title='Receipt delivery through the Finance server'
-                        description='The server sends the receipt by email or WhatsApp and records every attempt. PDF download needs the document service and is not connected.'
-                        className='mb-4'
-                    />
-                ) : (
-                    <IntegrationNotice
-                        state='disconnected'
-                        title='Delivery unavailable'
-                        description='Dedicated browser printing is available. PDF download, email and WhatsApp delivery require connected document and messaging services.'
-                        className='mb-4'
-                    />
-                )}
                 <Field label='Student' value={student?.name} />
                 <Field label='Admission No.' value={student?.admissionNo || receipt.admissionNo} />
                 <Field label='Academic Year' value={receipt.academicYear} />

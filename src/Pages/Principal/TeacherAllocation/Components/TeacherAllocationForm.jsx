@@ -9,6 +9,7 @@ import {
     getGrades,
     getSectionsForClass,
     getSubjects,
+    canonicalizeAllocationSubjects,
     hydrateClassCatalogForAllocation,
     hydrateMasterSubjects,
 } from '../teacherAllocationData'
@@ -50,12 +51,20 @@ const TeacherAllocationForm = ({
         let cancelled = false
         hydrateClassCatalogForAllocation()
         hydrateMasterSubjects().then(() => {
-            if (!cancelled) setSubjectsTick((value) => value + 1)
+            if (cancelled) return
+            setSubjectsTick((value) => value + 1)
+            // Rewrite legacy labels (Social Science → Social) once masters are known.
+            setFormState((current) => canonicalizeAllocationSubjects(current, getSubjects()))
         })
         return () => {
             cancelled = true
         }
     }, [])
+
+    useEffect(() => {
+        if (!initialValues) return
+        setFormState(canonicalizeAllocationSubjects(initialValues, getSubjects()))
+    }, [initialValues])
 
     const grades = getGrades()
     const subjects = getSubjects()
@@ -104,7 +113,10 @@ const TeacherAllocationForm = ({
     }
 
     const gradeCheckboxes = [...new Set([...grades, ...formState.teachingClasses])]
-    const subjectCheckboxes = [...new Set([...subjects, ...formState.subjects])]
+    // Only campus master subjects — do not keep orphan demo labels like "Social Science".
+    const subjectCheckboxes = subjects.length
+        ? subjects
+        : [...new Set(formState.subjects)]
     const mappingClassOptions = formState.teachingClasses.length
         ? gradeCheckboxes.filter((grade) => formState.teachingClasses.includes(grade))
         : []

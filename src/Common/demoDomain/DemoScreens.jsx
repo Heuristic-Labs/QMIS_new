@@ -3,7 +3,6 @@ import { useActiveStudent } from '../../context/ActiveStudentContext'
 import { useFinance } from '../../Pages/AccountHead/financeDomain/FinanceContext'
 import ReactECharts from 'echarts-for-react'
 import { toast } from 'react-toastify'
-import { getBiometricRows, overrideAttendance, syncBiometricDemo } from './biometric'
 import { StatusBadge } from './statusBadge'
 import { bookFeeRows, getFeeProjection, projectFee, saveFeeProjection } from './financeExtras'
 import EntryClosureGate from './EntryClosureGate'
@@ -54,79 +53,7 @@ import RegisterPage from './RegisterPage'
 
 const inputClass = 'text-sm border border-[#D9D9D9] rounded-md px-2 py-2 w-full'
 
-export function BiometricAttendancePage({ canOverride = false }) {
-    const actor = canOverride ? 'Teacher' : 'Coordinator'
-    const [rows, setRows] = useState(() => getBiometricRows())
-    const [lastSync, setLastSync] = useState(rows[0]?.lastSync || 'Not synced in this session')
-    const [reason, setReason] = useState('Official duty')
-
-    const sync = () => {
-        if (entryBlocked('Attendance', actor)) return
-        const next = syncBiometricDemo()
-        setRows(next)
-        setLastSync(next[0]?.lastSync || '')
-        toast.success('Demo biometric sync completed.')
-    }
-
-    const override = (id, status) => {
-        if (entryBlocked('Attendance', actor)) return
-        if (!reason.trim()) {
-            toast.error('A reason is required for an override.')
-            return
-        }
-        setRows(overrideAttendance(id, status, 'Class Mentor', reason.trim()))
-        toast.success(`Final status set to ${status}.`)
-    }
-
-    return (
-        <section className='space-y-4'>
-            <EntryClosureGate moduleName='Attendance' actor={actor} />
-            <div className='bg-white rounded-2xl shadow-md p-4'>
-                <h2 className='text-xl font-semibold'>Biometric attendance</h2>
-                <IntegrationNotice
-                    state='demo'
-                    title='Simulated biometric connection'
-                    description={`Source label: ESSL. Last local sync: ${lastSync ? new Date(lastSync).toLocaleString() : 'Not synced'}. No attendance device is contacted.`}
-                    className='mt-3'
-                />
-                <button type='button' onClick={sync} className='mt-3 bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md cursor-pointer'>Sync Biometric Data</button>
-                {canOverride && (
-                    <label className='block mt-3 text-sm'>Override reason
-                        <input value={reason} onChange={(event) => setReason(event.target.value)} className={`${inputClass} mt-1 max-w-md`} />
-                    </label>
-                )}
-            </div>
-            <div className='bg-white rounded-2xl shadow-md p-4 overflow-x-auto'>
-                <table className='w-full text-sm'>
-                    <thead className='text-xs bg-[#EDEEF5]'>
-                        <tr>{['Person', 'Punch', 'Biometric status', 'Final status', 'Changed by', 'Reason', canOverride ? 'Override' : ''].filter(Boolean).map((label) => <th key={label} className='px-2 py-3 text-left'>{label}</th>)}</tr>
-                    </thead>
-                    <tbody>
-                        {rows.map((row) => (
-                            <tr key={row.id} className='border-b border-[#f2f4f7]'>
-                                <td className='px-2 py-3'>{row.person}</td>
-                                <td className='px-2 py-3'>{row.punchTime || '—'}</td>
-                                <td className='px-2 py-3'><StatusBadge status={row.biometricStatus} /></td>
-                                <td className='px-2 py-3'><StatusBadge status={row.finalStatus} /></td>
-                                <td className='px-2 py-3'>{row.changedBy || '—'}</td>
-                                <td className='px-2 py-3'>{row.reason || '—'}</td>
-                                {canOverride && (
-                                    <td className='px-2 py-3'>
-                                        <div className='flex gap-1 flex-wrap'>
-                                            {['Present', 'Absent', 'Half Day', 'OD'].map((status) => (
-                                                <button key={status} type='button' onClick={() => override(row.id, status)} className='text-xs border border-[#515DEF] text-[#515DEF] rounded px-2 py-1 cursor-pointer'>{status}</button>
-                                            ))}
-                                        </div>
-                                    </td>
-                                )}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </section>
-    )
-}
+export { default as BiometricAttendancePage } from '../Attendance/BiometricAttendancePage'
 
 function analyticsHistory(seedText) {
     const seed = [...String(seedText || 'student')].reduce((sum, char) => sum + char.charCodeAt(0), 0)

@@ -219,6 +219,44 @@ def test_waived_token_on_the_admission_form_is_not_a_waiver(client):
     assert blocked.json()["detail"]["code"] == "fee_pending"
 
 
+def test_finance_desk_collect_fee_allows_enrolment(client):
+    admin = _login(client)
+    created = _create_admission(client, admin, tag="Coll", fees_group="", registration_fees="2000")
+    finance = _finance(client)
+
+    blocked = client.post(
+        f"/api/v1/admissions/{created['id']}/collect-fee",
+        json={"amount": 500, "paymentMode": "CASH"},
+        headers=admin,
+    )
+    # Admin is not a desk collector role.
+    assert blocked.status_code == 403, blocked.text
+
+    short = client.post(
+        f"/api/v1/admissions/{created['id']}/collect-fee",
+        json={"amount": 500, "paymentMode": "CASH"},
+        headers=finance,
+    )
+    assert short.status_code == 422, short.text
+
+    collected = client.post(
+        f"/api/v1/admissions/{created['id']}/collect-fee",
+        json={"amount": 2000, "paymentMode": "CASH", "remarks": "Desk collection"},
+        headers=finance,
+    )
+    assert collected.status_code == 200, collected.text
+    body = collected.json()
+    assert body["success"] is True and body["feeCleared"] is True
+    assert body["receipt"]["admissionNo"]
+    assert "Admission" in " ".join(body["receipt"]["feeHeads"]) or "Registration" in " ".join(body["receipt"]["feeHeads"])
+
+    pending = client.get("/api/v1/admissions/fee-pending", headers=finance)
+    assert created["id"] not in {row["id"] for row in pending.json()}
+
+    ok = _enroll(client, admin, created, "Coll")
+    assert ok.status_code == 200, ok.text
+
+
 def test_finance_waiver_allows_enrolment_and_only_finance_can_waive(client):
     admin = _login(client)
     created = _create_admission(client, admin, tag="FinW", fees_group="")

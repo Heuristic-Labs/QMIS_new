@@ -1,6 +1,6 @@
 import React from 'react'
 import { AlertTriangle } from 'lucide-react'
-import { DataTable, Dialog, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, Dialog, StatusBadge } from '../../../../Common/ui'
 import { useFinance } from '../../financeDomain/FinanceContext'
 import { CHEQUE_STATUSES } from '../../financeDomain/financeConstants'
 import { formatCurrency, formatDisplayDate } from '../../financeDomain/financeHelpers'
@@ -44,11 +44,6 @@ const ChequeBounceTrackerModal = ({ isOpen, onClose }) => {
     return (
         <Dialog open={isOpen} onClose={onClose} title='Cheque bounces' description='Bounced fee cheques recorded on the Finance server' size='xl'>
             <div className='space-y-4'>
-                <IntegrationNotice
-                    state='disconnected'
-                    title='Bounce penalties are not connected'
-                    description='Mark a cheque bounced from Accounting → Bank reconciliation; that updates the receipt and the instalment balance on the server. Bank return penalties are not levied automatically.'
-                />
                 <DataTable
                     caption='Bounced fee cheques'
                     rows={bounced}

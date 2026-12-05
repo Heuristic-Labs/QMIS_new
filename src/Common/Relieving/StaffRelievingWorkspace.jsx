@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import {
     FileCheck2,
     Calendar,
@@ -31,7 +31,16 @@ import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
 import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
 import { ENTERPRISE_EMPLOYEES } from '../AttendanceAndLeave/attendanceLeaveData'
-import { getExits, saveExits, nextId } from '../../Pages/HR/domain/hrStore'
+import { getExits, saveExits, nextId, isHrRemoteReady, hydrateHrStore } from '../../Pages/HR/domain/hrStore'
+
+const readExitsSafe = () => {
+    try {
+        if (!isHrRemoteReady()) return []
+        return getExits()
+    } catch {
+        return []
+    }
+}
 import {
     getAllTcRequests,
     createTcRequest,
@@ -81,11 +90,25 @@ export default function StaffRelievingWorkspace({ roleOverride = null }) {
     const employeeId = currentEmployee?.id || 'EMP-TCH-006'
     const employeeName = authName || currentEmployee?.name || roleLabel
 
-    // Live Exits from HR Store
+    // Live Exits from HR Store — hydrate on demand outside the HR portal layout.
     const [refreshKey, setRefreshKey] = useState(0)
+    useEffect(() => {
+        let live = true
+        ;(async () => {
+            try {
+                if (!isHrRemoteReady()) await hydrateHrStore()
+            } catch {
+                // Profile/relieving can still render with an empty exits list.
+            }
+            if (live) setRefreshKey((value) => value + 1)
+        })()
+        return () => {
+            live = false
+        }
+    }, [])
     const exits = useMemo(() => {
         void refreshKey
-        return getExits()
+        return readExitsSafe()
     }, [refreshKey])
 
     const existingExit = useMemo(() => {
@@ -139,7 +162,7 @@ export default function StaffRelievingWorkspace({ roleOverride = null }) {
         toast.success(`Attached resignation document: ${file.name}`)
     }
 
-    const handleSubmitApplication = (e) => {
+    const handleSubmitApplication = async (e) => {
         e.preventDefault()
         if (!lastWorkingDate) {
             toast.error('Proposed Last Working Date is required.')
@@ -152,6 +175,7 @@ export default function StaffRelievingWorkspace({ roleOverride = null }) {
 
         setIsSubmitting(true)
         try {
+            if (!isHrRemoteReady()) await hydrateHrStore()
             const currentExits = getExits()
             const newExitId = nextId('EXT-2026', currentExits)
             const newRecord = {

@@ -316,17 +316,41 @@ def test_exam_timetable_reaches_director_and_status_persists(world):
 def test_teacher_and_portal_roles_cannot_write_exam_timetables(world):
     c, h = world["c"], world["h"]
     exam_id = world["exams"]["ca6"]
-    # A teacher may draft and submit an exam. The Director still approves it.
-    drafted = _ok(c.post("/api/v1/exams", json=_exam_body(name="Teacher draft"), headers=h["teacher"]), 201)
-    submitted = _ok(c.post(f"/api/v1/exams/{drafted['id']}/submit", headers=h["teacher"]))
-    assert submitted["awaitingRole"] == "director"
-    for who in ("parent_asha", "student_asha", "accounthead"):
+    # Teachers view schedules only — Coordinator creates, Director approves.
+    assert c.post("/api/v1/exams", json=_exam_body(name="Teacher draft"), headers=h["teacher"]).status_code == 403
+    assert c.post(f"/api/v1/exams/{exam_id}/submit", headers=h["teacher"]).status_code == 403
+    for who in ("parent_asha", "student_asha", "accounthead", "teacher"):
         assert c.post("/api/v1/exams", json=_exam_body(), headers=h[who]).status_code == 403
         assert c.put(f"/api/v1/exams/{exam_id}", json=_exam_body(), headers=h[who]).status_code == 403
         assert c.post(f"/api/v1/exams/{exam_id}/submit", headers=h[who]).status_code == 403
     assert c.post("/api/v1/exam-types", json={"code": "T59", "name": "x"}, headers=h["teacher"]).status_code == 403
     assert c.put("/api/v1/exam-weightage", params={"className": "Grade 6"}, headers=h["principal"],
                  json={"weights": [{"examType": "CA", "weight": 100}]}).status_code == 403
+
+
+def test_coordinator_can_schedule_whole_grade_or_one_section(world):
+    c, h = world["c"], world["h"]
+    grade_wide = _ok(
+        c.post(
+            "/api/v1/exams",
+            json={**_exam_body(name="Grade-wide Midterm"), "section": ""},
+            headers=h["coordinator"],
+        ),
+        201,
+    )
+    assert grade_wide["section"] in ("", None)
+    submitted = _ok(c.post(f"/api/v1/exams/{grade_wide['id']}/submit", headers=h["coordinator"]))
+    assert submitted["awaitingRole"] == "director"
+    section_only = _ok(
+        c.post(
+            "/api/v1/exams",
+            json={**_exam_body(name="Section A only"), "section": "A"},
+            headers=h["coordinator"],
+        ),
+        201,
+    )
+    assert section_only["section"] == "A"
+    _ok(c.post(f"/api/v1/exams/{section_only['id']}/submit", headers=h["coordinator"]))
 
 
 def test_coordinator_exam_timetable_limited_to_band_and_own_exams(world):

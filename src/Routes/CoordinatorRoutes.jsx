@@ -14,7 +14,10 @@ import PromoteStudents from '../Pages/Coordinator/StudentPlacement/PromoteStuden
 import LiveClassAttendance from '../Pages/Teacher/Attendance/LiveClassAttendance'
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import ExtraClass from '../Pages/Coordinator/ExtraClass/ExtraClass'
-import { BiometricAttendancePage, ExamTypesPage, MyProfilePage, StudentAnalyticsPage } from '../Common/demoDomain/DemoScreens'
+import BiometricAttendancePage from '../Common/Attendance/BiometricAttendancePage'
+import MyProfilePage from '../Pages/Common/Profile/MyProfilePage'
+import LiveAcademicAnalyticsPage from '../Common/Academic/LiveAcademicAnalyticsPage'
+import ExamDetailsList from '../Pages/Admin/ExamDetails/ExamDetailsList'
 import AddExtraClass from '../Pages/Coordinator/ExtraClass/AddExtraClass'
 import ViewExtraClass from '../Pages/Coordinator/ExtraClass/ViewExtraClass'
 import OnlineClass from '../Pages/Coordinator/OnlineClass/OnlineClass'
@@ -141,10 +144,10 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/escalation-management" element={<EscalationList />} />
             <Route path="/coordinator/escalation-management/add-escalation" element={<AddEscalation />} />
             <Route path="/coordinator/escalation-management/view/:id" element={<ViewEscalation />} />
-            <Route path="/coordinator/student-evaluation/exam" element={<ExamTypesPage />} />
-            <Route path="/coordinator/student-evaluation/analytics" element={<StudentAnalyticsPage />} />
+            <Route path="/coordinator/student-evaluation/exam" element={<ExamDetailsList />} />
+            <Route path="/coordinator/student-evaluation/analytics" element={<LiveAcademicAnalyticsPage />} />
             <Route path="/coordinator/attendance/biometric" element={<BiometricAttendancePage />} />
-            <Route path="/coordinator/my-profile" element={<MyProfilePage roleLabel="Coordinator" />} />
+            <Route path="/coordinator/my-profile" element={<MyProfilePage />} />
             {/* Enterprise Functional Operations (Stores, Gate Pass, File Room, Ticketing, Monitoring, Lost & Found) */}
             {EnterpriseOperationsRoutes({ basePath: '/coordinator', role: 'coordinator' })}
 

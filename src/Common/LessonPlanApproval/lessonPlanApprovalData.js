@@ -2,6 +2,11 @@ import { SECTIONS, SUBJECTS, getClasses } from '../../Pages/Teacher/AssignedClas
 import { liveArray } from '../RBAC/liveArray.js'
 import { appendApprovalDecision } from '../approvals/approvalHistory.js'
 import { lessonPlanClassLabel } from './classLabel.js'
+import {
+    canUseLessonPlansApi,
+    listLessonPlansApi,
+    mapLessonPlanFromApi,
+} from '../../services/lessonPlansApi.js'
 
 const STORAGE_KEY = 'school-erp-lesson-plan-approvals'
 
@@ -88,6 +93,11 @@ export const getLessonPlans = () => {
     if (_memoryPlans && Array.isArray(_memoryPlans) && _memoryPlans.length > 0) {
         return _memoryPlans
     }
+    // When signed into the API, do not seed demo LP-001 rows.
+    if (canUseLessonPlansApi()) {
+        _memoryPlans = []
+        return _memoryPlans
+    }
     _memoryPlans = DEFAULT_LESSON_PLANS.map((p) => ({ ...p }))
     return _memoryPlans
 }
@@ -101,6 +111,15 @@ export const saveLessonPlans = (plans) => {
     } catch {
         /* ignore */
     }
+}
+
+/** Load campus lesson plans into the shared list shape used by approval screens. */
+export async function hydrateLessonPlansFromApi(params = {}) {
+    if (!canUseLessonPlansApi()) return getLessonPlans()
+    const rows = await listLessonPlansApi(params)
+    const mapped = (Array.isArray(rows) ? rows : []).map(mapLessonPlanFromApi)
+    saveLessonPlans(mapped)
+    return mapped
 }
 
 export const formatSubmittedAt = () => {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { toast } from 'react-toastify'
 import { Plus } from 'lucide-react'
-import { DataTable, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, StatusBadge } from '../../../../Common/ui'
 import { FINE_TYPE_OPTIONS } from '../../financeDomain/financeConstants'
 import { useFinance } from '../../financeDomain/FinanceContext'
 import { FormField, FormGrid, SettingsPanel, fieldClass } from './SettingsShared'
@@ -37,7 +37,6 @@ const FineRulesTab = () => {
 
     return (
         <div className='space-y-6'>
-            <IntegrationNotice state='demo' title='Fine rules on the Finance server' description='Rules created here are saved on the Finance server and used when fines are shown for overdue instalments. Versioned approval and effective-date validation are not available yet.' />
             <SettingsPanel title='Add fine rule' sub='Grace period is counted from the instalment due date.'>
                 <FormGrid>
                     <FormField label='Rule Name'><input className={fieldClass} value={form.name} onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))} /></FormField>

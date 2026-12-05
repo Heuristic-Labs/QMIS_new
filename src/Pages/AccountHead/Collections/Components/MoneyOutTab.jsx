@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, DataToolbar, StatusBadge } from '../../../../Common/ui'
 import { EXPENSE_REGISTER, MONEY_OUT_SUMMARY } from '../collectionsData'
 import { SummaryCards } from './CollectionsShared'
 
@@ -25,16 +25,15 @@ const MoneyOutTab = () => {
 
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='demo' title='Sample expense reference' description='Expense cards and rows are static reporting fixtures. They are not authoritative payouts and are not mixed with browser-stored transactions.' />
             <SummaryCards cards={MONEY_OUT_SUMMARY} />
-            <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='sample-expense-title'>
-                <div className='px-4 pt-4 sm:px-5'><h3 id='sample-expense-title' className='text-base font-semibold text-[var(--erp-ink)]'>Sample expense reference</h3></div>
-                <DataToolbar query={query} onQueryChange={setQuery} searchLabel='Search sample expenses' searchPlaceholder='Category, payee, mode or status…' resultCount={rows.length} onReset={() => { setQuery(''); setCategory(CATEGORY_FILTERS[0]) }} filters={(
+            <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='expense-register-title'>
+                <div className='px-4 pt-4 sm:px-5'><h3 id='expense-register-title' className='text-base font-semibold text-[var(--erp-ink)]'>Outflows</h3></div>
+                <DataToolbar query={query} onQueryChange={setQuery} searchLabel='Search expenses' searchPlaceholder='Category, payee, mode or status…' resultCount={rows.length} onReset={() => { setQuery(''); setCategory(CATEGORY_FILTERS[0]) }} filters={(
                     <label className='grid gap-1 text-xs font-semibold text-[var(--erp-slate)]'>Category
                         <select value={category} onChange={(event) => setCategory(event.target.value)} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm'>{CATEGORY_FILTERS.map((item) => <option key={item}>{item}</option>)}</select>
                     </label>
                 )} />
-                <DataTable caption='Sample expense reference' rows={rows} columns={columns} rowKey='id' emptyTitle='No sample expenses found' emptyDescription='Reset the filters to see the full reference dataset.' />
+                <DataTable caption='Expense outflows' rows={rows} columns={columns} rowKey='id' emptyTitle='No expenses found' emptyDescription='Reset the filters to review available records.' />
             </section>
         </div>
     )

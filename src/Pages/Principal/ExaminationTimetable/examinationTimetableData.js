@@ -10,38 +10,47 @@ export const ROUTE_BASE = '/principal/examination-timetable'
 export const CREATE_ROUTE = '/principal/create-examination-timetable'
 export const EDIT_ROUTE = (id) => `/principal/edit-examination-timetable/${id}`
 
+/** Only Coordinator creates exam schedules (whole grade or one section) → Director approves. */
 export const getExamTimetableRoutes = (pathname = '') => {
     if (String(pathname).startsWith('/teacher')) {
         return {
             listPath: '/teacher/student-evaluation/exam-schedule',
-            createPath: '/teacher/student-evaluation/exam-schedule/create',
-            editPath: (id) => `/teacher/student-evaluation/exam-schedule`,
-            canEdit: true,
+            createPath: null,
+            editPath: () => '/teacher/student-evaluation/exam-schedule',
+            canCreate: false,
+            canEdit: false,
         }
     }
     if (String(pathname).startsWith('/coordinator')) {
         return {
             listPath: '/coordinator/student-evaluation/exam-schedule',
             createPath: '/coordinator/student-evaluation/exam-schedule/create',
-            editPath: (id) => `/coordinator/student-evaluation/exam-schedule`,
+            editPath: () => '/coordinator/student-evaluation/exam-schedule',
+            canCreate: true,
             canEdit: true,
         }
     }
     if (String(pathname).startsWith('/director')) {
         return {
             listPath: '/director/examination-approvals',
-            createPath: '/director/create-examination-timetable',
+            createPath: null,
             editPath: (id) => `/director/edit-examination-timetable/${id}`,
-            canEdit: true,
+            canCreate: false,
+            canEdit: false,
         }
     }
     return {
         listPath: ROUTE_BASE,
-        createPath: CREATE_ROUTE,
+        createPath: null,
         editPath: EDIT_ROUTE,
-        canEdit: true,
+        canCreate: false,
+        canEdit: false,
     }
 }
+
+/** Empty section = whole grade (every section of that class). */
+export const ALL_SECTIONS_VALUE = ''
+export const ALL_SECTIONS_LABEL = 'All sections'
 
 export const EXAM_STATUSES = ['Draft', 'Published']
 export const APPROVAL_STATUSES = ['Pending', 'Approved', 'Denied']
@@ -110,7 +119,7 @@ export const defaultExamTimetableForm = () => ({
     examId: '',
     examName: '',
     className: '',
-    section: '',
+    section: ALL_SECTIONS_VALUE,
     teacherName: '',
     status: 'Published',
     startDate: null,
@@ -152,20 +161,33 @@ export const mapExamApiToTimetableRecord = (exam) => {
                 : statusRaw.includes('reject') || statusRaw.includes('den')
                   ? 'Denied'
                   : 'Pending'
+    const className = exam.className || exam.class_name || ''
+    const section = exam.section || ''
+    const submittedAt = exam.submittedAt || exam.submitted_at || ''
     return {
         id: String(exam.id),
         examName: exam.name || exam.examName || '',
         examType: exam.examType || exam.exam_type || '',
         academicYear: exam.academicYear || exam.academic_year || '',
-        className: exam.className || exam.class_name || '',
-        section: exam.section || '',
+        className,
+        section,
+        classSection: section
+            ? `${className} - ${section}`
+            : className
+              ? `${className} · All sections`
+              : '—',
         teacherName: exam.teacherName || exam.teacher_name || '',
         status,
         startDate: exam.startDate || exam.start_date || '',
         endDate: exam.endDate || exam.end_date || '',
         createdDate: '',
+        submittedBy: exam.submittedBy || exam.submitted_by || '—',
+        submittedDate: submittedAt
+            ? String(submittedAt).slice(0, 10)
+            : '',
         approvalStatus,
         approvalId: exam.approvalId || exam.approval_id || null,
+        rejectionReason: exam.rejectionReason || exam.rejection_reason || '',
         timelines: Array.isArray(exam.timelines) ? exam.timelines : [],
         source: 'api',
     }
@@ -380,5 +402,10 @@ export const buildExamGridFromTimelines = (timelines = []) => {
     }
 }
 
-export const getClassSectionLabel = (record) =>
-    `${record.className} - ${record.section}`
+export const getClassSectionLabel = (record) => {
+    const section = String(record?.section || '').trim()
+    if (!section || section.toLowerCase() === 'all' || section.toLowerCase() === 'all sections') {
+        return `${record.className} · ${ALL_SECTIONS_LABEL}`
+    }
+    return `${record.className} - ${section}`
+}

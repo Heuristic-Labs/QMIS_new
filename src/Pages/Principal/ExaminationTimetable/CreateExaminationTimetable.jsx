@@ -9,15 +9,17 @@ import ClassWeightagePanel from '../../../Common/ExamSchedule/ClassWeightagePane
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
 import { useTeacherRoster } from '../TeacherAllocation/useTeacherRoster'
 import {
+    ALL_SECTIONS_LABEL,
+    ALL_SECTIONS_VALUE,
     EXAM_STATUSES,
     GRADES,
     ROUTE_BASE,
-    SECTIONS,
     TEACHERS,
     createCampusExamTimetable,
     defaultExamTimetableForm,
     generateExamId,
     getExamTimetableRoutes,
+    getSectionOptions,
 } from './examinationTimetableData'
 
 const inputClass =
@@ -29,7 +31,8 @@ const selectClass =
 const CreateExaminationTimetable = () => {
     const navigate = useNavigate()
     const location = useLocation()
-    const listPath = getExamTimetableRoutes(location.pathname).listPath || ROUTE_BASE
+    const routes = getExamTimetableRoutes(location.pathname)
+    const listPath = routes.listPath || ROUTE_BASE
     useClassCatalogVersion()
     useTeacherRoster()
     const [form, setForm] = useState(() => ({
@@ -37,16 +40,39 @@ const CreateExaminationTimetable = () => {
         examId: generateExamId(),
     }))
     const [errors, setErrors] = useState([])
+    const sectionOptions = getSectionOptions(form.className)
+
+    if (!routes.canCreate) {
+        return (
+            <section className='bg-white rounded-2xl shadow-md p-6 space-y-4'>
+                <h2 className='text-xl font-semibold text-black'>Create Examination Timetable</h2>
+                <p className='text-sm text-[#667085]'>
+                    Only the Coordinator can create exam schedules. After submit, the Director approves them.
+                </p>
+                <button
+                    type='button'
+                    onClick={() => navigate(listPath)}
+                    className='bg-white text-[#515DEF] text-sm px-6 py-2 rounded-md border border-[#515DEF] hover:bg-[#515DEF] hover:text-white transition-all cursor-pointer'
+                >
+                    Back to list
+                </button>
+            </section>
+        )
+    }
 
     const updateField = (key, value) => {
-        setForm((current) => ({ ...current, [key]: value }))
+        setForm((current) => {
+            if (key === 'className') {
+                return { ...current, className: value, section: ALL_SECTIONS_VALUE }
+            }
+            return { ...current, [key]: value }
+        })
     }
 
     const validate = () => {
         const nextErrors = []
         if (!form.examName) nextErrors.push('Exam name is required.')
         if (!form.className) nextErrors.push('Class is required.')
-        if (!form.section) nextErrors.push('Section is required.')
         if (!form.timelines.some((row) => row.day && row.subject && row.startTime && row.endTime)) {
             nextErrors.push('Add at least one complete timeline row.')
         }
@@ -71,7 +97,7 @@ const CreateExaminationTimetable = () => {
                 <div>
                     <h2 className='text-xl font-semibold text-black'>Create Examination Timetable</h2>
                     <p className='text-sm text-[#667085] mt-1'>
-                        Enter exam details once, then add multiple exam timelines using Add More.
+                        Coordinator schedules an exam for the whole grade or one section, then submits it for Director approval.
                     </p>
                 </div>
 
@@ -116,12 +142,21 @@ const CreateExaminationTimetable = () => {
                         </div>
                         <div className='flex flex-col gap-y-2'>
                             <label htmlFor='section' className='text-base font-medium text-[#1E1E1E]'>Section:</label>
-                            <select id='section' value={form.section} onChange={(e) => updateField('section', e.target.value)} className={selectClass}>
-                                <option value=''>Select section</option>
-                                {SECTIONS.map((section) => (
+                            <select
+                                id='section'
+                                value={form.section}
+                                onChange={(e) => updateField('section', e.target.value)}
+                                className={selectClass}
+                                disabled={!form.className}
+                            >
+                                <option value={ALL_SECTIONS_VALUE}>{ALL_SECTIONS_LABEL}</option>
+                                {sectionOptions.map((section) => (
                                     <option key={section} value={section}>{section}</option>
                                 ))}
                             </select>
+                            <p className='text-xs text-[#667085]'>
+                                Choose {ALL_SECTIONS_LABEL} for every section of this grade, or pick one section only.
+                            </p>
                         </div>
                         <div className='flex flex-col gap-y-2'>
                             <label htmlFor='teacher-name' className='text-base font-medium text-[#1E1E1E]'>Teacher Name:</label>
@@ -192,7 +227,7 @@ const CreateExaminationTimetable = () => {
                     onClick={handleSubmit}
                     className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full'
                 >
-                    Save Timetable
+                    Submit for Director approval
                 </button>
             </div>
         </section>

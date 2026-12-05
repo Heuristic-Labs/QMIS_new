@@ -66,6 +66,46 @@ class MeResponse(BaseModel):
     is_active: bool
 
 
+class MyProfileOut(BaseModel):
+    """Signed-in staff profile used by /my-profile and /settings."""
+
+    email: CampusEmail
+    fullName: str = ""
+    staffCode: str = ""
+    gender: str = ""
+    phone: str = ""
+    dateOfBirth: str = ""
+    bloodGroup: str = ""
+    nationality: str = ""
+    languages: str = ""
+    personalEmail: str = ""
+    emergencyContact: str = ""
+    street: str = ""
+    city: str = ""
+    state: str = ""
+    country: str = ""
+    pincode: str = ""
+    settings: dict = Field(default_factory=dict)
+
+
+class MyProfileUpdate(BaseModel):
+    fullName: str | None = Field(default=None, max_length=240)
+    gender: str | None = Field(default=None, max_length=24)
+    phone: str | None = Field(default=None, max_length=32)
+    dateOfBirth: str | None = Field(default=None, max_length=32)
+    bloodGroup: str | None = Field(default=None, max_length=16)
+    nationality: str | None = Field(default=None, max_length=80)
+    languages: str | None = Field(default=None, max_length=200)
+    personalEmail: str | None = Field(default=None, max_length=254)
+    emergencyContact: str | None = Field(default=None, max_length=200)
+    street: str | None = Field(default=None, max_length=500)
+    city: str | None = Field(default=None, max_length=120)
+    state: str | None = Field(default=None, max_length=120)
+    country: str | None = Field(default=None, max_length=120)
+    pincode: str | None = Field(default=None, max_length=20)
+    settings: dict | None = None
+
+
 class AcademicYearCreate(BaseModel):
     name: str = Field(min_length=4, max_length=50)
     start_date: date | None = None

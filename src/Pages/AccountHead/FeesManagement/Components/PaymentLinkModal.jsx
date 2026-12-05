@@ -3,7 +3,6 @@ import { toast } from 'react-toastify'
 import { Copy, Mail, MessageCircle } from 'lucide-react'
 import { formatCurrency } from '../../financeDomain/financeHelpers'
 import { DELIVERY_TONE_CLASSES, channelLabel, describeDelivery } from '../../financeDomain/financeDelivery'
-import IntegrationNotice from '../../../../Common/ui/IntegrationNotice'
 import Dialog from '../../../../Common/ui/Dialog'
 
 const defaultRecipient = (student, channel) => (
@@ -53,19 +52,6 @@ const PaymentLinkModal = ({ isOpen, onClose, link, student, onSend }) => {
     return (
         <Dialog open={isOpen} onClose={sending ? () => {} : onClose} title='Payment link' description={`Reference ${link.reference}`} size='md'>
                 <div className='space-y-4'>
-                    {link.demo ? (
-                        <IntegrationNotice
-                            state='demo'
-                            title='Demo payment order'
-                            description='The gateway is in demo mode. This link is recorded on the Finance server, but it is not a live merchant charge.'
-                        />
-                    ) : (
-                        <IntegrationNotice
-                            state='connected'
-                            title='Payment link created on the Finance server'
-                            description='The instalments are marked paid only when the gateway confirms the payment.'
-                        />
-                    )}
                     <p className='text-sm text-[#667085]'>
                         Reference <span className='font-mono text-[#515DEF]'>{link.reference}</span> for {formatCurrency(link.amount)} · Status {link.status || 'OPEN'}.
                         Student IDs are not exposed in the link.

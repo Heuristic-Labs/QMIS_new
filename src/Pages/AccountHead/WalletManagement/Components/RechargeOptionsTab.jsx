@@ -1,5 +1,5 @@
 import { Banknote, CreditCard, Landmark, QrCode, Settings2 } from 'lucide-react'
-import { DataTable, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, StatusBadge } from '../../../../Common/ui'
 import { RECHARGE_METHODS } from '../walletManagementData'
 
 const METHOD_ICONS = { qr: QrCode, card: CreditCard, bank: Landmark, cash: Banknote }
@@ -14,7 +14,6 @@ const RechargeOptionsTab = () => {
     ]
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='disconnected' title='Recharge-method configuration unavailable' description='These methods are a static configuration reference. Adding or editing a method requires the connected wallet, payment and RBAC services.' />
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='recharge-options-title'>
                 <div className='flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5'>
                     <div><h3 id='recharge-options-title' className='text-base font-semibold text-[var(--erp-ink)]'>Configured recharge options</h3><p className='mt-1 text-xs text-[var(--erp-muted)]'>Static reference · no payment service connected</p></div>

@@ -37,11 +37,13 @@ import {
     enrollStudentInActivity,
     updateStudentActivityAttendance,
     getActivities,
+    hydrateActivitiesFromApi,
     saveActivities,
     MD_APPROVAL_STATUS,
     mdApprovalBadgeColor,
-    getPersonInCharge
+    getPersonInCharge,
 } from './activitiesData'
+import { canUseActivitiesApi } from '../../services/activitiesApi'
 
 const CATEGORY_TABS = [
     { key: 'all', label: 'All Activities', icon: Trophy, color: 'text-blue-600' },
@@ -85,6 +87,22 @@ export default function CentralActivitiesWorkspace({ defaultCategory = 'all', ro
         description: '',
         participantCount: 50,
     })
+
+    // Load campus activities from the API when signed in (avoid demo seed).
+    useEffect(() => {
+        if (!canUseActivitiesApi()) return undefined
+        let cancelled = false
+        hydrateActivitiesFromApi()
+            .then(() => {
+                if (!cancelled) setRefreshTrigger((n) => n + 1)
+            })
+            .catch(() => {
+                /* keep memory state when offline */
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     // Fetch activities
     const allActivities = useMemo(() => {

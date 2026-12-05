@@ -1,5 +1,5 @@
 import { Building2, FileSpreadsheet, Fingerprint, Mail, MessageCircle, QrCode } from 'lucide-react'
-import { DataTable, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, StatusBadge } from '../../../../Common/ui'
 import { INTEGRATIONS } from '../settingsData'
 import { SettingsPanel } from './SettingsShared'
 
@@ -16,7 +16,6 @@ const columns = [
 
 const IntegrationsTab = () => (
     <div className='space-y-5'>
-        <IntegrationNotice state='unavailable' title='Integration administration disconnected' description='Statuses are sample reference values. Credentials, OAuth consent, secrets, health checks and webhooks must be managed by secure backend integration services.' />
         <SettingsPanel title='Connected services reference'>
             <DataTable caption='Finance integration register' rows={INTEGRATIONS} columns={columns} rowKey='id' emptyTitle='No integrations listed' emptyDescription='Connect the integration service to load configured providers.' renderActions={() => <button type='button' disabled title='Integration configuration requires the secure backend service.' className='min-h-9 rounded-md border border-[var(--erp-line-strong)] px-3 text-sm font-semibold text-[var(--erp-muted)] opacity-60'>Configuration unavailable</button>} />
         </SettingsPanel>

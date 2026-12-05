@@ -9,10 +9,57 @@ from app.core.config import settings
 from app.core.passwords import password_policy_message
 from app.core.security import create_access_token, hash_password, verify_password
 from app.deps import permission_codes_for, role_code_for
-from app.models import Campus, OtpChallenge, Role, User
+from app.models import Campus, HrEmployee, OtpChallenge, Role, User, UserProfile
+from app.models.base import utcnow
 from app.services import auth_guard
 from app.services.audit import write_audit
 from app.services.errors import fail
+
+_PROFILE_EXTRA_KEYS = (
+    "dateOfBirth",
+    "bloodGroup",
+    "nationality",
+    "languages",
+    "personalEmail",
+    "emergencyContact",
+    "street",
+    "city",
+    "state",
+    "country",
+    "pincode",
+)
+
+_SETTINGS_KEYS = (
+    "displayName",
+    "defaultLanding",
+    "dateFormat",
+    "currency",
+    "emailAlerts",
+    "smsAlerts",
+    "whatsappReceipts",
+    "theme",
+    "language",
+    "academicYear",
+    "dsrCutoffHour",
+    "biometricInterval",
+)
+
+
+def _clean_settings(raw) -> dict:
+    if not isinstance(raw, dict):
+        return {}
+    cleaned: dict = {}
+    for key in _SETTINGS_KEYS:
+        if key not in raw:
+            continue
+        value = raw[key]
+        if isinstance(value, bool):
+            cleaned[key] = value
+        elif value is None:
+            continue
+        else:
+            cleaned[key] = str(value).strip()[:200]
+    return cleaned
 
 OTP_CHALLENGE_MESSAGE = "If an account exists for this email, a one-time code has been generated."
 
@@ -187,6 +234,138 @@ def me_payload(db: Session, user: User) -> dict:
         "must_change_password": user.must_change_password,
         "is_active": user.is_active,
     }
+
+
+def _split_full_name(full_name: str) -> tuple[str, str]:
+    parts = [part for part in str(full_name or "").strip().split() if part]
+    if not parts:
+        return ("Staff", "User")
+    if len(parts) == 1:
+        return (parts[0][:120], "User")
+    return (parts[0][:120], " ".join(parts[1:])[:120])
+
+
+def _profile_payload(user: User, profile: UserProfile | None) -> dict:
+    extra = dict(profile.extra or {}) if profile is not None else {}
+    full_name = ""
+    if profile is not None:
+        full_name = " ".join(
+            part for part in (profile.first_name, profile.middle_name, profile.last_name) if part
+        ).strip()
+    return {
+        "email": user.email,
+        "fullName": full_name,
+        "staffCode": profile.staff_code if profile is not None else "",
+        "gender": profile.gender if profile is not None else "",
+        "phone": profile.mobile_number if profile is not None else "",
+        "dateOfBirth": str(extra.get("dateOfBirth") or ""),
+        "bloodGroup": str(extra.get("bloodGroup") or ""),
+        "nationality": str(extra.get("nationality") or ""),
+        "languages": str(extra.get("languages") or ""),
+        "personalEmail": str(extra.get("personalEmail") or ""),
+        "emergencyContact": str(extra.get("emergencyContact") or ""),
+        "street": str(extra.get("street") or ""),
+        "city": str(extra.get("city") or ""),
+        "state": str(extra.get("state") or ""),
+        "country": str(extra.get("country") or ""),
+        "pincode": str(extra.get("pincode") or ""),
+        "settings": _clean_settings(extra.get("workspaceSettings")),
+    }
+
+
+def _ensure_self_profile(db: Session, user: User) -> UserProfile:
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
+    if profile is not None:
+        return profile
+    local = (user.email or "staff").split("@", 1)[0].upper().replace(".", "")[:12] or "STAFF"
+    staff_code = f"SELF-{local}"
+    taken = db.scalar(select(UserProfile.id).where(UserProfile.staff_code == staff_code))
+    if taken is not None:
+        staff_code = f"SELF-{str(user.id).replace('-', '')[:10].upper()}"
+    first_name, last_name = _split_full_name((user.email or "Staff").split("@", 1)[0].replace(".", " ").title())
+    profile = UserProfile(
+        user_id=user.id,
+        campus_id=user.campus_id,
+        staff_code=staff_code,
+        first_name=first_name,
+        middle_name="",
+        last_name=last_name,
+        gender="",
+        mobile_number="",
+        extra={},
+        created_by=user.id,
+    )
+    db.add(profile)
+    db.flush()
+    return profile
+
+
+def get_my_profile(db: Session, user: User) -> dict:
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
+    return _profile_payload(user, profile)
+
+
+def update_my_profile(db: Session, user: User, changes: dict) -> dict:
+    """Self-service update of the signed-in user's profile. Creates a profile row if missing."""
+    profile = _ensure_self_profile(db, user)
+    if "fullName" in changes and changes["fullName"] is not None:
+        first_name, last_name = _split_full_name(changes["fullName"])
+        profile.first_name = first_name
+        profile.middle_name = ""
+        profile.last_name = last_name
+    if "gender" in changes and changes["gender"] is not None:
+        profile.gender = str(changes["gender"]).strip()[:24]
+    if "phone" in changes and changes["phone"] is not None:
+        profile.mobile_number = str(changes["phone"]).strip()[:32]
+    extra = dict(profile.extra or {})
+    for key in _PROFILE_EXTRA_KEYS:
+        if key in changes and changes[key] is not None:
+            text = str(changes[key]).strip()[:500]
+            if text:
+                extra[key] = text
+            else:
+                extra.pop(key, None)
+    if "settings" in changes and changes["settings"] is not None:
+        merged = dict(extra.get("workspaceSettings") or {})
+        merged.update(_clean_settings(changes["settings"]))
+        extra["workspaceSettings"] = merged
+        # Keep display name on the profile row when settings include it.
+        display_name = merged.get("displayName")
+        if display_name:
+            first_name, last_name = _split_full_name(str(display_name))
+            profile.first_name = first_name
+            profile.middle_name = ""
+            profile.last_name = last_name
+    profile.extra = extra
+    profile.updated_at = utcnow()
+
+    # Keep the linked HR employee phone/name in sync when one exists for this login.
+    employee = db.scalar(
+        select(HrEmployee).where(
+            HrEmployee.campus_id == user.campus_id,
+            HrEmployee.email == user.email,
+        )
+    )
+    if employee is not None:
+        if "fullName" in changes and changes["fullName"] is not None:
+            first_name, last_name = _split_full_name(changes["fullName"])
+            employee.first_name = first_name
+            employee.last_name = last_name
+        if "phone" in changes and changes["phone"] is not None:
+            employee.phone = str(changes["phone"]).strip()[:32] or employee.phone
+
+    write_audit(
+        db,
+        action="PROFILE_UPDATED",
+        entity_type="user",
+        entity_id=str(user.id),
+        actor_id=user.id,
+        campus_id=user.campus_id,
+        details=profile.staff_code,
+    )
+    db.commit()
+    db.refresh(profile)
+    return _profile_payload(user, profile)
 
 
 def _token_payload(db: Session, user: User) -> dict:

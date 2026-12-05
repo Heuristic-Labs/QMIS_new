@@ -161,30 +161,11 @@ export const academicService = {
     const dossiersRes = await apiClient.get('/api/v1/academics/dossiers');
     if (!dossiersRes.success || !Array.isArray(dossiersRes.data)) return dossiersRes;
 
-    const found = dossiersRes.data.find((d) => d.studentId === studentId);
+    const found = dossiersRes.data.find((d) => String(d.studentId) === String(studentId));
     if (found) {
       return { success: true, data: found, meta: null, error: null };
     }
 
-    // Default dossier fallback for demo students
-    return {
-      success: true,
-      data: {
-        studentId,
-        admissionNumber: `ADM-${studentId}`,
-        fullName: 'Enrolled Student',
-        gender: 'Male',
-        grade: 'Grade 10',
-        section: 'A',
-        attendancePercentage: 94.0,
-        scholasticRank: 5,
-        parentDetails: {
-          fatherName: 'Guardian',
-          fatherPhone: '+91 98400 00000',
-        },
-      },
-      meta: null,
-      error: null,
-    };
+    return { success: true, data: null, meta: null, error: null };
   },
 };

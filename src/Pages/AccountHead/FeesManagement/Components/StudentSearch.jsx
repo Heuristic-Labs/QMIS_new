@@ -33,7 +33,11 @@ const StudentSearch = ({ students, academicYear, onAcademicYearChange, selectedS
     const options = useMemo(() => students.map((student) => ({
         value: student.id,
         label: `${student.name} · ${student.className}-${student.section}`,
-        subLabel: `${student.admissionNo} · Roll ${student.rollNo} · ${student.phone}`,
+        subLabel: [
+            student.admissionNo,
+            student.rollNo ? `Roll ${student.rollNo}` : null,
+            student.phone || null,
+        ].filter(Boolean).join(' · '),
         student,
     })), [students])
 

@@ -20,6 +20,7 @@ import { getParentByEmail } from '../../../Pages/Parent/parentData'
 import SwitchChild from '../../../Pages/Parent/Components/SwitchChild'
 import { getProfileLabel } from '../../../Pages/Authentication/profileOptions'
 import { ENTERPRISE_EMPLOYEES } from '../../AttendanceAndLeave/attendanceLeaveData'
+import { apiGetMyProfile } from '../../../services/authApi'
 
 const UserDropdown = () => {
     const navigate = useNavigate()
@@ -36,29 +37,43 @@ const UserDropdown = () => {
     const displayEmail = authEmail || (role ? FAKE_CREDENTIALS[role]?.email : '')
     const parentAccount = role === ROLES.PARENT ? getParentByEmail(displayEmail) : null
     const roleLabel = getProfileLabel(role)
-    const displayName = authName || (parentAccount?.name ?? roleLabel ?? 'User')
+    const [profileName, setProfileName] = useState('')
+    const [profileStaffCode, setProfileStaffCode] = useState('')
+    const displayName = profileName || authName || (parentAccount?.name ?? roleLabel ?? 'User')
 
+    // Match the staff directory by email only — never by role, or every Admin gets EMP-ADM-001.
     const employee = useMemo(() => {
         const normalized = (displayEmail || '').toLowerCase().trim()
-        return (
-            ENTERPRISE_EMPLOYEES.find((e) => e.email?.toLowerCase() === normalized) ||
-            ENTERPRISE_EMPLOYEES.find((e) => e.roleKey === role) ||
-            null
-        )
-    }, [displayEmail, role])
+        if (!normalized) return null
+        return ENTERPRISE_EMPLOYEES.find((e) => e.email?.toLowerCase() === normalized) || null
+    }, [displayEmail])
 
-    // A student loaded from the server shows their own admission number and class, never a placeholder
-    // (the staff directory lookup above can otherwise match an unrelated "student" entry by role).
+    // A student loaded from the server shows their own admission number and class, never a placeholder.
     const serverStudent = role === ROLES.STUDENT && activeStudent?.placementStatus !== undefined ? activeStudent : null
     const employeeId = (serverStudent && getStudentDisplayId(serverStudent))
-        || authEmployeeId || employee?.id
-        || (role === ROLES.STUDENT ? 'STU-2026-104' : role === ROLES.PARENT ? 'PAR-2026-088' : 'EMP-2026-042')
+        || profileStaffCode || authEmployeeId || employee?.id
+        || '—'
     const departmentName = (serverStudent && formatGradeSection(serverStudent))
         || authDepartment || employee?.department
-        || (role === ROLES.STUDENT ? 'Grade 10 - Section A' : role === ROLES.PARENT ? 'Parent Community' : 'Administration')
+        || (role === ROLES.STUDENT ? '—' : role === ROLES.PARENT ? 'Parent Community' : roleLabel || '—')
 
     const [open, setOpen] = useState(false)
     const dropdownRef = useRef(null)
+
+    useEffect(() => {
+        if (role === ROLES.STUDENT || role === ROLES.PARENT || !displayEmail) return undefined
+        let live = true
+        apiGetMyProfile()
+            .then((profile) => {
+                if (!live || !profile) return
+                if (profile.fullName) setProfileName(profile.fullName)
+                if (profile.staffCode) setProfileStaffCode(profile.staffCode)
+            })
+            .catch(() => {})
+        return () => {
+            live = false
+        }
+    }, [displayEmail, role])
 
     const toggleDropdown = () => setOpen((prev) => !prev)
 

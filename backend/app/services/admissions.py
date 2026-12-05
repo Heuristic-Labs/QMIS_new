@@ -900,6 +900,81 @@ def waive_registration_fee(db: Session, actor: User, admission_id: UUID, body: d
     return record
 
 
+def collect_registration_fee(db: Session, actor: User, admission_id: UUID, body: dict) -> dict:
+    """Finance desk records a settled admission/registration receipt for a pending admission."""
+    from app.services import finance_actions as fa
+
+    # Desk-only (Account Head / Finance Manager / assistants) — not Admissions or a generic Admin click.
+    fa._require_desk_collector(db, actor)
+
+    row = _get_admission(db, actor, admission_id)
+    if row.status == "Enrolled":
+        fail(409, "already_enrolled", "This admission is already enrolled.")
+    if _registration_fee_cleared(db, actor, row):
+        fail(409, "fee_already_cleared", "Registration fee is already cleared for this admission.")
+
+    required = _registration_fee_required_amount(row)
+    payload = dict(body or {})
+    raw_amount = payload.get("amount")
+    if raw_amount is None or str(raw_amount).strip() == "":
+        if required is None:
+            fail(422, "amount_required", "Enter the registration fee amount collected.")
+        amount = required
+    else:
+        try:
+            amount = float(str(raw_amount).replace("₹", "").replace(",", "").strip())
+        except (TypeError, ValueError):
+            fail(422, "invalid_amount", "Amount must be a number.")
+    if amount <= 0:
+        fail(422, "invalid_amount", "Amount must be greater than zero.")
+    if required is not None and amount + 0.009 < required:
+        fail(
+            422,
+            "amount_short",
+            f"Collected amount must cover the registration fee of ₹{required:.2f}.",
+        )
+
+    result = fa.collect_admission_registration_fee(
+        db,
+        actor,
+        {
+            "admissionNo": row.admission_code,
+            "admissionCode": row.admission_code,
+            "studentName": _full_name(row),
+            "amount": amount,
+            "paymentMode": payload.get("paymentMode") or payload.get("payment_mode") or "CASH",
+            "paymentReference": payload.get("paymentReference") or payload.get("referenceNumber") or "",
+            "details": payload.get("details") if isinstance(payload.get("details"), dict) else {},
+            "narration": payload.get("remarks") or payload.get("narration") or "",
+            "collectedBy": payload.get("collectedBy") or actor.email,
+            "paymentDate": payload.get("paymentDate") or "",
+            "academicYear": payload.get("academicYear") or "",
+        },
+    )
+    write_audit(
+        db,
+        action="ADMISSION_FEE_COLLECTED",
+        entity_type="admission",
+        entity_id=str(row.id),
+        actor_id=actor.id,
+        campus_id=actor.campus_id,
+        details=(
+            f"receipt={(result.get('receipt') or {}).get('receiptNo')};"
+            f"amount={amount:.2f};mode={payload.get('paymentMode') or 'CASH'}"
+        ),
+    )
+    db.commit()
+    receipt = result.get("receipt") or {}
+    return {
+        "success": True,
+        "admissionId": str(row.id),
+        "admissionCode": row.admission_code,
+        "receipt": receipt,
+        "transaction": result.get("transaction"),
+        "feeCleared": _registration_fee_cleared(db, actor, row),
+    }
+
+
 def _registration_fee_cleared(db: Session, actor: User, row: Admission) -> bool:
     """Zero fee, a Finance-recorded waiver, or a settled Finance receipt for this admission.
 
@@ -1026,6 +1101,13 @@ def enroll_admission(db: Session, actor: User, admission_id: UUID, payload: Enro
     db.commit()
     db.refresh(row)
     db.refresh(student)
+    try:
+        from app.services.finance_actions import apply_academic_fees_for_student
+
+        # Academic-year fee ledger: apply matching (or default) fee structures immediately.
+        apply_academic_fees_for_student(db, actor, student.id)
+    except Exception:
+        pass
     try:
         from app.services.integrations import whatsapp_events as wa
 

@@ -18,8 +18,6 @@ import {
 } from './SettingsShared'
 import { useFinance } from '../../financeDomain/FinanceContext'
 import { formatDisplayDateTime } from '../../financeDomain/financeHelpers'
-import { IntegrationNotice } from '../../../../Common/ui'
-
 const GeneralTab = () => {
     const [general, setGeneral] = useState(GENERAL_SETTINGS)
     const [booksClosure, setBooksClosure] = useState(BOOKS_CLOSURE_TOGGLES)
@@ -141,17 +139,9 @@ const GeneralTab = () => {
                 ))}
             </SettingsPanel>
 
-            <SettingsPanel
-                title='Finance storage'
-                sub='Where Finance records are kept.'
-            >
+            <SettingsPanel title='Finance storage' sub='Connection status'>
                 <div className='space-y-3 text-sm text-[#667085]'>
-                    <IntegrationNotice
-                        state='demo'
-                        title='Partly connected to the Finance server'
-                        description='Fee collection and receipts, fee structures, fine rules, bank accounts, POS terminals and the annual budget are stored on the Finance server. Cheque settlement, receipt sending and payment links also run on the Finance server. Activity fees, refunds, wallets, manual ledger entries and vouchers are not connected yet and must not be treated as financial records.'
-                    />
-                    <p>Finance server: <span className='font-medium text-[#1E1E1E]'>{financePersistence?.apiEnabled ? 'Connected' : 'Switched off'}</span></p>
+                    <p>Status: <span className='font-medium text-[#1E1E1E]'>{financePersistence?.apiEnabled ? 'Connected' : 'Offline'}</span></p>
                     <p>
                         Last saved:{' '}
                         <span className='text-[#1E1E1E]'>
@@ -159,9 +149,6 @@ const GeneralTab = () => {
                                 ? formatDisplayDateTime(financePersistence.lastSavedAt)
                                 : 'Not saved yet'}
                         </span>
-                    </p>
-                    <p className='text-xs'>
-                        Finance records live in PostgreSQL. Clearing site data or switching browser does not remove them.
                     </p>
                 </div>
             </SettingsPanel>

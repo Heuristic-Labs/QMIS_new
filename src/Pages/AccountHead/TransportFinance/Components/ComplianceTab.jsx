@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, DataToolbar, StatusBadge } from '../../../../Common/ui'
 import { COMPLIANCE_DOCS, COMPLIANCE_SUMMARY } from '../transportFinanceData'
 import { SummaryCards } from './TransportShared'
 
@@ -26,7 +26,6 @@ const ComplianceTab = ({ complianceDocs = COMPLIANCE_DOCS }) => {
     ]
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='demo' title='Sample compliance register' description='Dates and statuses are reference records. Production renewal, file viewing, reminders and validation require document storage plus transport compliance APIs.' />
             <SummaryCards cards={COMPLIANCE_SUMMARY} />
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='compliance-register-title'>
                 <div className='px-4 pt-4 sm:px-5'><h3 id='compliance-register-title' className='text-base font-semibold text-[var(--erp-ink)]'>Compliance & documentation register</h3></div>

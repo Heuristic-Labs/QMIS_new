@@ -8,7 +8,7 @@ const routeFiles = [
     '../../../Routes/TeacherRoutes.jsx',
 ]
 
-test('student allocation opens the placement screens, and a teacher is told the workflow is not theirs', async () => {
+test('student allocation opens placement for principal roles; teacher gets class roster', async () => {
     const [director, coordinator, teacher] = await Promise.all(
         routeFiles.map((file) => readFile(new URL(file, import.meta.url), 'utf8')),
     )
@@ -24,6 +24,6 @@ test('student allocation opens the placement screens, and a teacher is told the 
     assert.match(director, /PlacementRoutes|PendingPlacementList/)
     assert.match(coordinator, /\/coordinator\/student-allocation/)
     assert.match(coordinator, /PendingPlacementList/)
-    assert.match(teacher, /UnavailableWorkflowPage/)
-    assert.match(teacher, /Student allocation/)
+    assert.match(teacher, /TeacherClassRoster/)
+    assert.match(teacher, /\/teacher\/student-allocation/)
 })

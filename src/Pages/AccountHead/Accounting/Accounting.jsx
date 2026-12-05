@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowRightLeft, BookOpen, Check, Download, FileText, Plus, RefreshCw, Upload } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ConfirmAction, IntegrationNotice, PageHeader } from '../../../Common/ui'
+import { ConfirmAction, PageHeader } from '../../../Common/ui'
 import { useAuth } from '../../../context/AuthContext'
 import { useFinance } from '../financeDomain/FinanceContext'
 import { PAYMENT_MODES, TRANSACTION_DIRECTIONS, TRANSACTION_STATUSES } from '../financeDomain/financeConstants'
@@ -239,8 +239,7 @@ const Accounting = () => {
         <section className='space-y-5'>
             <PageHeader
                 title={activeLabel}
-                description={SECTION_SUBTITLES[activeSection]}
-                context={`Academic year ${academicYear} · browser-stored workspace`}
+                context={`Academic year ${academicYear}`}
                 actions={renderActions()}
             />
 
@@ -251,12 +250,6 @@ const Accounting = () => {
                     </select>
                 </label>
             </div>
-
-            <IntegrationNotice
-                state='demo'
-                title='Browser-stored accounting workspace'
-                description='Entries, posting decisions and reconciliation changes remain in this browser. No banking, accounting, reporting or document-storage API is connected.'
-            />
 
             {activeSection === 'day-book' && <DayBookTab
                 entries={mergedDayBook}

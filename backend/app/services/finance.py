@@ -22,6 +22,7 @@ STATE_COLLECTIONS = (
     "chartOfAccounts",
     "journalVouchers",
     "bookFeeBreakup",
+    "feeProjections",
     "transactions",
     "receipts",
     "cheques",
@@ -243,7 +244,11 @@ def _enrolled_students(db: Session, campus_id) -> list[dict]:
                 "shortName": parts[0] if parts else name,
                 "initials": initials,
                 "admissionNo": student.admission_number,
-                "rollNo": "",
+                "rollNo": (
+                    str(student.roll_number)
+                    if student.roll_number is not None
+                    else ""
+                ),
                 "applicationNo": "",
                 "registerNo": "",
                 "className": student.class_name,
@@ -257,6 +262,7 @@ def _enrolled_students(db: Session, campus_id) -> list[dict]:
                 "email": (admission.email if admission else "") or "",
                 "familyId": str(student.parent_user_id or student.id),
                 "status": "Active",
+                "placementStatus": student.placement_status or "",
             }
         )
     return rows

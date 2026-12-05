@@ -12,7 +12,10 @@ import Approvals from '../Pages/AccountHead/Approvals/Approvals'
 import ReportsAnalytics from '../Pages/AccountHead/ReportsAnalytics/ReportsAnalytics'
 import Settings from '../Pages/AccountHead/Settings/Settings'
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'
-import { BookFeePage, BudgetPage, FeeProjectionPanel, MfpPlaceholder } from '../Common/demoDomain/DemoScreens'
+import BookFeePage from '../Pages/AccountHead/BookFee/BookFeePage'
+import BudgetPage from '../Pages/AccountHead/AnnualBudget/BudgetPage'
+import FeeProjectionPage from '../Pages/AccountHead/FeeProjection/FeeProjectionPage'
+import MfpReportPage from '../Pages/AccountHead/MfpReport/MfpReportPage'
 import PaymentVouchers from '../Pages/AccountHead/PaymentVouchers/PaymentVouchers'
 
 const AccountHeadRoutes = () => {
@@ -31,8 +34,8 @@ const AccountHeadRoutes = () => {
             <Route path="/account-head/payment-vouchers" element={<PaymentVouchers />} />
             <Route path="/account-head/book-fee" element={<BookFeePage />} />
             <Route path="/account-head/annual-budget" element={<BudgetPage />} />
-            <Route path="/account-head/mfp" element={<MfpPlaceholder />} />
-            <Route path="/account-head/fee-projection" element={<FeeProjectionPanel />} />
+            <Route path="/account-head/mfp" element={<MfpReportPage />} />
+            <Route path="/account-head/fee-projection" element={<FeeProjectionPage />} />
             {TaskManagementRoutes({ basePath: '/account-head' })}
                         <Route path="/account-head/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             {EnterpriseOperationsRoutes({ basePath: '/account-head', role: 'accounthead' })}

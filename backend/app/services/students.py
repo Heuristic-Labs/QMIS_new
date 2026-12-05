@@ -270,9 +270,35 @@ def _admission_for(db: Session, student: Student) -> Admission | None:
     )
 
 
-def _list_item(student: Student, admission: Admission | None) -> dict:
+def _fee_summary_by_student(db: Session, campus_id) -> dict[str, dict]:
+    """Academic-year fee totals from the Finance installment ledger (not admission fee)."""
+    from app.models.finance import FinanceRecord
+    from app.services.fee_structure_apply import summarize_student_installments
+
+    row = db.scalar(
+        select(FinanceRecord).where(
+            FinanceRecord.campus_id == campus_id,
+            FinanceRecord.collection == "snapshot",
+            FinanceRecord.public_id == "current",
+        )
+    )
+    if row is None:
+        return {}
+    body = dict(row.body or {})
+    installments = [item for item in (body.get("installments") or []) if isinstance(item, dict)]
+    by_student: dict[str, list] = {}
+    for item in installments:
+        sid = str(item.get("studentId") or "").strip()
+        if not sid:
+            continue
+        by_student.setdefault(sid, []).append(item)
+    return {sid: summarize_student_installments(rows) for sid, rows in by_student.items()}
+
+
+def _list_item(student: Student, admission: Admission | None, fee_summary: dict | None = None) -> dict:
     class_name = student.class_name or ""
     section = student.section or ""
+    fees = fee_summary or {}
     return {
         "id": str(student.id),
         "name": student.full_name,
@@ -297,6 +323,13 @@ def _list_item(student: Student, admission: Admission | None) -> dict:
         "city": (admission.city if admission else None) or "",
         "status": (admission.status if admission else None) or "Active",
         "createdAt": _iso(student.created_at),
+        # Academic ledger (tuition etc.) — never the one-time admission/registration fee.
+        "feeStatus": fees.get("feeStatus") or "—",
+        "feeTotal": fees.get("feeTotal"),
+        "feePaid": fees.get("feePaid"),
+        "feeOutstanding": fees.get("feeOutstanding"),
+        "pendingFeeAmount": fees.get("feeOutstanding"),
+        "totalFees": fees.get("feeTotal"),
     }
 
 
@@ -351,6 +384,7 @@ def list_students(db: Session, actor: User, class_name: str | None = None) -> li
     # Coordinators also see students in classes they were allocated to teach (Teacher Allocation),
     # in addition to their Principal grade band (e.g. 1–4).
     roster_scope = _teacher_roster_scope(db, actor) if role in {"teacher", "coordinator"} else []
+    fee_by_id = _fee_summary_by_student(db, actor.campus_id)
     out = []
     for row in rows:
         grade = parse_grade(row.class_name)
@@ -361,7 +395,7 @@ def list_students(db: Session, actor: User, class_name: str | None = None) -> li
                 continue
         if role == "teacher" and not _student_in_teacher_scope(row, roster_scope):
             continue
-        item = _list_item(row, _admission_for(db, row))
+        item = _list_item(row, _admission_for(db, row), fee_by_id.get(str(row.id)))
         item.update(student_placement_fields(db, row))
         out.append(item)
     return out
@@ -518,7 +552,8 @@ def get_student(db: Session, actor: User, student_id: UUID) -> dict:
 
     from app.services.placement import student_placement_fields
 
-    base = _list_item(student, admission)
+    fee_by_id = _fee_summary_by_student(db, actor.campus_id)
+    base = _list_item(student, admission, fee_by_id.get(str(student.id)))
     base.update(student_placement_fields(db, student))
     base["guardians"] = [
         {

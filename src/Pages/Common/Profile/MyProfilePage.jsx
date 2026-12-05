@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
     User,
@@ -32,7 +32,17 @@ import {
 import { toast } from 'react-toastify'
 import { useAuth } from '../../../context/AuthContext'
 import { getProfileLabel } from '../../Authentication/profileOptions'
-import { getExits, saveExits, nextId } from '../../HR/domain/hrStore'
+import { apiGetMyProfile, apiUpdateMyProfile } from '../../../services/authApi'
+import { getExits, saveExits, nextId, isHrRemoteReady, hydrateHrStore } from '../../HR/domain/hrStore'
+
+const readExitsSafe = () => {
+    try {
+        if (!isHrRemoteReady()) return []
+        return getExits()
+    } catch {
+        return []
+    }
+}
 import { getAllTcRequests, createTcRequest } from '../../../Common/TcRequest/tcRequestData'
 import { ENTERPRISE_EMPLOYEES } from '../../../Common/AttendanceAndLeave/attendanceLeaveData'
 
@@ -53,7 +63,8 @@ const MyProfilePage = () => {
     const navigate = useNavigate()
     const { role, name: authName, email, employeeId: authEmployeeId, department: authDepartment, completePasswordChange } = useAuth()
     const roleLabel = getProfileLabel(role)
-    const displayName = authName || (roleLabel ?? 'Staff User')
+    const [headerName, setHeaderName] = useState(authName || (roleLabel ?? 'Staff User'))
+    const displayName = headerName || authName || (roleLabel ?? 'Staff User')
     const [currentPwd, setCurrentPwd] = useState('')
     const [newPwd, setNewPwd] = useState('')
     const [pwdStatus, setPwdStatus] = useState({ type: '', message: '' })
@@ -75,27 +86,80 @@ const MyProfilePage = () => {
 
     const [activeTab, setActiveTab] = useState('personal')
     const [savedSuccess, setSavedSuccess] = useState(false)
+    const [savingProfile, setSavingProfile] = useState(false)
+    const [profileLoading, setProfileLoading] = useState(true)
     const [twoFactorEnabled, setTwoFactorEnabled] = useState(true)
 
-    // Form states
+    // Form states — filled from GET /auth/profile (no hardcoded demo values).
     const [personalInfo, setPersonalInfo] = useState({
         fullName: displayName,
-        gender: 'Female',
-        dob: '1985-06-14',
-        bloodGroup: 'O+',
-        nationality: 'Indian',
-        languages: 'English, Tamil, Hindi',
+        gender: '',
+        dob: '',
+        bloodGroup: '',
+        nationality: '',
+        languages: '',
     })
 
     const [contactInfo, setContactInfo] = useState({
-        officialEmail: email || 'user@school.com',
-        personalEmail: 'personal.contact@gmail.com',
-        phone: '+91 98401 23456',
-        emergencyContact: '+91 94440 98765 (Spouse)',
+        officialEmail: email || '',
+        personalEmail: '',
+        phone: '',
+        emergencyContact: '',
     })
 
-    // Staff Relieving Quick State
-    const [exitsList, setExitsList] = useState(() => getExits())
+    const [addressInfo, setAddressInfo] = useState({
+        street: '',
+        city: '',
+        state: '',
+        country: '',
+        pincode: '',
+    })
+
+    useEffect(() => {
+        let live = true
+        setProfileLoading(true)
+        apiGetMyProfile()
+            .then((profile) => {
+                if (!live || !profile) return
+                if (profile.fullName) setHeaderName(profile.fullName)
+                setPersonalInfo({
+                    fullName: profile.fullName || authName || (roleLabel ?? 'Staff User'),
+                    gender: profile.gender || '',
+                    dob: profile.dateOfBirth || '',
+                    bloodGroup: profile.bloodGroup || '',
+                    nationality: profile.nationality || '',
+                    languages: profile.languages || '',
+                })
+                setContactInfo({
+                    officialEmail: email || profile.email || '',
+                    personalEmail: profile.personalEmail || '',
+                    phone: profile.phone || '',
+                    emergencyContact: profile.emergencyContact || '',
+                })
+                setAddressInfo({
+                    street: profile.street || '',
+                    city: profile.city || '',
+                    state: profile.state || '',
+                    country: profile.country || '',
+                    pincode: profile.pincode || '',
+                })
+            })
+            .catch((err) => {
+                if (!live) return
+                toast.error(err?.message || 'Could not load your profile from the server.')
+            })
+            .finally(() => {
+                if (live) setProfileLoading(false)
+            })
+        return () => {
+            live = false
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per signed-in email
+    }, [email])
+
+    // Staff Relieving Quick State — HR store is only hydrated inside /hr; load it here on demand.
+    const [exitsList, setExitsList] = useState(() => readExitsSafe())
+    const [hrReady, setHrReady] = useState(() => isHrRemoteReady())
     const activeRole = (role || 'teacher').toLowerCase().replace(/[-_\s]/g, '')
     const currentEmployee = useMemo(() => {
         return (
@@ -115,13 +179,32 @@ const MyProfilePage = () => {
     const [relievingReason, setRelievingReason] = useState('')
     const [isSubmittingRelieving, setIsSubmittingRelieving] = useState(false)
 
+    useEffect(() => {
+        let live = true
+        ;(async () => {
+            try {
+                if (!isHrRemoteReady()) await hydrateHrStore()
+                if (!live) return
+                setHrReady(true)
+                setExitsList(readExitsSafe())
+            } catch {
+                if (!live) return
+                setHrReady(false)
+                setExitsList([])
+            }
+        })()
+        return () => {
+            live = false
+        }
+    }, [])
+
     // Student TC Quick State
     const [tcList, setTcList] = useState(() => getAllTcRequests())
     const [tcReason, setTcReason] = useState('Family relocation to another city')
     const [tcTransferTo, setTcTransferTo] = useState('Delhi Public School, Bangalore')
     const [isSubmittingTc, setIsSubmittingTc] = useState(false)
 
-    const handleApplyRelieving = (e) => {
+    const handleApplyRelieving = async (e) => {
         e.preventDefault()
         if (!relievingReason.trim()) {
             toast.error('Please specify a reason for relieving.')
@@ -129,6 +212,10 @@ const MyProfilePage = () => {
         }
         setIsSubmittingRelieving(true)
         try {
+            if (!isHrRemoteReady()) {
+                await hydrateHrStore()
+                setHrReady(true)
+            }
             const allExits = getExits()
             const newExit = {
                 id: nextId('EXT-2026', allExits),
@@ -149,7 +236,7 @@ const MyProfilePage = () => {
                 status: 'Initiated'
             }
             saveExits([newExit, ...allExits])
-            setExitsList(getExits())
+            setExitsList(readExitsSafe())
             toast.success('Relieving & NOC request submitted directly from your profile!')
         } catch (err) {
             toast.error(err.message || 'Failed to submit relieving request.')
@@ -180,10 +267,58 @@ const MyProfilePage = () => {
         }
     }
 
-    const handleSave = (e) => {
-        e.preventDefault()
-        setSavedSuccess(true)
-        setTimeout(() => setSavedSuccess(false), 3000)
+    const handleSave = async (e) => {
+        e?.preventDefault?.()
+        setSavingProfile(true)
+        setSavedSuccess(false)
+        try {
+            const saved = await apiUpdateMyProfile({
+                fullName: personalInfo.fullName,
+                gender: personalInfo.gender,
+                dateOfBirth: personalInfo.dob,
+                bloodGroup: personalInfo.bloodGroup,
+                nationality: personalInfo.nationality,
+                languages: personalInfo.languages,
+                personalEmail: contactInfo.personalEmail,
+                phone: contactInfo.phone,
+                emergencyContact: contactInfo.emergencyContact,
+                street: addressInfo.street,
+                city: addressInfo.city,
+                state: addressInfo.state,
+                country: addressInfo.country,
+                pincode: addressInfo.pincode,
+            })
+            if (saved.fullName) setHeaderName(saved.fullName)
+            setPersonalInfo((current) => ({
+                ...current,
+                fullName: saved.fullName || current.fullName,
+                gender: saved.gender || '',
+                dob: saved.dateOfBirth || '',
+                bloodGroup: saved.bloodGroup || '',
+                nationality: saved.nationality || '',
+                languages: saved.languages || '',
+            }))
+            setContactInfo((current) => ({
+                ...current,
+                personalEmail: saved.personalEmail || '',
+                phone: saved.phone || '',
+                emergencyContact: saved.emergencyContact || '',
+            }))
+            setAddressInfo({
+                street: saved.street || '',
+                city: saved.city || '',
+                state: saved.state || '',
+                country: saved.country || '',
+                pincode: saved.pincode || '',
+            })
+            setSavedSuccess(true)
+            toast.success('Profile saved to the server.')
+            setTimeout(() => setSavedSuccess(false), 3000)
+        } catch (err) {
+            toast.error(err?.message || 'Could not save profile.')
+        } finally {
+            setSavingProfile(false)
+        }
     }
 
     return (
@@ -253,18 +388,24 @@ const MyProfilePage = () => {
                         <button
                             type='button'
                             onClick={handleSave}
-                            className='inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer'
+                            disabled={savingProfile || profileLoading}
+                            className='inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer disabled:opacity-60'
                         >
                             <Save size={14} />
-                            Save Changes
+                            {savingProfile ? 'Saving…' : 'Save Changes'}
                         </button>
                     </div>
                 </div>
 
+                {profileLoading && (
+                    <div className='mt-4 rounded-xl bg-slate-50 p-3 text-xs font-medium text-slate-600 border border-slate-200'>
+                        Loading your profile from the server…
+                    </div>
+                )}
                 {savedSuccess && (
                     <div className='mt-4 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700 border border-emerald-200'>
                         <Check size={16} />
-                        Profile updates have been recorded and synced to the administrative ledger.
+                        Profile updates have been saved on the server. Refresh still shows the same values.
                     </div>
                 )}
             </div>
@@ -446,29 +587,58 @@ const MyProfilePage = () => {
 
                 {/* 4. Address Details */}
                 {activeTab === 'address' && (
-                    <div className='space-y-4 text-xs'>
+                    <form onSubmit={handleSave} className='space-y-5'>
                         <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
                             Residential Address Information
                         </h2>
-                        <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                            <div className='rounded-xl border border-slate-200 bg-slate-50/50 p-4'>
-                                <p className='font-bold text-slate-900 mb-1'>Permanent Address</p>
-                                <p className='text-slate-600 leading-relaxed'>
-                                    Plot No. 42, Green Avenue, Alagarkovil Main Road,<br />
-                                    Madurai, Tamil Nadu – 625002<br />
-                                    Country: India
-                                </p>
+                        <div className='grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs'>
+                            <div className='sm:col-span-2'>
+                                <label className='block font-medium text-slate-700 mb-1'>Street / Line</label>
+                                <input
+                                    type='text'
+                                    value={addressInfo.street}
+                                    onChange={(e) => setAddressInfo({ ...addressInfo, street: e.target.value })}
+                                    className='w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-blue-500 focus:outline-none'
+                                />
                             </div>
-                            <div className='rounded-xl border border-slate-200 bg-slate-50/50 p-4'>
-                                <p className='font-bold text-slate-900 mb-1'>Current Residence Address</p>
-                                <p className='text-slate-600 leading-relaxed'>
-                                    Apartment 3B, Staff Quarters Wing A, Queen Mira Campus,<br />
-                                    Madurai, Tamil Nadu – 625014<br />
-                                    Country: India
-                                </p>
+                            <div>
+                                <label className='block font-medium text-slate-700 mb-1'>City</label>
+                                <input
+                                    type='text'
+                                    value={addressInfo.city}
+                                    onChange={(e) => setAddressInfo({ ...addressInfo, city: e.target.value })}
+                                    className='w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-blue-500 focus:outline-none'
+                                />
+                            </div>
+                            <div>
+                                <label className='block font-medium text-slate-700 mb-1'>State</label>
+                                <input
+                                    type='text'
+                                    value={addressInfo.state}
+                                    onChange={(e) => setAddressInfo({ ...addressInfo, state: e.target.value })}
+                                    className='w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-blue-500 focus:outline-none'
+                                />
+                            </div>
+                            <div>
+                                <label className='block font-medium text-slate-700 mb-1'>Country</label>
+                                <input
+                                    type='text'
+                                    value={addressInfo.country}
+                                    onChange={(e) => setAddressInfo({ ...addressInfo, country: e.target.value })}
+                                    className='w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-blue-500 focus:outline-none'
+                                />
+                            </div>
+                            <div>
+                                <label className='block font-medium text-slate-700 mb-1'>Pincode</label>
+                                <input
+                                    type='text'
+                                    value={addressInfo.pincode}
+                                    onChange={(e) => setAddressInfo({ ...addressInfo, pincode: e.target.value })}
+                                    className='w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-blue-500 focus:outline-none'
+                                />
                             </div>
                         </div>
-                    </div>
+                    </form>
                 )}
 
                 {/* 5. Employment History */}
@@ -768,7 +938,7 @@ const MyProfilePage = () => {
                                 </div>
                                 <button
                                     type='submit'
-                                    disabled={isSubmittingRelieving}
+                                    disabled={isSubmittingRelieving || !hrReady}
                                     className='rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 transition cursor-pointer'
                                 >
                                     {isSubmittingRelieving ? 'Submitting...' : 'Submit Relieving Application'}

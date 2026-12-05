@@ -44,6 +44,9 @@ export function mapMyStudentProfile(row) {
 
 /** Map API list row → enrolled-students localStorage shape. */
 export function mapStudentListFromApi(row) {
+    const className = row.className || ''
+    const section = row.section || ''
+    const roll = row.rollNumber ?? row.roll_number ?? ''
     return {
         id: String(row.id),
         admissionId: row.admissionId || null,
@@ -51,9 +54,10 @@ export function mapStudentListFromApi(row) {
         firstName: row.firstName || (row.name || '').split(' ')[0] || '',
         middleName: row.middleName || '',
         lastName: row.lastName || '',
-        className: row.className || '',
-        section: row.section || '',
-        classSection: row.classSection || '',
+        className,
+        section,
+        classSection: row.classSection || (section ? `${className}-${section}` : className),
+        rollNumber: roll === 0 || roll ? String(roll) : '',
         placementStatus: row.placementStatus || '',
         admissionNumber: row.admissionNumber || '',
         gender: row.gender || '',
@@ -64,6 +68,14 @@ export function mapStudentListFromApi(row) {
         state: row.state || '',
         city: row.city || '',
         status: row.status || 'Active',
+        registrationFees: row.registrationFees || '',
+        feesGroup: row.feesGroup || '',
+        feeStatus: row.feeStatus || '—',
+        feeTotal: row.feeTotal,
+        feePaid: row.feePaid,
+        feeOutstanding: row.feeOutstanding,
+        pendingFeeAmount: row.pendingFeeAmount ?? row.feeOutstanding,
+        totalFees: row.totalFees ?? row.feeTotal,
         parentUserId: row.parentUserId || null,
         studentUserId: row.studentUserId || null,
     }

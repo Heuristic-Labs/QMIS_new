@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
-import { ConfirmAction, Dialog, IntegrationNotice } from '../../../../Common/ui'
+import { ConfirmAction, Dialog } from '../../../../Common/ui'
 
 const fieldClass = 'min-h-11 w-full rounded-lg border border-[var(--erp-line-strong)] px-3 text-sm focus:border-[var(--erp-indigo)] focus:outline-none'
 const INITIAL_FORM = { regNo: '', type: 'Bus', capacity: '', route: 'Unassigned', driver: 'Unassigned', purchaseDate: '', insuranceValidTill: '', fitnessValidTill: '' }
 
-const AddVehicleModal = ({ isOpen, onClose, onSave }) => {
+const AddVehicleModal = ({ isOpen, onClose, onSave, liveMode = false }) => {
     const [form, setForm] = useState(INITIAL_FORM)
     const [error, setError] = useState('')
     const [confirmOpen, setConfirmOpen] = useState(false)
@@ -41,9 +41,8 @@ const AddVehicleModal = ({ isOpen, onClose, onSave }) => {
 
     return (
         <>
-            <Dialog open={isOpen} onClose={closeModal} title='Add local vehicle' description='Prepare a session-only fleet record for UI validation.' size='lg' footer={<><button type='button' onClick={closeModal} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold'>Cancel</button><button type='submit' form='add-local-vehicle-form' className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'><Check aria-hidden='true' size={16} /> Review vehicle</button></>}>
+            <Dialog open={isOpen} onClose={closeModal} title={liveMode ? 'Add finance fleet vehicle' : 'Add local vehicle'} description={liveMode ? 'Save a Finance-owned fleet note on the campus snapshot.' : 'Prepare a session-only fleet record for UI validation.'} size='lg' footer={<><button type='button' onClick={closeModal} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold'>Cancel</button><button type='submit' form='add-local-vehicle-form' className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'><Check aria-hidden='true' size={16} /> Review vehicle</button></>}>
                 <form id='add-local-vehicle-form' onSubmit={reviewVehicle} className='space-y-4'>
-                    <IntegrationNotice state='demo' title='No asset is provisioned' description='This form adds a browser-session record only. Production save must validate uniqueness, documents, permissions, audit evidence and downstream route allocation.' />
                     <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
                         <label className='grid gap-1.5 text-sm font-semibold'>Registration number<input required value={form.regNo} onChange={updateField('regNo')} placeholder='TN58-AB-1023' className={fieldClass} /></label>
                         <label className='grid gap-1.5 text-sm font-semibold'>Vehicle type<select value={form.type} onChange={updateField('type')} className={fieldClass}><option>Bus</option><option>Van</option></select></label>
@@ -57,7 +56,7 @@ const AddVehicleModal = ({ isOpen, onClose, onSave }) => {
                     {error ? <p role='alert' className='rounded-lg border border-[#F6C9BD] bg-[#FFF5F2] px-3 py-2 text-sm text-[var(--erp-red)]'>{error}</p> : null}
                 </form>
             </Dialog>
-            <ConfirmAction open={confirmOpen} onClose={() => setConfirmOpen(false)} onConfirm={confirmVehicle} title={`Add ${form.regNo.trim().toUpperCase() || 'this vehicle'} locally?`} description='This creates a session-only record and does not update any authoritative fleet or finance service.' confirmLabel='Confirm local vehicle'><p>{form.type} · {form.capacity || '0'} seats · {form.route}</p></ConfirmAction>
+            <ConfirmAction open={confirmOpen} onClose={() => setConfirmOpen(false)} onConfirm={confirmVehicle} title={`Add ${form.regNo.trim().toUpperCase() || 'this vehicle'}${liveMode ? ' to Finance' : ' locally'}?`} description={liveMode ? 'This saves the vehicle on the Finance transportFleet collection.' : 'This creates a session-only record and does not update any authoritative fleet or finance service.'} confirmLabel={liveMode ? 'Confirm finance vehicle' : 'Confirm local vehicle'}><p>{form.type} · {form.capacity || '0'} seats · {form.route}</p></ConfirmAction>
         </>
     )
 }

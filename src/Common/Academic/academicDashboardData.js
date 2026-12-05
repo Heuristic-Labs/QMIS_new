@@ -54,7 +54,7 @@ const ACADEMIC_BRIEFINGS = {
             { label: 'Active teaching staff', value: '74', context: 'Current academic-year employee registry', icon: 'people' },
         ],
         queues: [
-            { title: 'Review student allocations', description: 'Verify class, section and capacity before confirming placement.', owner: 'Principal', sla: 'Today', status: 'Pending', to: '/principal/student-allocation-approval' },
+            { title: 'Section assignment', description: 'Principal or Coordinator can place enrolled students in a section; roll numbers are assigned automatically.', owner: 'Principal / Coordinator', sla: 'Today', status: 'Pending', to: '/principal/student-allocation-approval' },
             { title: 'Resolve teacher allocations', description: 'Review subject coverage and timetable load before assignment.', owner: 'Principal', sla: '24 hours', status: 'In review', to: '/principal/academic/teacher-allocation' },
             { title: 'Publish examination timetable', description: 'Validate rooms, clashes and dates before Director submission.', owner: 'Principal', sla: 'This week', status: 'Draft', to: '/principal/examination-timetable' },
         ],

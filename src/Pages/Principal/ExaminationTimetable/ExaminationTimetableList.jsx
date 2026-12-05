@@ -132,17 +132,21 @@ const ExaminationTimetableList = () => {
                     <div>
                         <h2 className='text-xl font-medium text-black'>Examination Timetable List</h2>
                         <p className='text-sm text-[#667085] mt-1'>
-                            Create examination timetables for Director approval.
+                            {routes.canCreate
+                                ? 'Coordinator creates schedules for a whole grade or one section; Director approval follows submit.'
+                                : 'Exam schedules are created by the Coordinator and approved by the Director.'}
                         </p>
                     </div>
                     <div className='flex gap-x-2'>
-                        <NavLink
-                            to={routes.createPath}
-                            className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'
-                        >
-                            <Plus size={16} />
-                            Create Timetable
-                        </NavLink>
+                        {routes.canCreate && routes.createPath ? (
+                            <NavLink
+                                to={routes.createPath}
+                                className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'
+                            >
+                                <Plus size={16} />
+                                Create Timetable
+                            </NavLink>
+                        ) : null}
                         <button
                             type='button'
                             onClick={() => setExportModal(true)}

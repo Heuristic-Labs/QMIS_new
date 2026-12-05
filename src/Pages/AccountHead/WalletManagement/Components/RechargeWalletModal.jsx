@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
-import { ConfirmAction, Dialog, IntegrationNotice } from '../../../../Common/ui'
+import { ConfirmAction, Dialog } from '../../../../Common/ui'
 import { formatRupeeAmount } from '../walletManagementData'
 
 const fieldClass = 'min-h-11 w-full rounded-lg border border-[var(--erp-line-strong)] px-3 text-sm focus:border-[var(--erp-indigo)] focus:outline-none'
@@ -55,7 +55,6 @@ const RechargeWalletModal = ({ isOpen, onClose, onOfflineRecharge }) => {
                 )}
             >
                 <form id='wallet-credit-form' onSubmit={validateAndReview} className='space-y-4'>
-                    <IntegrationNotice state='demo' title='No payment is initiated' description='This action records a local cash credit and creates browser-stored finance entries. It never contacts a gateway or bank.' />
                     <label className='grid gap-1.5 text-sm font-semibold text-[var(--erp-ink)]'>Wallet owner email
                         <input type='email' required value={email} onChange={(event) => setEmail(event.target.value)} placeholder='user@school.com' className={fieldClass} />
                     </label>

@@ -1,5 +1,11 @@
 import { ensureSeed, saveJson } from './storage'
-import { hydrateCampusKey, persistCampusJson, usesCampusApiForKey } from '../../services/campusJsonStore'
+import {
+    ensureCampusSeed,
+    hydrateCampusKey,
+    loadCampusJson,
+    persistCampusJson,
+    usesCampusApiForKey,
+} from '../../services/campusJsonStore'
 import { logActivity } from './activityLog'
 
 export const BIOMETRIC_KEY = 'schoolerp-biometric-attendance-v1'
@@ -110,6 +116,10 @@ function normalizeRow(row) {
 }
 
 export function getBiometricRows() {
+    if (usesCampusApiForKey(BIOMETRIC_KEY)) {
+        const rows = loadCampusJson(BIOMETRIC_KEY, []) || ensureCampusSeed(BIOMETRIC_KEY, [])
+        return (Array.isArray(rows) ? rows : []).map(normalizeRow)
+    }
     return ensureSeed(BIOMETRIC_KEY, seed).map(normalizeRow)
 }
 

@@ -848,6 +848,165 @@ def collect_payment(db: Session, actor: User, payload: dict) -> dict:
     return {"success": True, "transaction": transaction, "receipt": receipt, "state": saved}
 
 
+def collect_admission_registration_fee(db: Session, actor: User, payload: dict) -> dict:
+    """Desk receipt for a not-yet-enrolled admission (registration / admission fee).
+
+    Writes a trusted ``desk_collection`` row to the receipt ledger so enrolment can clear,
+    and mirrors the receipt into the Finance snapshot for Fee Collection / Dashboard.
+    """
+    _require_desk_collector(db, actor)
+    admission_code = str(payload.get("admissionNo") or payload.get("admissionCode") or "").strip()
+    if not admission_code:
+        fail(400, "validation_error", "Admission number is required.")
+    try:
+        amount = float(payload.get("amount") or 0)
+    except (TypeError, ValueError):
+        fail(400, "validation_error", "Amount must be a number.")
+    if amount <= 0:
+        fail(400, "validation_error", "Amount must be greater than zero.")
+
+    mode = str(payload.get("paymentMode") or "CASH").strip().upper() or "CASH"
+    # Normalize common UI labels to the desk modes used elsewhere.
+    mode_aliases = {
+        "CASH": "CASH",
+        "UPI": "UPI",
+        "UPI / QR CODE": "UPI",
+        "UPI/QR": "UPI",
+        "CHEQUE": "CHEQUE",
+        "BANK TRANSFER (NEFT/RTGS)": "BANK_TRANSFER",
+        "BANK_TRANSFER": "BANK_TRANSFER",
+        "NEFT": "BANK_TRANSFER",
+        "RTGS": "BANK_TRANSFER",
+        "POS TERMINAL CARD": "CARD",
+        "CARD": "CARD",
+        "POS": "CARD",
+    }
+    mode = mode_aliases.get(mode, mode.replace(" ", "_"))
+    holds = mode == "CHEQUE"
+    details = payload.get("details") if isinstance(payload.get("details"), dict) else {}
+    reference = str(
+        payload.get("paymentReference")
+        or payload.get("referenceNumber")
+        or details.get("paymentReference")
+        or details.get("chequeNo")
+        or ""
+    ).strip()
+    student_name = str(payload.get("studentName") or "").strip() or admission_code
+    narration = str(payload.get("narration") or payload.get("remarks") or "").strip() or (
+        f"Admission / registration fee — {student_name} ({admission_code})"
+    )
+    academic_year = str(payload.get("academicYear") or "").strip()
+    iso_date = str(payload.get("paymentDate") or "").strip() or datetime.now(timezone.utc).date().isoformat()
+
+    state = fin.get_state(db, actor)
+    data = dict(state["data"])
+    receipts = list(data.get("receipts") or [])
+    transactions = list(data.get("transactions") or [])
+    cheques = list(data.get("cheques") or [])
+    audit = list(data.get("auditLog") or [])
+    seq = _seq(data)
+    seq["pay"] += 1
+    seq["txn"] += 1
+    seq["voucher"] += 1
+    seq["rec"] += 1
+    used_receipt_numbers = {str(row.get("receiptNo") or "") for row in receipts if isinstance(row, dict)}
+    while f"REC-{seq['rec']:04d}" in used_receipt_numbers:
+        seq["rec"] += 1
+    receipt_no = f"REC-{seq['rec']:04d}"
+    txn_id = f"FT-{uuid4().hex[:10]}"
+    pay_ref = reference or f"PAY-{seq['pay']:04d}"
+    txn_no = f"TXN-{seq['txn']:04d}"
+    voucher_no = f"JV-{seq['voucher']:04d}"
+    fee_heads = ["Admission / Registration Fee"]
+    source = _receipt_source(db, actor, "desk_collection", paymentMode=mode)
+
+    transaction = {
+        "id": txn_id,
+        "transactionNo": txn_no,
+        "transactionDate": iso_date,
+        "direction": "IN",
+        "sourceModule": "FEES",
+        "category": fee_heads[0],
+        "paymentMode": mode,
+        "amount": amount,
+        "studentId": admission_code,
+        "status": "PENDING_CLEARANCE" if holds else "POSTED",
+        "voucherNo": voucher_no,
+        "receiptNo": receipt_no,
+        "paymentReference": pay_ref,
+        "installmentIds": [],
+        "allocations": [],
+        "createdBy": payload.get("collectedBy") or actor.email,
+        "createdAt": _now(),
+        "narration": narration,
+        "admissionNo": admission_code,
+    }
+    transactions.insert(0, transaction)
+
+    receipt = {
+        "id": f"RCP-{txn_id}",
+        "receiptNo": receipt_no,
+        "studentId": admission_code,
+        "admissionNo": admission_code,
+        "studentName": student_name,
+        "academicYear": academic_year,
+        "paymentDate": iso_date,
+        "feeHeads": fee_heads,
+        "amountPaid": amount,
+        "paymentMode": mode,
+        "transactionReference": pay_ref,
+        "status": "Held" if holds else "Issued",
+        "communication": {"email": False, "whatsapp": False},
+        "transactionId": txn_id,
+        "installmentIds": [],
+        "reprintCount": 0,
+        "collectedBy": transaction["createdBy"],
+        "receiptSource": source,
+    }
+    receipts.insert(0, receipt)
+
+    if holds:
+        cheques.insert(
+            0,
+            {
+                "id": f"CHQ-{txn_id}",
+                "transactionId": txn_id,
+                "studentId": admission_code,
+                "admissionNo": admission_code,
+                "chequeNo": details.get("chequeNo") or reference,
+                "bank": details.get("bank") or "",
+                "branch": details.get("branch") or "",
+                "chequeDate": details.get("chequeDate") or iso_date,
+                "receivedDate": details.get("receivedDate") or iso_date,
+                "amount": amount,
+                "status": "RECEIVED",
+                "installmentAllocations": [],
+                "narration": narration,
+            },
+        )
+
+    audit.insert(
+        0,
+        {
+            "id": f"AUD-{uuid4().hex[:8]}",
+            "performedAt": _now(),
+            "performedBy": actor.email,
+            "action": "ADMISSION_FEE_COLLECTED",
+            "entityType": "admission",
+            "entityId": admission_code,
+            "details": f"{receipt_no};₹{amount:.2f};{mode}",
+        },
+    )
+
+    data["transactions"] = transactions
+    data["receipts"] = receipts
+    data["cheques"] = cheques
+    data["auditLog"] = audit
+    _record_receipt_ledger(db, actor.campus_id, receipt, actor_id=actor.id)
+    saved = _save(db, actor, data)
+    return {"success": True, "transaction": transaction, "receipt": receipt, "state": saved}
+
+
 # ---- Ledger reversals and narration edits (Finance Batch 4) ----
 # Reversals never delete or edit a posted row. Each active row gets a contra copy that points back at
 # it (`reversalOf`) with the debit/credit (or receipt/payment, deposit/withdrawal) columns swapped.
@@ -2222,3 +2381,82 @@ def post_transport_enrollment_fee(db: Session, actor: User, payload: dict) -> di
         "feeStructureId": structure_id,
         "state": saved,
     }
+
+
+def apply_fee_structures(db: Session, actor: User, payload: dict | None = None) -> dict:
+    """Match active fee structures to enrolled students and write unpaid installments.
+
+    Creates a default tuition structure for any class that has students but no active
+    structure yet, so enrollment / Fees Management is never stuck at ₹0 with an empty master.
+    """
+    from app.services.fee_structure_apply import (
+        apply_fee_structures_to_students,
+        dedupe_unpaid_installments,
+        ensure_default_tuition_structures,
+    )
+
+    payload = payload or {}
+    student_ids_raw = payload.get("studentIds") or payload.get("student_ids")
+    # Default: whole campus (also collapses duplicate unpaid heads like 2× Books Fee / term).
+    student_ids = None
+    if student_ids_raw:
+        student_ids = {str(value) for value in student_ids_raw if value}
+
+    state = fin.get_state(db, actor)
+    data = dict(state["data"])
+    students = [row for row in (data.get("students") or []) if isinstance(row, dict)]
+
+    structures, categories = ensure_default_tuition_structures(
+        students=students if student_ids is None else [s for s in students if str(s.get("id")) in student_ids],
+        fee_structures=list(data.get("feeStructures") or []),
+        fee_categories=list(data.get("feeCategories") or []),
+    )
+    data["feeStructures"] = structures
+    data["feeCategories"] = categories
+
+    applied = apply_fee_structures_to_students(
+        students=students,
+        fee_structures=structures,
+        existing_installments=list(data.get("installments") or []),
+        student_ids=student_ids,
+    )
+    # Always collapse leftover unpaid clones (e.g. All Classes + Grade books both applied earlier).
+    data["installments"] = dedupe_unpaid_installments(applied["installments"])
+    meta = dict(data.get("meta") or {})
+    meta["appliedFeeStructuresAt"] = _now()
+    meta["appliedFeeStructures"] = applied["structuresApplied"]
+    meta["appliedInstallments"] = applied["generatedCount"]
+    data["meta"] = meta
+
+    saved = _save(db, actor, data)
+    write_audit(
+        db,
+        action="FEE_STRUCTURES_APPLIED",
+        entity_type="finance_snapshot",
+        entity_id="campus",
+        actor_id=actor.id,
+        campus_id=actor.campus_id,
+        details=(
+            f"Applied {applied['structuresApplied']} structure(s); "
+            f"created {applied['generatedCount']} installment(s) "
+            f"for {applied['studentsMatched']} student(s)"
+        ),
+    )
+    return {
+        "success": True,
+        "generatedCount": applied["generatedCount"],
+        "structuresApplied": applied["structuresApplied"],
+        "studentsMatched": applied["studentsMatched"],
+        "state": saved,
+    }
+
+
+def apply_academic_fees_for_student(db: Session, actor: User, student_id) -> dict:
+    """Best-effort: create academic installments for one newly enrolled student."""
+    sid = str(student_id or "").strip()
+    if not sid:
+        return {"success": False, "generatedCount": 0}
+    try:
+        return apply_fee_structures(db, actor, {"studentIds": [sid]})
+    except Exception:
+        return {"success": False, "generatedCount": 0}

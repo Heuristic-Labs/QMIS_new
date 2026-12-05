@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Download, Wallet } from 'lucide-react'
-import { IntegrationNotice, PageHeader } from '../../../Common/ui'
+import { PageHeader } from '../../../Common/ui'
 import WalletOverviewTab from './Components/WalletOverviewTab'
 import UserWalletsTab from './Components/UserWalletsTab'
 import RechargeRecordsTab from './Components/RechargeRecordsTab'
@@ -92,8 +92,6 @@ const WalletManagement = () => {
         <section className='space-y-5'>
             <PageHeader
                 title='Wallet management'
-                description='Review browser-stored wallet balances and record independently received cash credits without implying a connected wallet or payment service.'
-                context='Local wallet workspace · external payments disconnected'
                 actions={(
                     <>
                         <select
@@ -126,7 +124,6 @@ const WalletManagement = () => {
                     </>
                 )}
             />
-            <IntegrationNotice state='demo' title='Browser-stored wallet register' description='Balances, credits and records remain in this browser. Production requires a wallet ledger, idempotent transactions, RBAC, immutable audit events and settlement reconciliation.' />
 
                 <div className='flex gap-2 overflow-x-auto border-b border-[var(--erp-line)]' role='tablist' aria-label='Wallet management views'>
                     {WALLET_TABS.map((tab) => (

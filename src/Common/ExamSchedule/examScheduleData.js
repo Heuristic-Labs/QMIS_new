@@ -186,21 +186,32 @@ export async function loadMergedExamRecords() {
             : (localApproval === 'approved' || localApproval === 'denied'
                 ? existing.approvalStatus
                 : (existing.approvalStatus || row.approvalStatus))
+        const apiTimelines = Array.isArray(row.timelines) ? row.timelines : []
+        const localTimelines = Array.isArray(existing.timelines) ? existing.timelines : []
+        // Campus timelines win when present — local overlay must not wipe them.
+        const timelines = apiTimelines.length ? apiTimelines : localTimelines
         byId.set(id, {
-            ...row,
             ...existing,
+            ...row,
+            timelines,
+            section: row.section ?? existing.section ?? '',
+            teacherName: row.teacherName || existing.teacherName || '',
             approvalStatus,
             status: String(approvalStatus).toLowerCase() === 'approved'
                 ? 'Published'
-                : (existing.status || row.status),
+                : (row.status || existing.status),
             approvalId: row.approvalId || existing.approvalId,
-            // Prefer campus fields after PUT; keep local timelines / coordinator / forward state.
             examName: row.examName || existing.examName,
             examType: row.examType || existing.examType,
             academicYear: row.academicYear || existing.academicYear || '',
             className: row.className || existing.className,
             startDate: row.startDate || existing.startDate,
             endDate: row.endDate || existing.endDate,
+            // Keep local distribution / coordinator overlay when campus has none.
+            distributionStatus: existing.distributionStatus || row.distributionStatus,
+            coordinatorName: existing.coordinatorName || row.coordinatorName,
+            coordinatorEmail: existing.coordinatorEmail || row.coordinatorEmail,
+            coordinatorId: existing.coordinatorId || row.coordinatorId,
         })
     })
     return [...byId.values()]

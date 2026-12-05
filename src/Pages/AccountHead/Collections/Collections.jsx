@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
-import { IntegrationNotice, PageHeader } from '../../../Common/ui'
+import { PageHeader } from '../../../Common/ui'
 import CashFlowTrendsTab from './Components/CashFlowTrendsTab'
 import MoneyInTab from './Components/MoneyInTab'
 import MoneyOutTab from './Components/MoneyOutTab'
@@ -11,13 +11,11 @@ import { COLLECTIONS_PERIODS, COLLECTIONS_TABS } from './collectionsData'
 const Collections = () => {
     const [activeTab, setActiveTab] = useState('overview')
     const [period, setPeriod] = useState(COLLECTIONS_PERIODS[0])
-
     return (
         <section className='space-y-5'>
             <PageHeader
                 title='Collections and cash flow'
-                description='Review browser-stored finance transactions separately from sample management analytics.'
-                context={`${period} · Academic year 2025–26`}
+                context={period}
                 actions={(
                     <>
                         <label className='grid gap-1 text-xs font-semibold text-[var(--erp-slate)]'>Reporting period
@@ -26,11 +24,6 @@ const Collections = () => {
                         <button type='button' disabled title='Export requires the connected finance reporting API.' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-60'><Download aria-hidden='true' size={16} /> Export unavailable</button>
                     </>
                 )}
-            />
-            <IntegrationNotice
-                state='demo'
-                title='Mixed provenance is separated'
-                description='Browser-stored collections appear only in the live inflow register. Summary cards, trends, expense fixtures and historical reference rows are clearly labelled sample analytics until reporting and accounting APIs are connected.'
             />
             <div className='flex gap-2 overflow-x-auto border-b border-[var(--erp-line)]' role='tablist' aria-label='Collection views'>
                 {COLLECTIONS_TABS.map((tab) => (

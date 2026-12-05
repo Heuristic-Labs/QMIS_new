@@ -3,7 +3,6 @@ import { toast } from 'react-toastify'
 import { CreditCard, Smartphone } from 'lucide-react'
 import { PAYMENT_MODES } from '../../financeDomain/financeConstants'
 import { formatCurrency } from '../../financeDomain/financeHelpers'
-import IntegrationNotice from '../../../../Common/ui/IntegrationNotice'
 import Dialog from '../../../../Common/ui/Dialog'
 
 const CheckoutMockModal = ({ isOpen, onClose, amount, student, onSuccess, onFail }) => {
@@ -39,11 +38,6 @@ const CheckoutMockModal = ({ isOpen, onClose, amount, student, onSuccess, onFail
     return (
         <Dialog open={isOpen} onClose={onClose} title='Checkout' description={`${formatCurrency(amount)}.00 · Pay School Trust`} size='sm'>
                 <div className='space-y-3'>
-                    <IntegrationNotice
-                        state='demo'
-                        title='Simulated checkout'
-                        description='No payment gateway is contacted and no money is transferred.'
-                    />
                     <button
                         type='button'
                         disabled={busy}

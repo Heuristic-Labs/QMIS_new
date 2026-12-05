@@ -9,7 +9,6 @@ import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecogniti
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'
 import AddRatings from '../Pages/Principal/StarRatings/AddRatings'
 import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
-import CreateExaminationTimetable from '../Pages/Principal/ExaminationTimetable/CreateExaminationTimetable'
 import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetableList'
 import CreateClassTimetable from '../Pages/Principal/ClassTimetable/CreateClassTimetable'
 import StudentDatabaseList from '../Pages/Principal/UserManagement/StudentDatabase/StudentsList'
@@ -45,11 +44,11 @@ import ViewAnnouncement from '../Pages/Principal/Announcement/ViewAnnouncement'
 import MyAttendance from '../Pages/Principal/Attendance/MyAttendance'
 import CoordinatorGradeBands from '../Pages/Principal/CoordinatorGradeBands/CoordinatorGradeBands'
 import { PlacementRoutes } from './placementRoutes'
-import MarkEntryPage from '../Common/MarkEntryApproval/MarkEntryPage'
 import PrincipalMarkEntryApproval from '../Pages/Principal/MarkEntryApproval/PrincipalMarkEntryApproval'
 import PrincipalMarkEntryReview from '../Pages/Principal/MarkEntryApproval/PrincipalMarkEntryReview'
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
-import EnterprisePerformanceAnalyticsPage from '../Common/Academic/EnterprisePerformanceAnalyticsPage'
+import LiveAcademicAnalyticsPage from '../Common/Academic/LiveAcademicAnalyticsPage'
+import PrincipalMarkEntry from '../Pages/Principal/MarkEntryApproval/PrincipalMarkEntry'
 
 const PrincipalRoutes = () => {
     return (
@@ -65,13 +64,13 @@ const PrincipalRoutes = () => {
             <Route path="/principal/star-ratings/add-ratings" element={<AddRatings />} />
             <Route path="/principal/star-ratings-list" element={<Navigate to="/principal/star-ratings/star-of-month" replace />} />
             <Route path="/principal/examination-timetable" element={<ExaminationTimetableList />} />
-            <Route path="/principal/create-examination-timetable" element={<CreateExaminationTimetable />} />
-            <Route path="/principal/student-evaluation/mark-entry" element={<MarkEntryPage />} />
+            <Route path="/principal/create-examination-timetable" element={<Navigate to="/principal/examination-timetable" replace />} />
+            <Route path="/principal/student-evaluation/mark-entry" element={<PrincipalMarkEntry />} />
             <Route path="/principal/mark-entry-approval" element={<PrincipalMarkEntryApproval />} />
             <Route path="/principal/mark-entry-approval/review/:contextKey" element={<PrincipalMarkEntryReview />} />
             <Route path="/principal/student-evaluation/mark-entry-approval" element={<Navigate to="/principal/mark-entry-approval" replace />} />
             <Route path="/principal/student-evaluation/report-cards" element={<ReportCardsPage />} />
-            <Route path="/principal/student-evaluation/analytics" element={<EnterprisePerformanceAnalyticsPage />} />
+            <Route path="/principal/student-evaluation/analytics" element={<LiveAcademicAnalyticsPage />} />
             <Route path="/principal/class-timetable" element={<ClassTimetableList />} />
             <Route path="/principal/create-class-timetable" element={<CreateClassTimetable />} />
             <Route path="/principal/edit-class-timetable/:id" element={<ClassTimetableList />} />
@@ -109,8 +108,8 @@ const PrincipalRoutes = () => {
             <Route path="/principal/academic/teacher-allocation/edit/:employeeId" element={<EditTeacherAllocation />} />
             {PlacementRoutes({
                 basePath: '/principal/student-allocation-approval',
-                title: 'Student section assignment',
-                subtitle: 'Place any enrolled student in a section. Roll number is automatic. There is no second approval.',
+                title: 'Section assignment',
+                subtitle: 'Assign any enrolled student to a section. Roll number is assigned automatically.',
             })}
             <Route path="/principal/communication" element={<Navigate to="/principal/communication/inbox" replace />} />
             <Route path="/principal/communication/inbox" element={<CommunicationInbox />} />

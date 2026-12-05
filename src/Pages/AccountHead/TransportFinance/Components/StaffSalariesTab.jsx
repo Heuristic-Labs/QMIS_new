@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Banknote } from 'lucide-react'
-import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, DataToolbar, StatusBadge } from '../../../../Common/ui'
 import { PAYROLL_STAFF, SALARY_SUMMARY } from '../transportFinanceData'
 import { StaffAvatar, SummaryCards } from './TransportShared'
 
@@ -28,7 +28,6 @@ const StaffSalariesTab = ({ payrollStaff = PAYROLL_STAFF }) => {
     ]
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='demo' title='Sample transport payroll allocation' description='Figures and statuses are reference data. Payroll calculation, approval, bank payment, payslip generation and delivery remain in the dedicated connected payroll workflow.' />
             <SummaryCards cards={SALARY_SUMMARY} />
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='transport-payroll-title'>
                 <div className='flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-5'><div><h3 id='transport-payroll-title' className='text-base font-semibold text-[var(--erp-ink)]'>Transport staff payroll reference</h3><p className='mt-1 text-sm text-[var(--erp-slate)]'>June 2026 · sample allocation only</p></div><button type='button' disabled title='Run payroll from the connected payroll service.' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-60'><Banknote aria-hidden='true' size={16} /> Run payroll unavailable</button></div>

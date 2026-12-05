@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { AlertCircle, Bell, Calculator, Download, Plus, Settings2, Upload } from 'lucide-react'
-import { DataTable, DataToolbar, IntegrationNotice, PageHeader, StatusBadge } from '../../../Common/ui'
+import { DataTable, DataToolbar, PageHeader, StatusBadge } from '../../../Common/ui'
 import { useFinance } from '../financeDomain/FinanceContext'
 import { FEE_FREQUENCIES } from '../financeDomain/financeConstants'
 import { formatCurrency } from '../financeDomain/financeHelpers'
@@ -16,7 +16,7 @@ import AdmissionClearancesTab from './Components/AdmissionClearancesTab'
 import ReceiptManagementTab from './Components/ReceiptManagementTab'
 import RefundsManagementTab from './Components/RefundsManagementTab'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
-import { ACADEMIC_YEARS, FEE_TABS, GRADES, QUICK_STATS } from './feesManagementData'
+import { ACADEMIC_YEARS, FEE_TABS, GRADES } from './feesManagementData'
 
 const primaryButton = 'inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'
 const secondaryButton = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-indigo)] bg-white px-4 text-sm font-semibold text-[var(--erp-indigo)]'
@@ -56,26 +56,6 @@ const FeeStructureTab = () => {
 
     return (
         <div className='space-y-5'>
-            <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]'>
-                <IntegrationNotice
-                    state='disconnected'
-                    title='Fee structure import unavailable'
-                    description='Excel and CSV imports require a validated file contract and connected fee API. Define individual structures with the governed form until that integration is available.'
-                />
-                <section className='rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white p-4 sm:p-5' aria-labelledby='fee-reference-summary'>
-                    <div className='flex items-start justify-between gap-3'>
-                        <div><h3 id='fee-reference-summary' className='text-base font-semibold text-[var(--erp-ink)]'>Reference setup summary</h3><p className='mt-1 text-xs text-[var(--erp-muted)]'>Static onboarding fixture · {QUICK_STATS.academicYear}</p></div>
-                        <StatusBadge status='Sample data' />
-                    </div>
-                    <dl className='mt-4 grid grid-cols-2 gap-3'>
-                        <div className='rounded-lg bg-[var(--erp-canvas)] p-3'><dt className='text-xs text-[var(--erp-muted)]'>Grades configured</dt><dd className='mt-1 text-lg font-semibold text-[var(--erp-ink)]'>{QUICK_STATS.gradesConfigured}</dd></div>
-                        <div className='rounded-lg bg-[var(--erp-canvas)] p-3'><dt className='text-xs text-[var(--erp-muted)]'>Fee categories</dt><dd className='mt-1 text-lg font-semibold text-[var(--erp-ink)]'>{QUICK_STATS.feeCategories}</dd></div>
-                        <div className='rounded-lg bg-[var(--erp-canvas)] p-3'><dt className='text-xs text-[var(--erp-muted)]'>Terms split</dt><dd className='mt-1 text-lg font-semibold text-[var(--erp-indigo)]'>{QUICK_STATS.termsSplit}</dd></div>
-                        <div className='rounded-lg bg-[var(--erp-canvas)] p-3'><dt className='text-xs text-[var(--erp-muted)]'>Annual billing</dt><dd className='mt-1 text-lg font-semibold text-[var(--erp-indigo)]'>{QUICK_STATS.annualBilling}</dd></div>
-                    </dl>
-                </section>
-            </div>
-
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='fee-structure-register-title'>
                 <div className='px-4 pt-4 sm:px-5'><h3 id='fee-structure-register-title' className='text-base font-semibold text-[var(--erp-ink)]'>Configured fee structures</h3></div>
                 <DataToolbar
@@ -142,14 +122,7 @@ const FeesManagement = () => {
         <section className='space-y-5'>
             <PageHeader
                 title={activeTabLabel}
-                description='Manage fee configuration, collections, concessions, defaulters and receipts. The payment gateway and message delivery run in the server’s configured mode; live bank feeds are not connected.'
-                context='Finance server · fee collection and fee set-up are saved to PostgreSQL'
                 actions={actions}
-            />
-            <IntegrationNotice
-                state='demo'
-                title='Partly connected'
-                description='Desk fee collection, receipts, receipt sending, payment links, cheque settlement and fee set-up are saved on the Finance server. Concessions, activity fees, reminders and manual entries are not connected yet, and attempts to use them show an error instead of saving.'
             />
 
             <div className='flex gap-2 overflow-x-auto border-b border-[var(--erp-line)]' role='tablist' aria-label='Fee management views'>

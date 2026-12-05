@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import ClassTimelineEditor from './Components/ClassTimelineEditor'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
@@ -11,7 +11,9 @@ import {
     defaultClassTimetableForm,
     generateTimetableId,
     getTimetableRoutes,
+    loadAcademicYearOptions,
 } from './classTimetableData'
+import { hydrateTeacherAllocationsFromApi } from '../TeacherAllocation/teacherAllocationData'
 
 const inputClass =
     'text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full'
@@ -31,9 +33,51 @@ const CreateClassTimetable = () => {
         timetableId: generateTimetableId(),
     }))
     const [errors, setErrors] = useState([])
+    const [academicYears, setAcademicYears] = useState([])
+    const [yearsLoading, setYearsLoading] = useState(true)
+
+    useEffect(() => {
+        hydrateTeacherAllocationsFromApi().catch(() => {})
+    }, [])
+
+    useEffect(() => {
+        let cancelled = false
+        setYearsLoading(true)
+        loadAcademicYearOptions()
+            .then((rows) => {
+                if (cancelled) return
+                const list = Array.isArray(rows) ? rows : []
+                setAcademicYears(list)
+                setForm((current) => {
+                    if (current.academicYear) return current
+                    const currentYear = list.find((row) => row.isCurrent) || list[0]
+                    return currentYear ? { ...current, academicYear: currentYear.name } : current
+                })
+            })
+            .catch(() => {
+                if (!cancelled) setAcademicYears([])
+            })
+            .finally(() => {
+                if (!cancelled) setYearsLoading(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     const updateField = (key, value) => {
-        setForm((current) => ({ ...current, [key]: value }))
+        setForm((current) => {
+            const next = { ...current, [key]: value }
+            // Changing class/section invalidates subject→teacher allocation matches on timeline rows.
+            if (key === 'className' || key === 'section') {
+                next.timelines = (current.timelines || []).map((row) => ({
+                    ...row,
+                    teacher: '',
+                    ...(key === 'className' ? { subject: '' } : {}),
+                }))
+            }
+            return next
+        })
     }
 
     const validate = () => {
@@ -107,14 +151,27 @@ const CreateClassTimetable = () => {
                         </div>
                         <div className='flex flex-col gap-y-2'>
                             <label htmlFor='academic-year' className='text-base font-medium text-[#1E1E1E]'>Academic Year:</label>
-                            <input
-                                type='text'
+                            <select
                                 id='academic-year'
                                 value={form.academicYear}
                                 onChange={(e) => updateField('academicYear', e.target.value)}
-                                placeholder='2025-2026'
-                                className={inputClass}
-                            />
+                                className={selectClass}
+                                disabled={yearsLoading && academicYears.length === 0}
+                            >
+                                <option value=''>
+                                    {yearsLoading ? 'Loading academic years…' : 'Select academic year'}
+                                </option>
+                                {academicYears.map((year) => (
+                                    <option key={year.id || year.name} value={year.name}>
+                                        {year.name}{year.isCurrent ? ' (Current)' : ''}
+                                    </option>
+                                ))}
+                            </select>
+                            {!yearsLoading && academicYears.length === 0 ? (
+                                <p className='text-xs text-amber-700'>
+                                    No academic years found. Add them under Admin → Academic Years.
+                                </p>
+                            ) : null}
                         </div>
                         <div className='flex flex-col gap-y-2'>
                             <label htmlFor='term' className='text-base font-medium text-[#1E1E1E]'>Term:</label>
@@ -131,6 +188,8 @@ const CreateClassTimetable = () => {
                 <ClassTimelineEditor
                     timelines={form.timelines}
                     onChange={(timelines) => updateField('timelines', timelines)}
+                    selectedClass={form.className}
+                    selectedSection={form.section}
                 />
             </div>
 

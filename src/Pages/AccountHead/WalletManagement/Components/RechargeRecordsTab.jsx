@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, DataToolbar, StatusBadge } from '../../../../Common/ui'
 import {
     matchesWalletRole,
     RECHARGE_RECORDS,
@@ -42,7 +42,6 @@ const RechargeRecordsTab = ({ rechargeRecords = RECHARGE_RECORDS, initialRole = 
 
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='demo' title='Browser-stored recharge evidence' description='These records combine seeded examples with local cash credits created in this session. Online gateway status, settlement and refund state require the wallet ledger API.' />
             <SummaryCards cards={RECHARGE_SUMMARY} />
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='wallet-recharge-register-title'>
                 <div className='px-4 pt-4 sm:px-5'><h3 id='wallet-recharge-register-title' className='text-base font-semibold text-[var(--erp-ink)]'>Recharge transaction register</h3></div>

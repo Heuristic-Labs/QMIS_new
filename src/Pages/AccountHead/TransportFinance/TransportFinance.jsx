@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
-import { IntegrationNotice, PageHeader } from '../../../Common/ui'
+import { toast } from 'react-toastify'
+import { PageHeader } from '../../../Common/ui'
+import { canUseOpsApi, listOpsCollectionApi } from '../../../services/opsApi'
+import { useFinance } from '../financeDomain/FinanceContext'
 import AddVehicleModal from './Components/AddVehicleModal'
 import LogDamageModal from './Components/LogDamageModal'
 import FleetServiceTab from './Components/FleetServiceTab'
@@ -9,45 +12,111 @@ import ComplianceTab from './Components/ComplianceTab'
 import FuelExpenseClaimsTab from './Components/FuelExpenseClaimsTab'
 import StaffSalariesTab from './Components/StaffSalariesTab'
 import {
-    FLEET_VEHICLES,
-    MAINTENANCE_RECORDS,
     TRANSPORT_ACADEMIC_YEARS,
     TRANSPORT_TABS,
 } from './transportFinanceData'
 
+const initialsFor = (name) => {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
+    if (!parts.length) return null
+    return parts.map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+}
+
+const mapOpsVehicle = (row) => {
+    const driver = row.driverName || row.driver || '—'
+    const category = row.category || (String(row.vehicleType || '').toLowerCase().includes('van') ? 'Van' : 'Bus')
+    return {
+        id: row.id || row.vehicleNumber || `V-${Date.now()}`,
+        regNo: row.vehicleNumber || row.regNo || '—',
+        type: category === 'Car' ? 'Van' : (category || 'Bus'),
+        route: row.routeName || row.route || 'Unassigned',
+        driver,
+        driverInitials: initialsFor(driver === '—' ? '' : driver),
+        lastService: row.lastServiceDate || row.lastService || 'Not recorded',
+        nextServiceDue: row.nextServiceDate || row.nextServiceDue || 'Not scheduled',
+        odometer: row.currentOdometer ? `${Number(row.currentOdometer).toLocaleString('en-IN')} km` : (row.odometer || '—'),
+        status: row.status || (row.nextServiceDate ? 'Active' : 'Idle'),
+        capacity: row.capacity,
+        source: 'ops',
+    }
+}
+
 const TransportFinance = () => {
+    const {
+        transportFleet = [],
+        setTransportFleet,
+        transportMaintenance = [],
+        setTransportMaintenance,
+        financePersistence,
+    } = useFinance()
+    const apiLive = Boolean(financePersistence?.apiEnabled)
     const [activeTab, setActiveTab] = useState('fleet-service')
     const [academicYear, setAcademicYear] = useState(TRANSPORT_ACADEMIC_YEARS[0])
     const [addVehicleModal, setAddVehicleModal] = useState(false)
     const [logDamageModal, setLogDamageModal] = useState(false)
-    const [fleetVehicles, setFleetVehicles] = useState(FLEET_VEHICLES)
-    const [maintenanceRecords, setMaintenanceRecords] = useState(MAINTENANCE_RECORDS)
+    const [opsVehicles, setOpsVehicles] = useState([])
+    const [opsError, setOpsError] = useState('')
+    const [loadingOps, setLoadingOps] = useState(false)
 
-    const addLocalVehicle = (vehicle) => {
-        setFleetVehicles((current) => [{
+    useEffect(() => {
+        if (!canUseOpsApi()) return undefined
+        let cancelled = false
+        setLoadingOps(true)
+        listOpsCollectionApi('transport-vehicles')
+            .then((rows) => {
+                if (cancelled) return
+                setOpsVehicles(Array.isArray(rows) ? rows.map(mapOpsVehicle) : [])
+                setOpsError('')
+            })
+            .catch((err) => {
+                if (cancelled) return
+                setOpsError(err?.message || 'Could not load transport vehicles.')
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingOps(false)
+            })
+        return () => { cancelled = true }
+    }, [])
+
+    const fleetVehicles = useMemo(() => {
+        const financeRows = (transportFleet || []).map((row) => ({ ...row, source: row.source || 'finance' }))
+        const byReg = new Map()
+        ;[...opsVehicles, ...financeRows].forEach((row) => {
+            const key = String(row.regNo || row.id).toUpperCase()
+            if (!byReg.has(key)) byReg.set(key, row)
+        })
+        return Array.from(byReg.values())
+    }, [opsVehicles, transportFleet])
+
+    const addFinanceVehicle = (vehicle) => {
+        const record = {
             id: `V-${Date.now()}`,
             ...vehicle,
             lastService: 'Not recorded',
             nextServiceDue: 'Not scheduled',
             odometer: '0 km',
             status: 'Idle',
-        }, ...current])
+            source: 'finance',
+        }
+        setTransportFleet((current) => [record, ...(current || [])])
+        toast.success(apiLive ? 'Vehicle saved to the Finance transport fleet.' : 'Vehicle added locally.')
     }
 
-    const addLocalMaintenanceRecord = (record) => {
-        setMaintenanceRecords((current) => [{
+    const addMaintenanceRecord = (record) => {
+        const next = {
             id: `MR-${Date.now()}`,
             ...record,
             status: 'Pending Approval',
-        }, ...current])
+        }
+        setTransportMaintenance((current) => [next, ...(current || [])])
+        toast.success(apiLive ? 'Maintenance record saved on the Finance server.' : 'Maintenance record added locally.')
     }
 
     return (
         <section className='space-y-5'>
             <PageHeader
                 title='Transport finance'
-                description='Review fleet, maintenance, compliance, claims and payroll evidence without implying a connected transport, banking or document service.'
-                context={`Academic year ${academicYear} · all routes · local workspace`}
+                context={`Academic year ${academicYear}`}
                 actions={(
                     <>
                         <label className='grid gap-1 text-xs font-semibold text-[var(--erp-slate)]'>Academic year
@@ -61,7 +130,6 @@ const TransportFinance = () => {
                     </>
                 )}
             />
-            <IntegrationNotice state='demo' title='Browser-stored transport workspace' description='Seeded figures are sample reference data. Vehicles and maintenance records added here last only for this session; production requires transport master-data, approval, payroll, document, audit and reporting APIs.' />
 
             <div className='flex gap-2 overflow-x-auto border-b border-[var(--erp-line)]' role='tablist' aria-label='Transport finance views'>
                 {TRANSPORT_TABS.map((tab) => (
@@ -71,14 +139,26 @@ const TransportFinance = () => {
                 ))}
             </div>
 
-            {activeTab === 'fleet-service' && <FleetServiceTab fleetVehicles={fleetVehicles} onAddVehicle={() => setAddVehicleModal(true)} />}
-            {activeTab === 'maintenance-damage' && <MaintenanceDamageTab maintenanceRecords={maintenanceRecords} onLogDamage={() => setLogDamageModal(true)} />}
+            {activeTab === 'fleet-service' && (
+                <FleetServiceTab
+                    fleetVehicles={fleetVehicles}
+                    onAddVehicle={() => setAddVehicleModal(true)}
+                    liveMode
+                />
+            )}
+            {activeTab === 'maintenance-damage' && (
+                <MaintenanceDamageTab
+                    maintenanceRecords={transportMaintenance}
+                    onLogDamage={() => setLogDamageModal(true)}
+                    liveMode
+                />
+            )}
             {activeTab === 'compliance' && <ComplianceTab />}
             {activeTab === 'fuel-expense-claims' && <FuelExpenseClaimsTab />}
             {activeTab === 'staff-salaries' && <StaffSalariesTab />}
 
-            <AddVehicleModal isOpen={addVehicleModal} onClose={() => setAddVehicleModal(false)} onSave={addLocalVehicle} />
-            <LogDamageModal isOpen={logDamageModal} onClose={() => setLogDamageModal(false)} onSave={addLocalMaintenanceRecord} />
+            <AddVehicleModal isOpen={addVehicleModal} onClose={() => setAddVehicleModal(false)} onSave={addFinanceVehicle} liveMode={apiLive} />
+            <LogDamageModal isOpen={logDamageModal} onClose={() => setLogDamageModal(false)} onSave={addMaintenanceRecord} liveMode={apiLive} />
         </section>
     )
 }

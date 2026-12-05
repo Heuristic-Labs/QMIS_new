@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { IndianRupee } from 'lucide-react'
 import { toast } from 'react-toastify'
-import { ConfirmAction, Dialog, IntegrationNotice } from '../../../../Common/ui'
+import { ConfirmAction, Dialog } from '../../../../Common/ui'
 import { PAYMENT_MODE_OPTIONS, PAYMENT_MODES, paymentModeLabel } from '../../financeDomain/financeConstants'
 import { formatCurrency, toIsoDate } from '../../financeDomain/financeHelpers'
 import PaymentModeFields from './PaymentModeFields'
@@ -83,11 +83,6 @@ const FeePaymentModal = ({
                 )}
             >
                 <div className='space-y-5'>
-                    <IntegrationNotice
-                        state='demo'
-                        title='Records a received payment on the Finance server'
-                        description='This form does not initiate a bank, UPI, card or gateway payment. Confirm only after independently verifying the cash, cheque or bank-transfer evidence.'
-                    />
                     <dl className='grid grid-cols-2 gap-3 md:grid-cols-4'>
                         <div className='rounded-xl bg-[var(--erp-canvas)] p-3'><dt className='text-xs text-[var(--erp-muted)]'>Selected net</dt><dd className='font-semibold text-[var(--erp-ink)]'>{formatCurrency(totalAmount - lateFee)}</dd></div>
                         <div className='rounded-xl bg-[var(--erp-canvas)] p-3'><dt className='text-xs text-[var(--erp-muted)]'>Late fee</dt><dd className='font-semibold text-[var(--erp-red)]'>{formatCurrency(lateFee)}</dd></div>

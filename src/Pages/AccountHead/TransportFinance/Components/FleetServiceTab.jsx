@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
-import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../../Common/ui'
+import { DataTable, DataToolbar, StatusBadge } from '../../../../Common/ui'
 import { FLEET_SUMMARY, FLEET_VEHICLES } from '../transportFinanceData'
 import { StaffAvatar, SummaryCards } from './TransportShared'
 
 const TYPE_FILTERS = ['All types', 'Bus', 'Van']
 const STATUS_FILTERS = ['All statuses', 'Active', 'In Service', 'Idle']
 
-const FleetServiceTab = ({ fleetVehicles = FLEET_VEHICLES, onAddVehicle }) => {
+const FleetServiceTab = ({ fleetVehicles = FLEET_VEHICLES, onAddVehicle, liveMode = false }) => {
     const [query, setQuery] = useState('')
     const [type, setType] = useState(TYPE_FILTERS[0])
     const [status, setStatus] = useState(STATUS_FILTERS[0])
@@ -18,6 +18,16 @@ const FleetServiceTab = ({ fleetVehicles = FLEET_VEHICLES, onAddVehicle }) => {
         if (!normalizedQuery) return true
         return [row.regNo, row.type, row.route, row.driver, row.status].join(' ').toLowerCase().includes(normalizedQuery)
     }), [fleetVehicles, query, status, type])
+    const summaryCards = useMemo(() => {
+        const active = rows.filter((row) => row.status === 'Active').length
+        const service = rows.filter((row) => row.status === 'In Service').length
+        return [
+            { label: 'Total Vehicles', value: String(fleetVehicles.length), sub: `${active} active`, iconTone: 'info' },
+            { label: 'Active on Routes', value: String(active), sub: fleetVehicles.length ? `${((active / fleetVehicles.length) * 100).toFixed(0)}% uptime` : '—', subTone: 'success', iconTone: 'success' },
+            { label: 'Under Service', value: String(service), sub: 'in workshop', subTone: service ? 'danger' : undefined, iconTone: 'danger' },
+            { label: 'Service Due (30 days)', value: String(rows.filter((row) => String(row.nextServiceDue || '').includes('Jun') || String(row.nextServiceDue || '').includes('Jul')).length), sub: 'from register', iconTone: 'warning' },
+        ]
+    }, [fleetVehicles.length, rows])
     const columns = [
         { key: 'regNo', label: 'Registration', required: true, render: (row) => <span className='font-mono text-xs font-semibold'>{row.regNo}</span> },
         { key: 'type', label: 'Type' },
@@ -31,12 +41,11 @@ const FleetServiceTab = ({ fleetVehicles = FLEET_VEHICLES, onAddVehicle }) => {
 
     return (
         <div className='space-y-5'>
-            <IntegrationNotice state='demo' title='Sample fleet with session-only additions' description='Seed vehicles are reference data. Vehicles added here remain only until this page reloads and do not update route allocation, compliance or asset accounting.' />
-            <SummaryCards cards={FLEET_SUMMARY} />
+            <SummaryCards cards={liveMode ? summaryCards : FLEET_SUMMARY} />
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white' aria-labelledby='fleet-register-title'>
                 <div className='flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-5'>
                     <div><h3 id='fleet-register-title' className='text-base font-semibold text-[var(--erp-ink)]'>Vehicle fleet register</h3><p className='mt-1 text-sm text-[var(--erp-slate)]'>Search route assignments, service dates and operational state.</p></div>
-                    <button type='button' onClick={onAddVehicle} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'><Plus aria-hidden='true' size={16} /> Add local vehicle</button>
+                    <button type='button' onClick={onAddVehicle} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'><Plus aria-hidden='true' size={16} /> {liveMode ? 'Add finance vehicle' : 'Add local vehicle'}</button>
                 </div>
                 <DataToolbar query={query} onQueryChange={setQuery} searchLabel='Search fleet' searchPlaceholder='Registration, route or driver…' resultCount={rows.length} onReset={() => { setQuery(''); setType(TYPE_FILTERS[0]); setStatus(STATUS_FILTERS[0]) }} filters={(
                     <>

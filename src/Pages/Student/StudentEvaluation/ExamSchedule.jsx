@@ -5,13 +5,38 @@ import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
 import ExamTimeTableModal from '../../Teacher/CreateExamSchedule/Components/ExamTimeTableModal'
 import { loadMergedExamRecords } from '../../../Common/ExamSchedule/examScheduleData'
-import { filterPortalExams } from '../../../Common/Results/examScheduleView'
+import { buildPortalTimetable, filterPortalExams } from '../../../Common/Results/examScheduleView'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
+
+const classLabelOf = (record) => {
+    const className = record.className || ''
+    const section = String(record.section || '').trim()
+    if (!section || /^all(\s+sections)?$/i.test(section)) {
+        return className ? `${className} · All sections` : '—'
+    }
+    return `${className} - ${section}`
+}
+
+const toPortalRow = (record) => {
+    const timelines = Array.isArray(record.timelines) ? record.timelines : []
+    return {
+        ...record,
+        examId: record.examId || record.id,
+        examName: record.examName || record.name || '',
+        classLabel: record.classLabel || classLabelOf(record),
+        teacherName: record.teacherName || '—',
+        timelines,
+        timetable: record.timetable?.timeSlots?.length
+            ? record.timetable
+            : buildPortalTimetable(timelines),
+    }
+}
 
 const ExamSchedule = () => {
     const location = useLocation()
     const { activeStudent } = useActiveStudent()
     const [schedules, setSchedules] = useState([])
+    const [loading, setLoading] = useState(true)
     const [fromDate, setFromDate] = useState(null)
     const [toDate, setToDate] = useState(null)
     const [search, setSearch] = useState('')
@@ -19,9 +44,17 @@ const ExamSchedule = () => {
 
     useEffect(() => {
         let cancelled = false
-        loadMergedExamRecords().then((rows) => {
-            if (!cancelled) setSchedules(rows)
-        })
+        setLoading(true)
+        loadMergedExamRecords()
+            .then((rows) => {
+                if (!cancelled) setSchedules((Array.isArray(rows) ? rows : []).map(toPortalRow))
+            })
+            .catch(() => {
+                if (!cancelled) setSchedules([])
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
         return () => {
             cancelled = true
         }
@@ -53,9 +86,13 @@ const ExamSchedule = () => {
                     >
                         Clear Filters
                     </button>
-                    <select className='text-sm font-normal text-[#808080] border border-[#D9D9D9] rounded-md px-2 py-2 w-full md:max-w-xs sm:max-w-full'>
-                        <option value=''>From Beginning</option>
-                    </select>
+                    <p className='text-sm text-[#667085]'>
+                        Director-approved exam schedules for{' '}
+                        {activeStudent?.className
+                            ? `${activeStudent.className}${activeStudent.section ? `-${activeStudent.section}` : ''}`
+                            : 'your class'}
+                        .
+                    </p>
                 </div>
                 <div className='grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:mt-8 mt-2'>
                     <div className='flex flex-col gap-y-2'>
@@ -104,14 +141,6 @@ const ExamSchedule = () => {
                 <div className='flex justify-between items-center sm:flex-row flex-col gap-y-2 mb-4'>
                     <h2 className='text-xl font-medium text-black'>Exam Schedule List</h2>
                 </div>
-                <div className='flex gap-x-2 items-center my-2'>
-                    <select className='px-2 py-1.5 bg-white text-[#515DEF] border border-[#515DEF] rounded-md'>
-                        <option value='10'>10</option>
-                        <option value='20'>20</option>
-                        <option value='30'>30</option>
-                    </select>
-                    <span className='text-sm font-normal text-[#515DEF]'>Entries Per Page</span>
-                </div>
                 <div className='relative overflow-x-auto'>
                     <table className='w-full text-sm text-left rtl:text-right'>
                         <thead className='text-xs bg-[#EDEEF5] whitespace-nowrap rounded-lg'>
@@ -126,7 +155,13 @@ const ExamSchedule = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredSchedules.length === 0 ? (
+                            {loading ? (
+                                <tr>
+                                    <td colSpan={7} className='px-2 py-8 text-center text-[#667085]'>
+                                        Loading exam schedules…
+                                    </td>
+                                </tr>
+                            ) : filteredSchedules.length === 0 ? (
                                 <tr>
                                     <td colSpan={7} className='px-2 py-8 text-center text-[#667085]'>
                                         No approved exam schedules found for your class.
@@ -135,12 +170,16 @@ const ExamSchedule = () => {
                             ) : (
                                 filteredSchedules.map((record) => (
                                     <tr key={record.id} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
-                                        <td className='px-2 py-4 font-medium text-[#1E1E1E] rounded-s-lg'>{record.examId}</td>
+                                        <td className='px-2 py-4 font-medium text-[#1E1E1E] rounded-s-lg' title={String(record.examId)}>
+                                            {String(record.examId).length > 12
+                                                ? `${String(record.examId).slice(0, 8)}…`
+                                                : record.examId}
+                                        </td>
                                         <td className='px-2 py-4 font-medium text-[#1E1E1E]'>{record.examName}</td>
-                                        <td className='px-2 py-4'>{record.classLabel ?? `${record.className} - ${record.section}`}</td>
+                                        <td className='px-2 py-4'>{record.classLabel}</td>
                                         <td className='px-2 py-4'>{record.startDate}</td>
                                         <td className='px-2 py-4'>{record.endDate}</td>
-                                        <td className='px-2 py-4'>{record.teacherName}</td>
+                                        <td className='px-2 py-4'>{record.teacherName || '—'}</td>
                                         <td className='px-2 py-4 rounded-e-lg'>
                                             <button
                                                 type='button'

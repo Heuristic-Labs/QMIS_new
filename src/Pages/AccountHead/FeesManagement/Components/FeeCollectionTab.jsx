@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { History, Link2, Wallet } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { DEFAULT_ACADEMIC_YEAR, FEE_INSTALLMENT_STATUSES, paymentModeLabel } from '../../financeDomain/financeConstants'
-import { formatCurrency, formatDisplayDate, groupInstallmentsByMonth } from '../../financeDomain/financeHelpers'
+import { formatCurrency, formatDisplayDate, groupInstallmentsByMonth, normalizeAcademicYear } from '../../financeDomain/financeHelpers'
 import { useFinance } from '../../financeDomain/FinanceContext'
 import StudentSearch from './StudentSearch'
 import StudentFeeProfile from './StudentFeeProfile'
@@ -42,6 +42,9 @@ const FeeCollectionTab = () => {
         bankAccounts,
         posTerminals,
         waiveFine,
+        bookFeeBreakup,
+        applyFeeStructures,
+        reloadFinance,
     } = useFinance()
 
     const [academicYear, setAcademicYear] = useState(DEFAULT_ACADEMIC_YEAR)
@@ -59,6 +62,7 @@ const FeeCollectionTab = () => {
     const [creatingLink, setCreatingLink] = useState(false)
     const [linkError, setLinkError] = useState('')
     const [paymentLinkId, setPaymentLinkId] = useState(null)
+    const [syncingFees, setSyncingFees] = useState(false)
 
     const activeStudent = student || getStudentById(activeStudentId)
     const installments = activeStudent
@@ -118,6 +122,32 @@ const FeeCollectionTab = () => {
         setActiveStudentId(next?.id ?? null)
         setSelectedIds([])
         setPartials({})
+        if (next?.academicYear) {
+            const year = normalizeAcademicYear(next.academicYear) || next.academicYear
+            if (year) setAcademicYear(year)
+        }
+    }
+
+    const syncAcademicFees = async () => {
+        if (!applyFeeStructures || syncingFees) return
+        setSyncingFees(true)
+        try {
+            const result = await applyFeeStructures(
+                activeStudent?.id ? { studentIds: [activeStudent.id] } : {},
+            )
+            if (!result?.success) {
+                toast.error(result?.message || 'Could not sync academic fees.')
+            } else {
+                toast.success(
+                    result.generatedCount
+                        ? `Synced ${result.generatedCount} instalment(s).`
+                        : 'Fee ledger already up to date.',
+                )
+                await reloadFinance?.()
+            }
+        } finally {
+            setSyncingFees(false)
+        }
     }
 
     const toggleInstallment = (row) => {
@@ -199,8 +229,19 @@ const FeeCollectionTab = () => {
                         student={activeStudent}
                         siblings={siblings}
                         onViewSiblings={() => { setSiblingSelection([]); setSiblingsOpen(true) }}
+                        summary={summary}
+                        installments={installments}
+                        bookFeeBreakup={bookFeeBreakup}
+                        academicYear={academicYear}
                     />
-                    <StudentFeeSummary summary={summary} />
+                    <StudentFeeSummary summary={summary || {
+                        totalFee: 0,
+                        totalConcession: 0,
+                        totalFine: 0,
+                        netPayable: 0,
+                        paid: 0,
+                        outstanding: 0,
+                    }} />
 
                     <div className='flex flex-wrap gap-2'>
                         <button type='button' onClick={() => setHistoryOpen(true)} className='inline-flex items-center gap-2 text-sm border border-[#515DEF] text-[#515DEF] px-4 py-2 rounded-md cursor-pointer'>
@@ -209,7 +250,25 @@ const FeeCollectionTab = () => {
                         <button type='button' disabled={!allocations.length || !totalAmount} title={allocations.length ? 'Create a gateway payment link for the selected instalments.' : 'Select instalments first.'} onClick={openLinkConfirm} className='inline-flex items-center gap-2 text-sm border border-[#515DEF] text-[#515DEF] px-4 py-2 rounded-md cursor-pointer disabled:cursor-not-allowed disabled:opacity-50'>
                             <Link2 size={16} /> Create payment link
                         </button>
+                        <button
+                            type='button'
+                            onClick={syncAcademicFees}
+                            disabled={syncingFees}
+                            className='inline-flex items-center gap-2 text-sm border border-[#D9D9D9] text-[#344054] px-4 py-2 rounded-md cursor-pointer disabled:opacity-50'
+                        >
+                            {syncingFees ? 'Syncing…' : 'Sync academic fees'}
+                        </button>
                     </div>
+
+                    {grouped.length === 0 ? (
+                        <div className='bg-white rounded-2xl shadow-md p-6 text-sm text-[#667085] space-y-2'>
+                            <p className='font-semibold text-[#1E1E1E]'>No instalments for this academic year yet.</p>
+                            <p>
+                                Define fee structures for {activeStudent.className || 'this class'} (or use Sync academic fees)
+                                so tuition / books / other heads appear here for collection.
+                            </p>
+                        </div>
+                    ) : null}
 
                     {grouped.map((group) => (
                         <div key={group.label} className='space-y-3'>

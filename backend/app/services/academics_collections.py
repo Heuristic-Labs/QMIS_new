@@ -403,6 +403,45 @@ def _norm_subject(value: str) -> str:
     return re.sub(r"\s+", " ", str(value or "").strip()).lower()
 
 
+# Synonym groups so "Social Science" matches campus master "Social", "Mathematics"↔"Maths", etc.
+_SUBJECT_SYNONYM_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"social", "social science", "social studies", "sst", "evs"}),
+    frozenset({"maths", "math", "mathematics"}),
+    frozenset({"english", "engish"}),  # "Engish" appears in some campus seeds
+    frozenset({"science", "general science"}),
+    frozenset({"computer science", "computers", "computer", "cs", "ict"}),
+    frozenset({"tamil"}),
+)
+
+
+def _subject_synonym_keys(value: str) -> set[str]:
+    key = _norm_subject(value)
+    if not key:
+        return set()
+    for group in _SUBJECT_SYNONYM_GROUPS:
+        if key in group:
+            return set(group)
+    return {key}
+
+
+def _subject_in_catalog(label: str, catalog_keys: set[str]) -> bool:
+    """True when label matches a campus subject name or a known synonym of one."""
+    keys = _subject_synonym_keys(label)
+    return bool(keys and keys.intersection(catalog_keys))
+
+
+def _campus_subject_catalog_keys(db: Session, campus_id: UUID) -> set[str]:
+    names = {
+        str(row.name or "").strip()
+        for row in db.scalars(select(Subject).where(Subject.campus_id == campus_id)).all()
+        if str(row.name or "").strip()
+    }
+    keys: set[str] = set()
+    for name in names:
+        keys |= _subject_synonym_keys(name)
+    return keys
+
+
 def _allocation_desired_class_teachers(db: Session, campus_id: UUID, items: list[dict]) -> dict[tuple[str, str], UUID]:
     """Map (class_key, section_key) -> user_id for Active allocations with a class-teacher role."""
     desired: dict[tuple[str, str], UUID] = {}
@@ -516,12 +555,8 @@ def _find_section_for_keys(
 
 def _validate_teacher_allocation_subjects(db: Session, campus_id: UUID, items: list) -> None:
     """Campus-wide subject catalogue: reject mapping/subject names absent from masters when seeded."""
-    names = {
-        _norm_subject(row.name)
-        for row in db.scalars(select(Subject).where(Subject.campus_id == campus_id)).all()
-        if str(row.name or "").strip()
-    }
-    if not names:
+    catalog_keys = _campus_subject_catalog_keys(db, campus_id)
+    if not catalog_keys:
         # No catalogue yet — do not invent a class↔subject schema; allow free text.
         return
     for index, raw in enumerate(items):
@@ -529,7 +564,7 @@ def _validate_teacher_allocation_subjects(db: Session, campus_id: UUID, items: l
             continue
         for subject in raw.get("subjects") or []:
             label = str(subject or "").strip()
-            if label and _norm_subject(label) not in names:
+            if label and not _subject_in_catalog(label, catalog_keys):
                 fail(
                     422,
                     "validation_error",
@@ -540,7 +575,7 @@ def _validate_teacher_allocation_subjects(db: Session, campus_id: UUID, items: l
             if not isinstance(mapping, dict):
                 continue
             label = str(mapping.get("subject") or "").strip()
-            if label and _norm_subject(label) not in names:
+            if label and not _subject_in_catalog(label, catalog_keys):
                 fail(
                     422,
                     "validation_error",
@@ -573,11 +608,8 @@ def _ranges_overlap(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
 
 
 def _campus_subject_names(db: Session, campus_id: UUID) -> set[str]:
-    return {
-        _norm_subject(row.name)
-        for row in db.scalars(select(Subject).where(Subject.campus_id == campus_id)).all()
-        if str(row.name or "").strip()
-    }
+    """Normalized campus subject keys including synonyms (Social ↔ Social Science, Maths ↔ Mathematics)."""
+    return _campus_subject_catalog_keys(db, campus_id)
 
 
 def _campus_class_section_index(db: Session, campus_id: UUID) -> dict[str, set[str]]:
@@ -594,7 +626,33 @@ def _list_teacher_allocation_bodies(db: Session, campus_id: UUID) -> list[dict]:
             AcademicsRecord.collection == "teacher-allocations",
         )
     ).all()
-    return [dict(row.body or {}) for row in rows]
+    bodies = [dict(row.body or {}) for row in rows]
+    # Attach HR display names so period-teacher validation can match "Omnis …" labels.
+    codes = {
+        str(body.get("employeeId") or body.get("id") or "").strip()
+        for body in bodies
+        if str(body.get("employeeId") or body.get("id") or "").strip()
+    }
+    if not codes:
+        return bodies
+    hr_rows = db.scalars(
+        select(HrEmployee).where(
+            HrEmployee.campus_id == campus_id,
+            HrEmployee.employee_code.in_(codes),
+        )
+    ).all()
+    by_code = {str(row.employee_code): row for row in hr_rows}
+    for body in bodies:
+        code = str(body.get("employeeId") or body.get("id") or "").strip()
+        hr = by_code.get(code)
+        if hr is None:
+            continue
+        full = f"{hr.first_name or ''} {hr.last_name or ''}".strip()
+        if full and not body.get("teacherName") and not body.get("name"):
+            body["teacherName"] = full
+        if hr.email and not body.get("email") and not body.get("teacherEmail"):
+            body["email"] = hr.email
+    return bodies
 
 
 def _allocation_matches_owner(body: dict, owner_id: str, owner_email: str) -> bool:
@@ -611,29 +669,94 @@ def _allocation_matches_owner(body: dict, owner_id: str, owner_email: str) -> bo
     return False
 
 
-def _allocation_covers_period(body: dict, class_name: str, section_name: str, subject: str) -> bool:
+def _subjects_equivalent(left: str, right: str) -> bool:
+    """True when labels match exactly or via known synonyms (Maths↔Mathematics, etc.)."""
+    a = _subject_synonym_keys(left)
+    b = _subject_synonym_keys(right)
+    return bool(a and b and a.intersection(b))
+
+
+def _allocation_covers_period(
+    body: dict,
+    class_name: str,
+    section_name: str,
+    subject: str,
+    *,
+    require_section: bool = True,
+) -> bool:
+    """Whether this teacher's allocation covers teaching ``subject`` for the class/section.
+
+    Class-teacher of another grade does not block this — only the subject mapping matters.
+    When ``require_section`` is False, any section of the same class counts (e.g. Maths on 6-A
+    while building a 6-D timetable).
+    """
     status = str(body.get("status") or "Active").strip().lower()
     if status and status not in {"active", "allocated"}:
         return False
     want_class = class_key(class_name)
     want_section = section_key(section_name)
-    want_subject = _norm_subject(subject)
     mappings = [m for m in (body.get("mappings") or []) if isinstance(m, dict)]
     if mappings:
         for mapping in mappings:
             if class_key(mapping.get("className")) != want_class:
                 continue
-            map_section = section_key(mapping.get("section"))
-            if map_section and want_section and map_section != want_section:
+            if not _subjects_equivalent(mapping.get("subject"), subject):
                 continue
-            if _norm_subject(mapping.get("subject")) == want_subject:
+            if not require_section or not want_section:
+                return True
+            map_section = section_key(mapping.get("section"))
+            # Empty mapping section = whole class; otherwise must match requested section.
+            if not map_section or map_section == want_section:
                 return True
         return False
     teaching = {class_key(c) for c in (body.get("teachingClasses") or []) if str(c or "").strip()}
-    subjects = {_norm_subject(s) for s in (body.get("subjects") or []) if str(s or "").strip()}
+    subjects = [str(s or "").strip() for s in (body.get("subjects") or []) if str(s or "").strip()]
     if want_class not in teaching:
         return False
-    return want_subject in subjects if subjects else True
+    if not subjects:
+        return True
+    return any(_subjects_equivalent(s, subject) for s in subjects)
+
+
+def _find_allocation_for_period_teacher(
+    allocations: list[dict],
+    *,
+    teacher_label: str,
+    owner_id: str = "",
+    owner_email: str = "",
+) -> dict | None:
+    """Resolve the allocation body for the period's teacher (name / email / employee id)."""
+    label = str(teacher_label or "").strip().lower()
+    if owner_id or owner_email:
+        for body in allocations:
+            if _allocation_matches_owner(body, owner_id, owner_email):
+                # Prefer period teacher when it clearly names someone else.
+                break
+        else:
+            pass
+    if not label and not owner_id and not owner_email:
+        return None
+
+    for body in allocations:
+        if owner_id or owner_email:
+            if _allocation_matches_owner(body, owner_id, owner_email) and not label:
+                return body
+        emp = str(body.get("employeeId") or body.get("id") or "").strip().lower()
+        email = str(body.get("email") or body.get("teacherEmail") or "").strip().lower()
+        name = str(
+            body.get("teacherName") or body.get("name") or body.get("fullName") or ""
+        ).strip().lower()
+        if label and (
+            label == emp
+            or label == email
+            or (name and (label == name or name.startswith(label) or label.startswith(name)))
+        ):
+            return body
+        if owner_id and emp and emp == owner_id.lower():
+            return body
+        if owner_email and email and email == owner_email.lower():
+            return body
+    return None
 
 
 _TIMETABLE_REVIEW_FIELDS = ("approvalStatus", "reviewedBy", "reviewedAt", "rejectionReason")
@@ -692,19 +815,6 @@ def _validate_class_timetables(db: Session, campus_id: UUID, items: list) -> Non
         owner_id = str(raw.get("ownerTeacherId") or "").strip()
         owner_email = str(raw.get("ownerTeacherEmail") or "").strip().lower()
         owner_name = str(raw.get("ownerTeacherName") or "").strip()
-        owner_alloc = None
-        if has_allocations and (owner_id or owner_email):
-            for body in allocations:
-                if _allocation_matches_owner(body, owner_id, owner_email):
-                    owner_alloc = body
-                    break
-            if owner_alloc is None:
-                fail(
-                    422,
-                    "validation_error",
-                    f"Timetable item {index + 1}: owner teacher is not in teacher allocations. "
-                    "Allocate the teacher first.",
-                )
 
         timelines = [t for t in (raw.get("timelines") or []) if isinstance(t, dict)]
         for timeline in timelines:
@@ -714,9 +824,10 @@ def _validate_class_timetables(db: Session, campus_id: UUID, items: list) -> Non
             day = str(timeline.get("day") or "").strip()
             start = str(timeline.get("startTime") or "").strip()
             end = str(timeline.get("endTime") or "").strip()
+            period_teacher = str(timeline.get("teacher") or owner_name).strip()
             if not (class_name and section_name and subject and day and start and end):
                 continue
-            if subject_names and _norm_subject(subject) not in subject_names:
+            if subject_names and not _subject_in_catalog(subject, subject_names):
                 fail(
                     422,
                     "validation_error",
@@ -738,15 +849,54 @@ def _validate_class_timetables(db: Session, campus_id: UUID, items: list) -> Non
                         "validation_error",
                         f"Unknown section {section_name!r} for class {class_name!r}.",
                     )
-            if owner_alloc is not None and not _allocation_covers_period(
-                owner_alloc, class_name, section_name, subject
-            ):
-                fail(
-                    422,
-                    "validation_error",
-                    f"Subject {subject!r} for {class_name} {section_name} is not in the "
-                    "owner teacher's active allocation.",
+            # Validate the period's subject teacher — not "must be the class / owner teacher".
+            # Another grade's class teacher may still teach a subject here if allocated for it.
+            if has_allocations and period_teacher:
+                period_alloc = _find_allocation_for_period_teacher(
+                    allocations,
+                    teacher_label=period_teacher,
+                    owner_id=owner_id if period_teacher.lower() in {
+                        owner_name.lower(),
+                        owner_id.lower(),
+                        owner_email,
+                    } else "",
+                    owner_email=owner_email if period_teacher.lower() == owner_email else "",
                 )
+                if period_alloc is None and (owner_id or owner_email) and period_teacher.lower() in {
+                    owner_name.lower(),
+                    owner_id.lower(),
+                    owner_email,
+                }:
+                    period_alloc = next(
+                        (
+                            body
+                            for body in allocations
+                            if _allocation_matches_owner(body, owner_id, owner_email)
+                        ),
+                        None,
+                    )
+                if period_alloc is None:
+                    fail(
+                        422,
+                        "validation_error",
+                        f"Teacher {period_teacher!r} is not in teacher allocations. "
+                        "Allocate them under Teacher Allocation first.",
+                    )
+                covers = _allocation_covers_period(
+                    period_alloc, class_name, section_name, subject, require_section=True
+                )
+                if not covers:
+                    covers = _allocation_covers_period(
+                        period_alloc, class_name, section_name, subject, require_section=False
+                    )
+                if not covers:
+                    fail(
+                        422,
+                        "validation_error",
+                        f"Subject {subject!r} for {class_name} {section_name} is not in "
+                        f"{period_teacher}'s active teacher allocation. "
+                        "Class-teacher of another grade is fine — add a subject mapping for this class.",
+                    )
             start_m = _parse_clock_minutes(start)
             end_m = _parse_clock_minutes(end)
             if start_m is None or end_m is None or start_m >= end_m:
@@ -756,9 +906,9 @@ def _validate_class_timetables(db: Session, campus_id: UUID, items: list) -> Non
                     f"Invalid period times {start!r}–{end!r} on {day}.",
                 )
             teacher_label = (
-                owner_id.lower()
+                str(timeline.get("teacher") or owner_name).strip().lower()
+                or owner_id.lower()
                 or owner_email
-                or str(timeline.get("teacher") or owner_name).strip().lower()
             )
             periods.append(
                 {

@@ -7,7 +7,6 @@ import Dashboard from '../Pages/Teacher/Dashboard/Dashboard'
 import MyAttendance from '../Pages/Teacher/Attendance/MyAttendance'
 import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetableList'
 import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
-import CreateExaminationTimetable from '../Pages/Principal/ExaminationTimetable/CreateExaminationTimetable'
 import LiveClassAttendance from '../Pages/Teacher/Attendance/LiveClassAttendance'
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import ExtraClass from '../Pages/Teacher/ExtraClass/ExtraClass'
@@ -39,7 +38,10 @@ import ViewSampleQuestion from '../Pages/Teacher/StudentDeliverables/SampleQuest
 import UnitTests from '../Pages/Teacher/UnitTests/UnitTests'
 import AddUnitTest from '../Pages/Teacher/UnitTests/AddUnitTest'
 import ViewUnitTest from '../Pages/Teacher/UnitTests/ViewUnitTest'
-import { BiometricAttendancePage, ExamTypesPage, MyProfilePage, StudentAnalyticsPage } from '../Common/demoDomain/DemoScreens'
+import BiometricAttendancePage from '../Common/Attendance/BiometricAttendancePage'
+import MyProfilePage from '../Pages/Common/Profile/MyProfilePage'
+import PerformanceAnalytics from '../Pages/Teacher/StudentEvaluation/PerformanceAnalytics'
+import ExamDetailsList from '../Pages/Admin/ExamDetails/ExamDetailsList'
 import EscalationList from '../Pages/Teacher/EscalationManagement/EscalationList'
 import AddEscalation from '../Pages/Teacher/EscalationManagement/AddEscalation'
 import ViewEscalation from '../Pages/Teacher/EscalationManagement/ViewEscalation'
@@ -56,6 +58,7 @@ import MarkEntry from '../Pages/Teacher/StudentEvaluation/MarkEntry/MarkEntry'
 import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecognitionPage'
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'
 import { StudentStarRatingsRoutes } from '../Common/StudentStarRatings/StudentStarRatingsRoutes'
+import TeacherClassRoster from '../Pages/Teacher/StudentAllocation/TeacherClassRoster'
 import UnavailableWorkflowPage from '../Common/ui/UnavailableWorkflowPage'
 
 const Placeholder = () => null
@@ -99,7 +102,7 @@ const TeacherRoutes = () => {
             <Route path="/teacher/student-evaluation/ca-pca" element={<Navigate to="/teacher/unit-tests" replace />} />
             <Route path="/teacher/student-evaluation/mark-entry" element={<MarkEntry />} />
             <Route path="/teacher/student-evaluation/exam-schedule" element={<ExaminationTimetableList />} />
-            <Route path="/teacher/student-evaluation/exam-schedule/create" element={<CreateExaminationTimetable />} />
+            <Route path="/teacher/student-evaluation/exam-schedule/create" element={<Navigate to="/teacher/student-evaluation/exam-schedule" replace />} />
             <Route path="/teacher/student-evaluation/report-cards" element={<ReportCardsPage />} />
             <Route path="/teacher/star-ratings" element={<EnterpriseRecognitionPage view="som" defaultDomain="academic" />} />
             <Route path="/teacher/user-management/students-list" element={<StudentsList />} />
@@ -116,8 +119,8 @@ const TeacherRoutes = () => {
             <Route path="/teacher/lesson-plan-approval/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />
             <Route path="/teacher/lesson-plan/my-lesson-plan" element={<MyLessonPlan />} />
             <Route path="/teacher/lesson-plan/my-lesson-plan/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />
-            <Route path="/teacher/student-allocation" element={<UnavailableWorkflowPage title="Student allocation" />} />
-            <Route path="/teacher/student-allocation/allocate/:id" element={<UnavailableWorkflowPage title="Allocate student" />} />
+            <Route path="/teacher/student-allocation" element={<TeacherClassRoster />} />
+            <Route path="/teacher/student-allocation/allocate/:id" element={<Navigate to="/teacher/student-allocation" replace />} />
             {TaskManagementRoutes({ basePath: '/teacher' })}
             {StudentStarRatingsRoutes({ basePath: '/teacher' })}
             <Route path="/teacher/communication" element={<Navigate to="/teacher/communication/inbox" replace />} />
@@ -128,10 +131,10 @@ const TeacherRoutes = () => {
             <Route path="/teacher/escalation-management" element={<EscalationList />} />
             <Route path="/teacher/escalation-management/add-escalation" element={<AddEscalation />} />
             <Route path="/teacher/escalation-management/view/:id" element={<ViewEscalation />} />
-            <Route path="/teacher/student-evaluation/exam" element={<ExamTypesPage />} />
-            <Route path="/teacher/student-evaluation/analytics" element={<StudentAnalyticsPage />} />
+            <Route path="/teacher/student-evaluation/exam" element={<ExamDetailsList />} />
+            <Route path="/teacher/student-evaluation/analytics" element={<PerformanceAnalytics />} />
             <Route path="/teacher/attendance/biometric" element={<BiometricAttendancePage canOverride />} />
-            <Route path="/teacher/my-profile" element={<MyProfilePage roleLabel="Teacher" />} />
+            <Route path="/teacher/my-profile" element={<MyProfilePage />} />
             {/* Enterprise Functional Operations (Stores, Gate Pass, File Room, Ticketing, Monitoring, Lost & Found) */}
             {EnterpriseOperationsRoutes({ basePath: '/teacher', role: 'teacher' })}
 

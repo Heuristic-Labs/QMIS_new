@@ -210,6 +210,8 @@ ROLE_PERMISSIONS.update(
                     "hr.employees.read",
                     "frontoffice.read",
                     "frontoffice.write",
+                    # Read-only ops: admission transport route/stop pickers (writers stay Transport Manager).
+                    "ops.read",
                 ]
             )
         ),
@@ -234,9 +236,10 @@ ROLE_PERMISSIONS.update(
         # Account Assistant = collect/ops finance (staff sheet Accountants / Trainees).
         "accountassistant": list(_FINANCE_ASSISTANT),
         # Staff UIS + class attendance (P1-5 / Y-1)
-        # Teachers draft exam schedules (Director still approves). They do not configure weightage.
-        "teacher": list(dict.fromkeys([*_STAFF_ACADEMIC, "exams.write"])),
+        # Teachers view exam schedules / enter marks — they do not create campus exam timetables.
+        "teacher": list(_STAFF_ACADEMIC),
         # hr.employees.read: campus teacher directory for Class Timetable / allocations (read-only).
+        # Coordinators create exam schedules for a grade (all sections) or one section → Director approves.
         "coordinator": [
             *_STAFF_ACADEMIC,
             "exams.write",
@@ -245,6 +248,7 @@ ROLE_PERMISSIONS.update(
             "hr.employees.read",
         ],
         # Campus employee directory is read-only (hr.employees.read). Not hr.write / admin users.
+        # Principal may still draft campus-wide schedules (tests / override); day-to-day create is Coordinator.
         "principal": [
             *_STAFF_ACADEMIC,
             "lessonplans.remind",

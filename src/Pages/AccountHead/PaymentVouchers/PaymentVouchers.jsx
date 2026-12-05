@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Download, Printer, X, FileText, ShoppingCart, UserCheck, Layers } from 'lucide-react'
-import { DataTable, IntegrationNotice, PageHeader, StatusBadge } from '../../../Common/ui'
+import { DataTable, PageHeader, StatusBadge } from '../../../Common/ui'
 import { openPrintDocument } from '../../../Common/printDocument'
 import { useFinance } from '../financeDomain/FinanceContext'
 import { formatCurrency } from '../financeDomain/financeHelpers'
@@ -193,12 +193,6 @@ export default function PaymentVouchers() {
                     Student Fee Receipts ({transactions.length})
                 </button>
             </div>
-
-            <IntegrationNotice
-                state='demo'
-                title='Integrated Institutional Voucher Register'
-                description='Displays unified Accounts Payable liability vouchers emitted by approved Stores Purchase Orders alongside student fee receipt transactions.'
-            />
 
             <section className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white'>
                 <DataTable

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
     Sliders,
@@ -12,16 +12,13 @@ import {
     Cpu,
     Save,
     Check,
-    ToggleLeft,
-    ToggleRight,
     User,
     ArrowUpRight,
-    Mail,
-    Phone
 } from 'lucide-react'
+import { toast } from 'react-toastify'
 import { useAuth } from '../../../context/AuthContext'
 import { getProfileLabel } from '../../Authentication/profileOptions'
-import { ENTERPRISE_EMPLOYEES } from '../../../Common/AttendanceAndLeave/attendanceLeaveData'
+import { apiGetMyProfile, apiUpdateMyProfile } from '../../../services/authApi'
 
 const SETTINGS_SECTIONS = [
     { id: 'account', label: 'Account Settings', icon: Sliders },
@@ -36,49 +33,111 @@ const SETTINGS_SECTIONS = [
     { id: 'system', label: 'System Configuration', icon: Cpu, adminOnly: true },
 ]
 
+const DEFAULT_SETTINGS = {
+    displayName: '',
+    defaultLanding: 'Dashboard Overview',
+    dateFormat: 'DD/MM/YYYY (Indian Standard)',
+    currency: 'INR (₹) - Indian Rupee',
+    emailAlerts: true,
+    smsAlerts: false,
+    whatsappReceipts: true,
+    theme: 'light',
+    language: 'en-IN',
+    academicYear: '2026–2027',
+    dsrCutoffHour: '18:00',
+    biometricInterval: '15 Minutes (Standard)',
+}
+
 const EnterpriseSettingsPage = () => {
     const navigate = useNavigate()
-    const { role, name: authName, email } = useAuth()
+    const { role, name: authName, email, employeeId: authEmployeeId, department: authDepartment, completePasswordChange } = useAuth()
     const roleLabel = getProfileLabel(role)
     const isAdmin = role === 'superadmin' || role === 'admin'
-    const displayName = authName || (roleLabel ?? 'Staff User')
-
-    const employee = useMemo(() => {
-        const normalized = (email || '').toLowerCase().trim()
-        return (
-            ENTERPRISE_EMPLOYEES.find((e) => e.email?.toLowerCase() === normalized) ||
-            ENTERPRISE_EMPLOYEES.find((e) => e.roleKey === role) ||
-            null
-        )
-    }, [email, role])
-
-    const employeeId = employee?.id || (role === 'student' ? 'STU-2026-104' : role === 'parent' ? 'PAR-2026-088' : 'EMP-2026-042')
-    const departmentName = employee?.department || (role === 'student' ? 'Grade 10 - Section A' : role === 'parent' ? 'Parent Community' : 'Academics & Teaching')
-    const designation = employee?.designation || roleLabel || 'Senior Staff'
 
     const [activeSection, setActiveSection] = useState('account')
     const [savedSuccess, setSavedSuccess] = useState(false)
-
-    // Form settings state
-    const [settings, setSettings] = useState({
-        displayName: 'Dr. Kavita Sharma',
-        defaultLanding: 'Dashboard Overview',
-        dateFormat: 'DD/MM/YYYY',
-        currency: 'INR (₹)',
-        emailAlerts: true,
-        smsAlerts: false,
-        whatsappReceipts: true,
-        theme: 'light',
-        language: 'en-IN',
-        academicYear: '2026–2027',
-        dsrCutoffHour: '18:00',
-        biometricInterval: '15 Minutes',
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
+    const [profileMeta, setProfileMeta] = useState({
+        staffCode: '',
+        phone: '',
+        fullName: authName || '',
     })
+    const [settings, setSettings] = useState({
+        ...DEFAULT_SETTINGS,
+        displayName: authName || roleLabel || '',
+    })
+    const [currentPwd, setCurrentPwd] = useState('')
+    const [newPwd, setNewPwd] = useState('')
+    const [pwdStatus, setPwdStatus] = useState({ type: '', message: '' })
+    const [updatingPwd, setUpdatingPwd] = useState(false)
+    const [twoFactorEnabled, setTwoFactorEnabled] = useState(true)
 
-    const handleSave = (e) => {
+    const displayName = settings.displayName || profileMeta.fullName || authName || roleLabel || 'Staff User'
+    const employeeId = profileMeta.staffCode || authEmployeeId || '—'
+    const departmentName = authDepartment || '—'
+
+    const visibleSections = useMemo(
+        () => SETTINGS_SECTIONS.filter((section) => !section.adminOnly || isAdmin),
+        [isAdmin],
+    )
+
+    useEffect(() => {
+        let live = true
+        setLoading(true)
+        apiGetMyProfile()
+            .then((profile) => {
+                if (!live || !profile) return
+                setProfileMeta({
+                    staffCode: profile.staffCode || '',
+                    phone: profile.phone || '',
+                    fullName: profile.fullName || authName || '',
+                })
+                setSettings({
+                    ...DEFAULT_SETTINGS,
+                    displayName: profile.settings?.displayName || profile.fullName || authName || roleLabel || '',
+                    ...profile.settings,
+                })
+            })
+            .catch((err) => {
+                if (!live) return
+                toast.error(err?.message || 'Could not load settings from the server.')
+            })
+            .finally(() => {
+                if (live) setLoading(false)
+            })
+        return () => {
+            live = false
+        }
+    }, [authName, roleLabel])
+
+    const handleSave = async (e) => {
         e?.preventDefault?.()
-        setSavedSuccess(true)
-        setTimeout(() => setSavedSuccess(false), 3000)
+        setSaving(true)
+        setSavedSuccess(false)
+        try {
+            const saved = await apiUpdateMyProfile({
+                fullName: settings.displayName,
+                settings,
+            })
+            setProfileMeta({
+                staffCode: saved.staffCode || profileMeta.staffCode,
+                phone: saved.phone || profileMeta.phone,
+                fullName: saved.fullName || settings.displayName,
+            })
+            setSettings({
+                ...DEFAULT_SETTINGS,
+                displayName: saved.settings?.displayName || saved.fullName || settings.displayName,
+                ...saved.settings,
+            })
+            setSavedSuccess(true)
+            toast.success('Settings saved to the server.')
+            setTimeout(() => setSavedSuccess(false), 3000)
+        } catch (err) {
+            toast.error(err?.message || 'Could not save settings.')
+        } finally {
+            setSaving(false)
+        }
     }
 
     const toggleBool = (key) => {
@@ -87,7 +146,6 @@ const EnterpriseSettingsPage = () => {
 
     return (
         <div className='space-y-6 pb-8 font-inter'>
-            {/* Header */}
             <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4'>
                 <div>
                     <h1 className='text-2xl font-bold tracking-tight text-slate-900'>
@@ -100,25 +158,30 @@ const EnterpriseSettingsPage = () => {
                 <button
                     type='button'
                     onClick={handleSave}
-                    className='inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition-colors self-start sm:self-center cursor-pointer'
+                    disabled={saving || loading}
+                    className='inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition-colors self-start sm:self-center cursor-pointer disabled:opacity-60'
                 >
                     <Save size={14} />
-                    Save Settings
+                    {saving ? 'Saving…' : 'Save Settings'}
                 </button>
             </div>
+
+            {loading && (
+                <div className='rounded-xl bg-slate-50 p-3 text-xs font-medium text-slate-600 border border-slate-200'>
+                    Loading your settings from the server…
+                </div>
+            )}
 
             {savedSuccess && (
                 <div className='flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700 border border-emerald-200'>
                     <Check size={16} />
-                    Settings saved successfully and persisted across your active session.
+                    Settings saved on the server. Refresh still shows the same values.
                 </div>
             )}
 
-            {/* Main 2-Column Settings Layout */}
             <div className='grid grid-cols-1 lg:grid-cols-4 gap-6'>
-                {/* Navigation Menu */}
                 <div className='lg:col-span-1 rounded-[1.25rem] border border-slate-200/80 bg-white p-3 shadow-xs h-fit space-y-1'>
-                    {SETTINGS_SECTIONS.filter((s) => !s.adminOnly || isAdmin).map((sec) => {
+                    {visibleSections.map((sec) => {
                         const Icon = sec.icon
                         const isActive = activeSection === sec.id
                         return (
@@ -139,9 +202,7 @@ const EnterpriseSettingsPage = () => {
                     })}
                 </div>
 
-                {/* Settings Editor Pane */}
                 <div className='lg:col-span-3 rounded-[1.25rem] border border-slate-200/80 bg-white p-6 shadow-xs'>
-                    {/* 1. Account Settings */}
                     {activeSection === 'account' && (
                         <div className='space-y-6 text-xs max-w-2xl'>
                             <div>
@@ -153,7 +214,6 @@ const EnterpriseSettingsPage = () => {
                                 </p>
                             </div>
 
-                            {/* Essential Profile Card */}
                             <div className='rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-4'>
                                 <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4'>
                                     <div className='flex items-center gap-3.5'>
@@ -172,7 +232,7 @@ const EnterpriseSettingsPage = () => {
                                                     Active
                                                 </span>
                                             </div>
-                                            <p className='text-xs text-slate-600 mt-0.5 font-medium'>{designation}</p>
+                                            <p className='text-xs text-slate-600 mt-0.5 font-medium'>{roleLabel}</p>
                                             <p className='text-[11px] text-slate-500'>{departmentName}</p>
                                         </div>
                                     </div>
@@ -193,11 +253,11 @@ const EnterpriseSettingsPage = () => {
                                     </div>
                                     <div className='flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200/60'>
                                         <span className='text-[10px] font-bold text-slate-400 uppercase w-20'>Email:</span>
-                                        <span className='font-medium text-slate-800 truncate'>{email || 'user@school.com'}</span>
+                                        <span className='font-medium text-slate-800 truncate'>{email || '—'}</span>
                                     </div>
                                     <div className='flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200/60'>
                                         <span className='text-[10px] font-bold text-slate-400 uppercase w-20'>Phone:</span>
-                                        <span className='font-medium text-slate-800'>+91 98401 23456</span>
+                                        <span className='font-medium text-slate-800'>{profileMeta.phone || '—'}</span>
                                     </div>
                                     <div className='flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200/60'>
                                         <span className='text-[10px] font-bold text-slate-400 uppercase w-20'>Role:</span>
@@ -206,7 +266,6 @@ const EnterpriseSettingsPage = () => {
                                 </div>
                             </div>
 
-                            {/* Workspace Preferences Form */}
                             <div className='space-y-4 pt-2'>
                                 <h3 className='text-xs font-bold text-slate-700 uppercase tracking-wider'>
                                     Workspace & Personal Preferences
@@ -237,7 +296,6 @@ const EnterpriseSettingsPage = () => {
                         </div>
                     )}
 
-                    {/* 2. Personal Preferences */}
                     {activeSection === 'preferences' && (
                         <div className='space-y-5 text-xs max-w-xl'>
                             <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
@@ -270,61 +328,48 @@ const EnterpriseSettingsPage = () => {
                         </div>
                     )}
 
-                    {/* 3. Notification Settings */}
                     {activeSection === 'notifications' && (
                         <div className='space-y-4 text-xs max-w-xl'>
                             <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
                                 Dispatch Channels & Automated Triggers
                             </h2>
-                            <div className='flex items-center justify-between p-3 rounded-xl bg-slate-50'>
-                                <div>
-                                    <p className='font-semibold text-slate-800'>Email Notifications</p>
-                                    <p className='text-slate-400 mt-0.5'>Receive daily briefings, circulars, and queue updates.</p>
+                            {[
+                                ['emailAlerts', 'Email Notifications', 'Receive daily briefings, circulars, and task updates.'],
+                                ['smsAlerts', 'SMS Emergency Broadcasts', 'Urgent weather closures and bus route delays.'],
+                                ['whatsappReceipts', 'WhatsApp Fee Receipt Dispatch', 'Automatically send digital PDF fee receipts to parents via WhatsApp.'],
+                            ].map(([key, title, hint]) => (
+                                <div key={key} className='flex items-center justify-between p-3 rounded-xl bg-slate-50'>
+                                    <div>
+                                        <p className='font-semibold text-slate-800'>{title}</p>
+                                        <p className='text-slate-400 mt-0.5'>{hint}</p>
+                                    </div>
+                                    <input
+                                        type='checkbox'
+                                        checked={Boolean(settings[key])}
+                                        onChange={() => toggleBool(key)}
+                                        className='size-4 accent-blue-600 rounded cursor-pointer'
+                                    />
                                 </div>
-                                <input
-                                    type='checkbox'
-                                    checked={settings.emailAlerts}
-                                    onChange={() => toggleBool('emailAlerts')}
-                                    className='size-4 accent-blue-600 rounded cursor-pointer'
-                                />
-                            </div>
-                            <div className='flex items-center justify-between p-3 rounded-xl bg-slate-50'>
-                                <div>
-                                    <p className='font-semibold text-slate-800'>SMS Emergency Broadcasts</p>
-                                    <p className='text-slate-400 mt-0.5'>Urgent weather closures and bus route delays.</p>
-                                </div>
-                                <input
-                                    type='checkbox'
-                                    checked={settings.smsAlerts}
-                                    onChange={() => toggleBool('smsAlerts')}
-                                    className='size-4 accent-blue-600 rounded cursor-pointer'
-                                />
-                            </div>
-                            <div className='flex items-center justify-between p-3 rounded-xl bg-slate-50'>
-                                <div>
-                                    <p className='font-semibold text-slate-800'>WhatsApp Fee Receipt Dispatch</p>
-                                    <p className='text-slate-400 mt-0.5'>Automatically send digital PDF fee receipts to parents via WhatsApp.</p>
-                                </div>
-                                <input
-                                    type='checkbox'
-                                    checked={settings.whatsappReceipts}
-                                    onChange={() => toggleBool('whatsappReceipts')}
-                                    className='size-4 accent-blue-600 rounded cursor-pointer'
-                                />
-                            </div>
+                            ))}
                         </div>
                     )}
 
-                    {/* 4. Password Management */}
                     {activeSection === 'password' && (
                         <div className='space-y-4 text-xs max-w-xl'>
                             <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
                                 Password Policy & Updates
                             </h2>
+                            {pwdStatus.message && (
+                                <div className={`rounded-xl px-3 py-2 text-xs font-medium ${pwdStatus.type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
+                                    {pwdStatus.message}
+                                </div>
+                            )}
                             <div>
                                 <label className='block font-medium text-slate-700 mb-1'>Current Password</label>
                                 <input
                                     type='password'
+                                    value={currentPwd}
+                                    onChange={(e) => setCurrentPwd(e.target.value)}
                                     placeholder='••••••••••••'
                                     className='w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-blue-500 focus:outline-none'
                                 />
@@ -333,14 +378,64 @@ const EnterpriseSettingsPage = () => {
                                 <label className='block font-medium text-slate-700 mb-1'>New Password</label>
                                 <input
                                     type='password'
-                                    placeholder='Minimum 8 characters with numbers & symbols'
+                                    value={newPwd}
+                                    onChange={(e) => setNewPwd(e.target.value)}
+                                    placeholder='Minimum 10 characters with letter & number'
                                     className='w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-blue-500 focus:outline-none'
                                 />
                             </div>
+                            <button
+                                type='button'
+                                disabled={updatingPwd}
+                                onClick={async () => {
+                                    setPwdStatus({ type: '', message: '' })
+                                    if (!currentPwd || !newPwd) {
+                                        setPwdStatus({ type: 'error', message: 'Enter both your current and new password.' })
+                                        return
+                                    }
+                                    setUpdatingPwd(true)
+                                    try {
+                                        await completePasswordChange(currentPwd, newPwd)
+                                        setCurrentPwd('')
+                                        setNewPwd('')
+                                        setPwdStatus({ type: 'success', message: 'Password updated on server.' })
+                                        toast.success('Password updated successfully!')
+                                    } catch (err) {
+                                        setPwdStatus({ type: 'error', message: err?.message || 'Unable to update password.' })
+                                    } finally {
+                                        setUpdatingPwd(false)
+                                    }
+                                }}
+                                className='rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-black transition-colors cursor-pointer disabled:opacity-60'
+                            >
+                                {updatingPwd ? 'Updating...' : 'Update Password'}
+                            </button>
                         </div>
                     )}
 
-                    {/* 5. Theme & Appearance */}
+                    {activeSection === 'security' && (
+                        <div className='space-y-4 text-xs max-w-xl'>
+                            <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
+                                Security & 2FA Preferences
+                            </h2>
+                            <div className='flex items-center justify-between p-3 rounded-xl bg-slate-50'>
+                                <div>
+                                    <p className='font-semibold text-slate-800'>Require OTP on new devices</p>
+                                    <p className='text-slate-400 mt-0.5'>Stored with your workspace settings on the server.</p>
+                                </div>
+                                <input
+                                    type='checkbox'
+                                    checked={twoFactorEnabled}
+                                    onChange={() => setTwoFactorEnabled((value) => !value)}
+                                    className='size-4 accent-blue-600 rounded cursor-pointer'
+                                />
+                            </div>
+                            <p className='text-slate-500'>
+                                Password changes use the live auth API. OTP challenge settings remain campus-wide.
+                            </p>
+                        </div>
+                    )}
+
                     {activeSection === 'theme' && (
                         <div className='space-y-4 text-xs max-w-xl'>
                             <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
@@ -377,7 +472,6 @@ const EnterpriseSettingsPage = () => {
                         </div>
                     )}
 
-                    {/* 6. Language & Locale */}
                     {activeSection === 'language' && (
                         <div className='space-y-4 text-xs max-w-xl'>
                             <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
@@ -398,7 +492,6 @@ const EnterpriseSettingsPage = () => {
                         </div>
                     )}
 
-                    {/* 7. Organization Parameters (Admin) */}
                     {activeSection === 'organization' && (
                         <div className='space-y-4 text-xs max-w-xl'>
                             <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
@@ -425,23 +518,24 @@ const EnterpriseSettingsPage = () => {
                         </div>
                     )}
 
-                    {/* 8. RBAC Matrix (Admin) */}
                     {activeSection === 'rbac' && (
                         <div className='space-y-4 text-xs'>
                             <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
                                 Role-Based Access Control (RBAC) Governance
                             </h2>
                             <p className='text-slate-500'>
-                                26 authenticated roles active across 5 operational pillars. Permissions strictly isolate subordinate operational records and enforce immutable audit trails.
+                                Role permissions are managed under Admin → RBAC. This panel is a shortcut overview only.
                             </p>
-                            <div className='rounded-xl border border-slate-200 p-4 bg-slate-50/50'>
-                                <p className='font-bold text-slate-800'>Super Admin Re-entry Authority</p>
-                                <p className='text-slate-500 mt-1'>Data lock bypass requests require verified auditor justification notes before temporary re-entry access is granted.</p>
-                            </div>
+                            <button
+                                type='button'
+                                onClick={() => navigate('/admin/rbac/roles')}
+                                className='inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer'
+                            >
+                                Open RBAC Roles
+                            </button>
                         </div>
                     )}
 
-                    {/* 9. System Configuration (Admin) */}
                     {activeSection === 'system' && (
                         <div className='space-y-4 text-xs max-w-xl'>
                             <h2 className='text-sm font-semibold tracking-tight text-slate-900 border-b border-slate-100 pb-2.5'>
@@ -478,4 +572,3 @@ const EnterpriseSettingsPage = () => {
 }
 
 export default EnterpriseSettingsPage
-

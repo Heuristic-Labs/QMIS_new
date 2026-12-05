@@ -1,7 +1,8 @@
 """Exams, marks and results (Y-3, Academics doc 4.6 / 4.18 / decisions 2, 4, 8 and weightage).
 
 Doc rules implemented:
-- Exam schedule: Principal creates -> DA (director) approves (approval type ``exam_timetable``).
+- Exam schedule: Coordinator creates (whole grade or one section) -> Director approves
+  (approval type ``exam_timetable``). Teachers do not create schedules.
 - Teacher enters marks per exam/subject/class (single entry or bulk list) as a DRAFT (preview), then submits.
 - Marks chain Coordinator -> Principal -> DA, then PUBLISHED. Nothing is visible to students/parents before.
 - No edit/delete once submitted. A denied batch is revised as a new version.
@@ -16,7 +17,7 @@ from datetime import date
 from types import SimpleNamespace
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.deps import role_code_for
@@ -169,6 +170,12 @@ def _exam_out(db: Session, exam: Exam) -> dict:
     appr_out = approvals._out(appr) if appr else None
     schedule = exam.schedule if isinstance(exam.schedule, dict) else {}
     timelines = schedule.get("timelines") if isinstance(schedule.get("timelines"), list) else []
+    initiator = db.get(User, appr.initiator_id) if appr else None
+    submitter = ""
+    if appr and appr.initiator_role:
+        submitter = str(appr.initiator_role).replace("_", " ").title()
+    if initiator and getattr(initiator, "email", None):
+        submitter = (submitter + f" ({initiator.email})" if submitter else initiator.email)
     return {
         "id": str(exam.id),
         "name": exam.name,
@@ -183,8 +190,10 @@ def _exam_out(db: Session, exam: Exam) -> dict:
         "endDate": exam.end_date.isoformat(),
         "status": _status(appr, final="approved"),
         "approvalId": str(appr.id) if appr else None,
-        # ApprovalRequest.created_at is set when Principal submits; decide must not rewrite it.
+        # ApprovalRequest.created_at is set when Coordinator submits; decide must not rewrite it.
         "submittedAt": appr.created_at.isoformat() if appr else None,
+        "submittedBy": submitter,
+        "rejectionReason": _denial_reason(db, appr),
         "awaitingRole": appr_out["awaitingRole"] if appr_out else None,
         "awaitingRoles": appr_out.get("awaitingRoles") if appr_out else [],
     }
@@ -525,6 +534,9 @@ def _batch_out(db: Session, batch: MarksBatch, *, entries: bool = False) -> dict
     exam = db.get(Exam, batch.exam_id)
     teacher = db.get(User, batch.teacher_id)
     appr_out = approvals._out(appr) if appr else None
+    entry_count = int(
+        db.scalar(select(func.count()).select_from(MarkEntry).where(MarkEntry.batch_id == batch.id)) or 0
+    )
     data = {
         "id": str(batch.id),
         "examId": str(batch.exam_id),
@@ -544,6 +556,8 @@ def _batch_out(db: Session, batch: MarksBatch, *, entries: bool = False) -> dict
         "academicYear": (exam.academic_year or "") if exam else "",
         "submittedAt": appr.created_at.isoformat() if appr else None,
         "rejectionReason": _denial_reason(db, appr),
+        # List endpoints omit full entries; count is always included for approval cards.
+        "entryCount": entry_count,
     }
     if entries:
         rows = db.scalars(select(MarkEntry).where(MarkEntry.batch_id == batch.id)).all()
@@ -562,6 +576,7 @@ def _batch_out(db: Session, batch: MarksBatch, *, entries: bool = False) -> dict
             ),
             key=lambda e: e["studentName"],
         )
+        data["entryCount"] = len(data["entries"])
     return data
 
 

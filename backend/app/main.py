@@ -41,6 +41,7 @@ from app.models import Base
 from app.services.admissions_migrate import ensure_admissions_schema
 from app.services.attendance_migrate import ensure_attendance_schema
 from app.services.attendance_scheduler import start_attendance_auto_sync, stop_attendance_auto_sync
+from app.services.calendar_migrate import ensure_calendar_schema
 from app.services.communication_migrate import ensure_communication_schema
 from app.services.exams_migrate import ensure_exams_schema
 from app.services.hr_migrate import ensure_hr_employee_columns
@@ -48,6 +49,7 @@ from app.services.masters_migrate import ensure_masters_schema
 from app.services.schema_check import warn_if_schema_behind
 from app.services.seed import seed_reference_data
 from app.services.tc_migrate import ensure_tc_schema
+
 
 
 def init_db() -> None:
@@ -61,6 +63,7 @@ def init_db() -> None:
     ensure_masters_schema()
     ensure_exams_schema()
     ensure_attendance_schema()
+    ensure_calendar_schema()
     ensure_communication_schema()
     ensure_tc_schema()
     warn_if_schema_behind()

@@ -195,72 +195,84 @@ export const getStudentFullProfileById = (id) => {
     const student = getStudentById(id)
     if (!student) return null
 
+    const snap = student.admissionSnapshot || {}
     const nameParts = splitName(student.name)
     const extras = PROFILE_EXTRAS[id] ?? {}
     const parentInfo = PARENT_BY_STUDENT[id] ?? {}
-
-    const streetAddress = `${student.city}, ${student.state}`
+    const streetAddress =
+        snap.address ||
+        [student.city, student.state, student.country].filter((part) => part && part !== '—').join(', ') ||
+        '—'
 
     return {
         profileImage: student.profile || noProfile,
         admissionNumber: student.admissionNumber,
-        firstName: nameParts.firstName,
-        middleName: extras.middleName ?? nameParts.middleName,
-        lastName: nameParts.lastName,
-        admissionDate: '15-06-2024',
-        class: `Class ${student.className}`,
-        classSection: `Section ${student.section}`,
-        registrationFees: '₹5,000',
-        batchYear: '2024',
-        batchEndYear: '2025',
-        feesTimeline: 'Quarterly',
-        status: 'Active',
+        firstName: snap.firstName || nameParts.firstName,
+        middleName: snap.middleName || extras.middleName || nameParts.middleName,
+        lastName: snap.lastName || nameParts.lastName,
+        admissionDate: snap.admissionDate || extras.admissionDate || '—',
+        class: student.className || snap.className || '—',
+        classSection: student.section
+            ? `Section ${student.section}`
+            : student.classSection || '—',
+        registrationFees: snap.registrationFees || '—',
+        batchYear: snap.batchStartYear || '—',
+        batchEndYear: snap.batchEndYear || '—',
+        feesTimeline: snap.feesGroup || '—',
+        status: student.status || snap.status || 'Active',
         studentId: student.id,
-        rollNumber: student.rollNumber,
-        gender: student.gender,
-        religion: extras.religion ?? '—',
-        caste: extras.caste ?? '—',
-        dateOfBirth: student.dateOfBirth,
-        bloodGroup: extras.bloodGroup ?? '—',
-        height: extras.height ?? '—',
-        weight: extras.weight ?? '—',
-        medicalHistory: extras.medicalHistory ?? '—',
-        previousSchool: extras.previousSchool ?? '—',
+        rollNumber: student.rollNumber && student.rollNumber !== '—' ? student.rollNumber : '—',
+        gender: student.gender || snap.gender || '—',
+        religion: snap.religion || extras.religion || '—',
+        caste: snap.caste || extras.caste || '—',
+        dateOfBirth: student.dateOfBirth || snap.dateOfBirth || '—',
+        bloodGroup: snap.bloodGroup || extras.bloodGroup || '—',
+        height: snap.height || extras.height || '—',
+        weight: snap.weight || extras.weight || '—',
+        medicalHistory: snap.medicalHistory || extras.medicalHistory || '—',
+        previousSchool: snap.previousSchool || extras.previousSchool || '—',
         address: {
             address: streetAddress,
-            country: student.country,
-            state: student.state,
-            city: student.city,
-            zipCode: '682001',
+            country: student.country || snap.country || '—',
+            state: student.state || snap.state || '—',
+            city: student.city || snap.city || '—',
+            zipCode: snap.zipCode || '—',
         },
         contact: {
-            mobileNumber: student.mobileNumber,
-            alternativeNumber: parentInfo.contact?.alternativeNumber ?? '—',
-            email: student.email,
+            mobileNumber: student.mobileNumber || snap.mobileNumber || '—',
+            alternativeNumber: snap.altMobileNumber || parentInfo.contact?.alternativeNumber || '—',
+            email: student.email || snap.email || '—',
         },
         transport: {
-            routeList: extras.routeList ?? '—',
-            busStop: extras.busStop ?? '—',
+            routeList: snap.route || extras.routeList || '—',
+            busStop: snap.busStop || extras.busStop || '—',
         },
         parent: {
-            fatherName: parentInfo.fatherName ?? '—',
-            motherName: parentInfo.motherName ?? '—',
-            fatherOccupation: parentInfo.fatherOccupation ?? '—',
-            motherOccupation: parentInfo.motherOccupation ?? '—',
-            fatherYearlyIncome: parentInfo.fatherYearlyIncome ?? '—',
-            motherYearlyIncome: parentInfo.motherYearlyIncome ?? '—',
-            siblings: parentInfo.siblings ?? '—',
+            fatherName: snap.fatherName || student.parentName || parentInfo.fatherName || '—',
+            motherName: snap.motherName || student.motherName || parentInfo.motherName || '—',
+            fatherOccupation: snap.fatherOccupation || student.parentOccupation || parentInfo.fatherOccupation || '—',
+            motherOccupation: snap.motherOccupation || parentInfo.motherOccupation || '—',
+            fatherYearlyIncome: snap.fatherIncome || parentInfo.fatherYearlyIncome || '—',
+            motherYearlyIncome: snap.motherIncome || parentInfo.motherYearlyIncome || '—',
+            siblings: snap.siblings || parentInfo.siblings || '—',
             address: {
-                address: streetAddress,
-                country: student.country,
-                state: student.state,
-                city: student.city,
-                zipCode: '682001',
+                address: snap.parentAddress || streetAddress,
+                country: snap.parentCountry || student.country || '—',
+                state: snap.parentState || student.state || '—',
+                city: snap.parentCity || student.city || '—',
+                zipCode: snap.parentZipCode || '—',
             },
-            contact: parentInfo.contact ?? {
-                mobileNumber: '—',
-                alternativeNumber: '—',
-                email: '—',
+            contact: {
+                mobileNumber:
+                    snap.parentMobileNumber ||
+                    student.parentContact ||
+                    parentInfo.contact?.mobileNumber ||
+                    '—',
+                alternativeNumber:
+                    snap.parentAltMobileNumber ||
+                    parentInfo.contact?.alternativeNumber ||
+                    '—',
+                email: snap.parentEmail || student.parentEmail || parentInfo.contact?.email || '—',
             },
         },
     }

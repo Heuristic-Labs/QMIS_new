@@ -108,10 +108,57 @@ export const getAcademicYears = () => {
     return [...ACADEMIC_YEARS]
 }
 
+/** Synonym groups — map free-text / legacy names onto the campus master subject when possible. */
+const SUBJECT_SYNONYM_GROUPS = [
+    ['social', 'social science', 'social studies', 'sst', 'evs'],
+    ['maths', 'math', 'mathematics'],
+    ['english', 'engish'],
+    ['science', 'general science'],
+    ['computer science', 'computers', 'computer', 'cs', 'ict'],
+    ['tamil'],
+]
+
+const subjectGroup = (value) => {
+    const key = String(value || '').trim().toLowerCase().replace(/\s+/g, ' ')
+    if (!key) return null
+    return SUBJECT_SYNONYM_GROUPS.find((group) => group.includes(key)) || null
+}
+
+/** Prefer the campus master spelling for a subject label (e.g. Social Science → Social). */
+export const resolveSubjectToMaster = (label, masters = masterSubjects) => {
+    const list = (Array.isArray(masters) && masters.length ? masters : getSubjects()).map((item) =>
+        String(item || '').trim(),
+    ).filter(Boolean)
+    const raw = String(label || '').trim()
+    if (!raw) return ''
+    const exact = list.find((item) => item.toLowerCase() === raw.toLowerCase())
+    if (exact) return exact
+    const group = subjectGroup(raw)
+    if (!group) return raw
+    const hit = list.find((item) => group.includes(item.toLowerCase()))
+    return hit || raw
+}
+
+export const canonicalizeAllocationSubjects = (record, masters = masterSubjects) => {
+    const resolve = (label) => resolveSubjectToMaster(label, masters)
+    const subjects = [...new Set((record.subjects || []).map(resolve).filter(Boolean))]
+    const mappings = (record.mappings || []).map((row) => ({
+        ...row,
+        subject: resolve(row.subject),
+    }))
+    return { ...record, subjects, mappings }
+}
+
 export const getSubjects = () => {
     const byKey = new Map()
-    // With a server session the school's own subjects are the only source; the fixed list is for the
-    // browser-only demo.
+    // API mode: campus masters only (never mix in demo catalog names like "Social Science").
+    if (apiCatalogMode() && masterSubjects.length) {
+        masterSubjects.forEach((item) => {
+            const name = String(item || '').trim()
+            if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name)
+        })
+        return [...byKey.values()].sort((a, b) => a.localeCompare(b))
+    }
     const fallbackSubjects = apiCatalogMode() ? [] : FALLBACK_SUBJECTS
     ;[...masterSubjects, ...getCatalogSubjects(), ...fallbackSubjects].forEach((item) => {
         const name = String(item || '').trim()
@@ -574,31 +621,68 @@ export const validateAllocation = (payload, employeeId) => {
 
 export const saveTeacherAllocation = async (employeeId, payload) => {
     const key = String(employeeId || '')
-    const validation = validateAllocation(payload, key)
+    // Masters must be loaded so we can rewrite legacy labels (Social Science → Social) before PUT.
+    if (apiCatalogMode() && !masterSubjects.length) {
+        await hydrateMasterSubjects()
+    }
+    const masters = getSubjects()
+    const normalizedPayload = canonicalizeAllocationSubjects(
+        {
+            ...payload,
+            subjects: payload.subjects ?? [],
+            mappings: payload.mappings ?? [],
+        },
+        masters,
+    )
+    const validation = validateAllocation(normalizedPayload, key)
     if (!validation.valid) return { success: false, errors: validation.errors }
+
+    // After synonym resolve, anything still not on the master list should be blocked client-side.
+    const stillUnknown = [
+        ...normalizedPayload.subjects,
+        ...normalizedPayload.mappings.map((row) => row.subject).filter(Boolean),
+    ].filter((label) => {
+        if (!masters.length) return false
+        return !masters.some((master) => master.toLowerCase() === String(label).trim().toLowerCase())
+    })
+    if (stillUnknown.length) {
+        return {
+            success: false,
+            errors: [
+                `Unknown subject '${stillUnknown[0]}'. Use a subject from the campus list: ${masters.join(', ')}.`,
+            ],
+        }
+    }
 
     const teacher = getTeacherById(key)
     const allocations = getAllocations()
     const existingIndex = allocations.findIndex((item) => String(item.employeeId) === key)
     const existingRecord = existingIndex >= 0 ? allocations[existingIndex] : null
-    const hasClassTeacher = Boolean(String(payload.classTeacher?.className || '').trim() && String(payload.classTeacher?.section || '').trim())
-    const record = {
-        employeeId: key,
-        email: teacher?.email || existingRecord?.email || '',
-        status: payload.status || 'Active',
-        classTeacher: hasClassTeacher ? payload.classTeacher : null,
-        teachingClasses: payload.teachingClasses ?? [],
-        subjects: payload.subjects ?? [],
-        mappings: (payload.mappings ?? []).filter((row) => row.className && row.section && row.subject),
-    }
+    const hasClassTeacher = Boolean(
+        String(normalizedPayload.classTeacher?.className || '').trim()
+        && String(normalizedPayload.classTeacher?.section || '').trim(),
+    )
+    const record = canonicalizeAllocationSubjects(
+        {
+            employeeId: key,
+            email: teacher?.email || existingRecord?.email || '',
+            status: normalizedPayload.status || 'Active',
+            classTeacher: hasClassTeacher ? normalizedPayload.classTeacher : null,
+            teachingClasses: normalizedPayload.teachingClasses ?? [],
+            subjects: normalizedPayload.subjects ?? [],
+            mappings: (normalizedPayload.mappings ?? []).filter(
+                (row) => row.className && row.section && row.subject,
+            ),
+        },
+        masters,
+    )
 
-    const updated = [...allocations]
-
-    if (existingIndex >= 0) {
-        updated[existingIndex] = record
-    } else {
-        updated.push(record)
-    }
+    // Rewrite every row in the collection so a legacy "Social Science" on another teacher
+    // does not 422 the whole PUT when saving this teacher.
+    const updated = allocations.map((item) => canonicalizeAllocationSubjects(item, masters))
+    const nextIndex = updated.findIndex((item) => String(item.employeeId) === key)
+    if (nextIndex >= 0) updated[nextIndex] = record
+    else updated.push(record)
 
     const saved = await saveAllocations(updated)
     if (!saved.success) return { success: false, errors: saved.errors || ['Save failed.'] }

@@ -312,6 +312,22 @@ export const listFeePendingAdmissionsApi = () => apiRequest('/admissions/fee-pen
 export const waiveRegistrationFeeApi = (id, reason) =>
     apiRequest(`/admissions/${id}/fee-waiver`, { method: 'POST', body: { reason } })
 
+/** Finance desk: record a settled Admission / Registration receipt (clears the enrol fee gate). */
+export const collectRegistrationFeeApi = (id, payload = {}) =>
+    apiRequest(`/admissions/${id}/collect-fee`, {
+        method: 'POST',
+        body: {
+            amount: payload.amount,
+            paymentMode: payload.paymentMode || 'CASH',
+            paymentReference: payload.paymentReference || payload.referenceNumber || '',
+            referenceNumber: payload.referenceNumber || '',
+            remarks: payload.remarks || '',
+            collectedBy: payload.collectedBy || '',
+            paymentDate: payload.paymentDate || '',
+            details: payload.details || {},
+        },
+    })
+
 export const enrollAdmissionApi = async (id, payload = {}) =>
     apiRequest(`/admissions/${id}/enroll`, {
         method: 'POST',

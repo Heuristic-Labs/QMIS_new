@@ -428,6 +428,7 @@ export const getStudentAllocationContext = (pathname) => {
 
     return {
         routePrefix: '/teacher',
+        // Teachers see a class roster here; placement is Principal / Coordinator only.
         listPath: '/teacher/student-allocation',
         isApprover: false,
     }

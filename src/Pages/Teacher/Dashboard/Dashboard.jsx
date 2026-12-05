@@ -1,209 +1,334 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
     Users,
-    CheckCircle2,
-    Clock,
     AlertCircle,
     ArrowRight,
-    Star,
     Trophy,
-    Award,
     Calendar,
     BookOpen,
     ClipboardCheck,
     Search,
     MessageSquare,
-    ExternalLink,
-    Sparkles,
-    Check
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../../context/AuthContext'
+import { EnterpriseKpiCard } from '../../../Common/ui'
+import { useTeacherAssignments } from '../../../Common/Teacher/useTeacherAssignments'
 import {
-    EnterpriseKpiCard,
-    EnterpriseTrendChart
-} from '../../../Common/ui'
-import { CLASS_ASSIGNMENTS, getAcademicSomRecords, RECOGNITION_SOM_EVENT } from '../../../Common/Recognition/recognitionData'
+    hydrateEnrolledStudentsFromApi,
+    getAllEnrolledStudents,
+} from '../../../Common/StudentDatabase/enrolledStudentsData'
+import { isApiStudentsEnabled } from '../../../services/apiClient'
+import { listAttendanceApi } from '../../../services/attendanceApi'
+import { canUseExamsApi, listMarksBatchesApi } from '../../../services/examsApi'
+import { getAcademicSomRecords, RECOGNITION_SOM_EVENT } from '../../../Common/Recognition/recognitionData'
+const todayIso = () => {
+    const now = new Date()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    return `${now.getFullYear()}-${month}-${day}`
+}
+
+const weekdayName = () =>
+    new Date().toLocaleDateString('en-US', { weekday: 'long' })
+
+const classSectionLabel = (row) => {
+    const className = String(row.className || '').trim()
+    const section = String(row.section || '').trim()
+    if (!className) return ''
+    return section ? `${className}-${section}` : className
+}
+
+const initials = (name) =>
+    String(name || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() || '')
+        .join('') || '?'
 
 const TeacherDashboard = () => {
-    const { name: authName, email: authEmail } = useAuth()
-    const teacherName = authName || 'Priya Menon'
+    const { name: authName } = useAuth()
+    const assignments = useTeacherAssignments()
+    const teacherName = authName || assignments.profile.name || 'Teacher'
 
-    // Class Teacher Assignment (Grade 10-A)
-    const assignedClassKey = 'Grade 10-A'
-    const classData = CLASS_ASSIGNMENTS[assignedClassKey] || {
-        room: 'Room 304, Senior Block',
-        wing: 'Secondary Wing',
-        studentCount: 38,
-        students: []
-    }
+    const primaryAssignment = useMemo(() => {
+        const rows = assignments.assignments || []
+        return rows.find((row) => row.isClassTeacher) || rows[0] || null
+    }, [assignments.assignments])
 
+    const primaryLabel = primaryAssignment ? classSectionLabel(primaryAssignment) : ''
+
+    const [students, setStudents] = useState([])
+    const [studentsLoading, setStudentsLoading] = useState(true)
+    const [attendance, setAttendance] = useState({ present: 0, absent: 0, total: 0, rate: null })
+    const [pendingMarks, setPendingMarks] = useState(0)
     const [searchQuery, setSearchQuery] = useState('')
-    const [selectedStudent, setSelectedStudent] = useState(null)
-
-    // Current Class Star of the Month Winner
     const [somRevision, setSomRevision] = useState(0)
+
     useEffect(() => {
         const refresh = () => setSomRevision((value) => value + 1)
         window.addEventListener(RECOGNITION_SOM_EVENT, refresh)
         return () => window.removeEventListener(RECOGNITION_SOM_EVENT, refresh)
     }, [])
-    const somRecords = useMemo(() => (somRevision, getAcademicSomRecords()), [somRevision])
-    const classSomWinner = useMemo(() => {
-        const record = somRecords.find(
-            (r) => r.classKey === assignedClassKey && r.month === 'September 2025'
-        )
-        if (record) return record
-        // Fallback to top student in roster
-        return {
-            studentName: 'Aarav Sharma',
-            studentId: 'STU-2024-0142',
-            classKey: 'Grade 10-A',
-            month: 'September 2025',
-            gpa: 3.96,
-            attendance: 98.8,
-            conductScore: 98,
-            score: 98.6,
-            citation: 'Exceptional academic rigor in Advanced Calculus and outstanding leadership as Student Council President.'
-        }
-    }, [somRecords])
 
-    // Filter students
+    useEffect(() => {
+        if (!assignments.ready) return undefined
+        let cancelled = false
+        const load = async () => {
+            setStudentsLoading(true)
+            try {
+                if (isApiStudentsEnabled()) await hydrateEnrolledStudentsFromApi()
+                const all = getAllEnrolledStudents()
+                const scoped = all.filter((row) => assignments.studentInScope(row))
+                if (!cancelled) setStudents(scoped)
+            } catch {
+                if (!cancelled) setStudents([])
+            } finally {
+                if (!cancelled) setStudentsLoading(false)
+            }
+        }
+        load()
+        return () => {
+            cancelled = true
+        }
+    }, [assignments.ready, assignments.assignments])
+
+    useEffect(() => {
+        if (!primaryAssignment?.className) {
+            setAttendance({ present: 0, absent: 0, total: 0, rate: null })
+            return undefined
+        }
+        let cancelled = false
+        listAttendanceApi({
+            date: todayIso(),
+            className: primaryAssignment.className,
+            section: primaryAssignment.section || '',
+            session: 'FN',
+            roster: true,
+        })
+            .then((rows) => {
+                if (cancelled) return
+                const list = Array.isArray(rows) ? rows : []
+                const present = list.filter((row) =>
+                    ['Present', 'Late', 'OD', 'Half Day'].includes(String(row.status || row.attendanceStatus || '')),
+                ).length
+                const absent = list.filter((row) =>
+                    ['Absent', 'Leave'].includes(String(row.status || row.attendanceStatus || '')),
+                ).length
+                const total = list.length
+                const rate = total ? Math.round((present / total) * 1000) / 10 : null
+                setAttendance({ present, absent, total, rate })
+            })
+            .catch(() => {
+                if (!cancelled) setAttendance({ present: 0, absent: 0, total: 0, rate: null })
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [primaryAssignment])
+
+    useEffect(() => {
+        if (!canUseExamsApi()) {
+            setPendingMarks(0)
+            return undefined
+        }
+        let cancelled = false
+        listMarksBatchesApi({ mine: true })
+            .then((rows) => {
+                if (cancelled) return
+                const list = Array.isArray(rows) ? rows : []
+                setPendingMarks(
+                    list.filter((row) => {
+                        const status = String(row.status || '').toLowerCase()
+                        return status.includes('draft') || status.includes('pending') || status.includes('submitted')
+                    }).length,
+                )
+            })
+            .catch(() => {
+                if (!cancelled) setPendingMarks(0)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [])
+
+    const rosterStudents = useMemo(() => {
+        if (!primaryAssignment || !primaryLabel) return students
+        return students.filter((row) => assignments.matchesClassSection(row, primaryLabel))
+    }, [students, primaryAssignment, primaryLabel, assignments])
+
     const filteredStudents = useMemo(() => {
         const query = searchQuery.toLowerCase().trim()
-        if (!query) return classData.students
-        return classData.students.filter(
+        if (!query) return rosterStudents
+        return rosterStudents.filter(
             (s) =>
-                s.name.toLowerCase().includes(query) ||
-                s.rollNumber.toLowerCase().includes(query) ||
-                s.id.toLowerCase().includes(query)
+                String(s.name || '').toLowerCase().includes(query) ||
+                String(s.rollNumber || '').toLowerCase().includes(query) ||
+                String(s.admissionNumber || '').toLowerCase().includes(query) ||
+                String(s.id || '').toLowerCase().includes(query),
         )
-    }, [classData.students, searchQuery])
+    }, [rosterStudents, searchQuery])
+
+    const classSomWinner = useMemo(() => {
+        void somRevision
+        if (!primaryLabel) return null
+        const records = getAcademicSomRecords()
+        return (
+            records.find((r) => {
+                const key = String(r.classKey || r.classSection || '').trim()
+                return key && (key === primaryLabel || key.toLowerCase() === primaryLabel.toLowerCase())
+            }) || null
+        )
+    }, [primaryLabel, somRevision])
+
+    const todayPeriods = useMemo(() => {
+        const day = weekdayName()
+        const weekly = assignments.weeklyFromTimetables
+        if (!weekly?.hasData) return []
+        return (weekly.timeSlots || [])
+            .map((slot) => {
+                const cell = weekly.schedule?.[slot.label]?.[day]
+                if (!cell?.subject) return null
+                return {
+                    label: slot.label,
+                    subject: cell.subject,
+                    className: cell.className || primaryLabel || '—',
+                }
+            })
+            .filter(Boolean)
+    }, [assignments.weeklyFromTimetables, primaryLabel])
+
+    const attendanceValue =
+        attendance.rate != null
+            ? `${attendance.rate}%`
+            : attendance.total
+              ? '—'
+              : 'No roster'
+    const attendanceChange =
+        attendance.total > 0
+            ? `${attendance.present} Present · ${attendance.absent} Absent`
+            : 'Mark class attendance when ready'
 
     return (
         <div className='space-y-6 pb-8 font-inter'>
-            {/* Header: Class Teacher Welcome & Scope Notice */}
             <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4'>
                 <div>
-                    <div className='flex items-center gap-2'>
+                    <div className='flex items-center gap-2 flex-wrap'>
                         <h1 className='text-2xl font-bold tracking-tight text-slate-900'>
-                            Class Teacher Dashboard
+                            Teacher Dashboard
                         </h1>
-                        <span className='rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 border border-blue-100'>
-                            Grade 10-A
-                        </span>
-                        <span className='rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-100'>
-                            Active Class Scoped
-                        </span>
+                        {primaryLabel ? (
+                            <span className='rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 border border-blue-100'>
+                                {primaryLabel}
+                            </span>
+                        ) : null}
+                        {primaryAssignment?.isClassTeacher ? (
+                            <span className='rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-100'>
+                                Class Teacher
+                            </span>
+                        ) : null}
                     </div>
                     <p className='mt-1 text-xs text-slate-500'>
-                        Welcome back, <span className='font-semibold text-slate-700'>{teacherName}</span>. Managing Class Teacher operations, student roster, daily attendance, and recognition for <span className='font-medium text-blue-700'>{classData.room}</span>.
+                        Welcome back, <span className='font-semibold text-slate-700'>{teacherName}</span>.
+                        {!assignments.ready
+                            ? ' Loading your allocations…'
+                            : assignments.emptyReason
+                              ? ` ${assignments.emptyReason}`
+                              : ` Scoped to ${assignments.classSections.join(', ') || 'your allocated classes'}.`}
                     </p>
                 </div>
 
                 <div className='flex items-center gap-2'>
                     <NavLink
-                        to='/teacher/star-ratings/som-matrix'
+                        to='/teacher/attendance/class-attendance'
                         className='inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition'
                     >
-                        <Trophy size={14} /> Star of the Month Roster
+                        <ClipboardCheck size={14} /> Mark Attendance
                     </NavLink>
                 </div>
             </div>
 
-            {/* 4 Soft Pastel Blue KPI Cards (Reference Visual Standard) */}
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
                 <EnterpriseKpiCard
-                    title='Class 10-A Enrolled Students'
-                    value={`${classData.studentCount} Students`}
-                    change='Roll 01-38'
+                    title={primaryLabel ? `${primaryLabel} Students` : 'Assigned Students'}
+                    value={studentsLoading ? '…' : `${rosterStudents.length} Students`}
+                    change={assignments.classSections.length ? `${assignments.classSections.length} class section(s)` : 'No allocation'}
                     isPositive={true}
-                    context='100% allocated to Section A'
+                    context={primaryAssignment?.isClassTeacher ? 'Class-teacher roster' : 'Teaching allocation scope'}
                 />
                 <EnterpriseKpiCard
                     title="Today's Class Attendance"
-                    value='97.4%'
-                    change='37 Present · 1 Absent'
-                    isPositive={true}
-                    context='1 Medical leave justified on file'
+                    value={attendanceValue}
+                    change={attendanceChange}
+                    isPositive={attendance.rate == null || attendance.rate >= 90}
+                    context={`FN session · ${todayIso()}`}
                 />
                 <EnterpriseKpiCard
-                    title='Class Star of the Month'
-                    value={classSomWinner.studentName}
-                    change={`GPA ${classSomWinner.gpa}`}
-                    isPositive={true}
-                    context='September 2025 Class Winner'
+                    title='Star of the Month'
+                    value={classSomWinner?.studentName || 'Not nominated'}
+                    change={classSomWinner ? `Score ${classSomWinner.score ?? classSomWinner.gpa ?? '—'}` : 'Open recognition'}
+                    isPositive={Boolean(classSomWinner)}
+                    context={primaryLabel || 'Your class'}
                 />
                 <EnterpriseKpiCard
-                    title='Evaluation & Homework Queue'
-                    value='4 Active Tasks'
-                    change='36/38 Evaluated'
-                    isPositive={true}
-                    context='Vectors & Physics Lab reports'
+                    title='Marks Batches In Progress'
+                    value={String(pendingMarks)}
+                    change='Your mark-entry batches'
+                    isPositive={pendingMarks === 0}
+                    context='Draft / pending / submitted'
                 />
             </div>
 
-            {/* Main Operational Layout: 2/3 Class Roster & Schedules + 1/3 Recognition & Quick Actions */}
             <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
-                {/* Left 2 Columns */}
                 <div className='lg:col-span-2 space-y-6'>
-                    {/* Today's Teaching Schedule */}
                     <div className='rounded-[1.25rem] border border-slate-200/80 bg-white p-5 shadow-xs'>
                         <div className='flex items-center justify-between border-b border-slate-100 pb-3 mb-3'>
                             <div className='flex items-center gap-2'>
                                 <Calendar size={16} className='text-blue-600' />
-                                <h3 className='text-sm font-semibold text-slate-900'>Today's Teaching & Class Schedule</h3>
+                                <h3 className='text-sm font-semibold text-slate-900'>Today&apos;s Teaching Schedule</h3>
                             </div>
                             <span className='rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600'>
-                                4 Periods Scheduled
+                                {todayPeriods.length} Period{todayPeriods.length === 1 ? '' : 's'}
                             </span>
                         </div>
 
-                        <div className='grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs'>
-                            <div className='rounded-xl border border-blue-100 bg-blue-50/40 p-3'>
-                                <div className='flex items-center justify-between'>
-                                    <span className='font-bold text-blue-900'>Period 1 · 08:45 - 09:30 AM</span>
-                                    <span className='rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-800'>In Progress</span>
-                                </div>
-                                <p className='font-semibold text-slate-800 mt-1'>Mathematics: Chapter 7 Vectors & Coordinate Geometry</p>
-                                <p className='text-slate-500 text-[11px] mt-0.5'>Grade 10-A · Room 304</p>
+                        {todayPeriods.length === 0 ? (
+                            <p className='text-xs text-slate-500'>
+                                No periods found for {weekdayName()} on your class timetable.
+                                {' '}
+                                <NavLink to='/teacher/class/class-timetable' className='text-blue-600 font-semibold hover:underline'>
+                                    Open class timetable
+                                </NavLink>
+                            </p>
+                        ) : (
+                            <div className='grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs'>
+                                {todayPeriods.map((period) => (
+                                    <div
+                                        key={`${period.label}-${period.subject}`}
+                                        className='rounded-xl border border-slate-100 bg-slate-50/70 p-3'
+                                    >
+                                        <div className='flex items-center justify-between'>
+                                            <span className='font-bold text-slate-800'>{period.label}</span>
+                                        </div>
+                                        <p className='font-semibold text-slate-800 mt-1'>{period.subject}</p>
+                                        <p className='text-slate-500 text-[11px] mt-0.5'>{period.className}</p>
+                                    </div>
+                                ))}
                             </div>
-                            <div className='rounded-xl border border-slate-100 bg-slate-50/70 p-3'>
-                                <div className='flex items-center justify-between'>
-                                    <span className='font-bold text-slate-800'>Period 3 · 10:30 - 11:15 AM</span>
-                                    <span className='rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700'>Upcoming</span>
-                                </div>
-                                <p className='font-semibold text-slate-800 mt-1'>Physics Practical: Concave Mirror Focal Verification</p>
-                                <p className='text-slate-500 text-[11px] mt-0.5'>Senior Physics Lab 2</p>
-                            </div>
-                            <div className='rounded-xl border border-slate-100 bg-slate-50/70 p-3'>
-                                <div className='flex items-center justify-between'>
-                                    <span className='font-bold text-slate-800'>Period 5 · 01:15 - 02:00 PM</span>
-                                    <span className='rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700'>Upcoming</span>
-                                </div>
-                                <p className='font-semibold text-slate-800 mt-1'>Remedial Mathematics: Quadratic Formula Problem Solving</p>
-                                <p className='text-slate-500 text-[11px] mt-0.5'>Target Group (6 Students)</p>
-                            </div>
-                            <div className='rounded-xl border border-slate-100 bg-slate-50/70 p-3'>
-                                <div className='flex items-center justify-between'>
-                                    <span className='font-bold text-slate-800'>Period 7 · 03:00 - 03:45 PM</span>
-                                    <span className='rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700'>Class Hour</span>
-                                </div>
-                                <p className='font-semibold text-slate-800 mt-1'>Grade 10-A Class Teacher Hour & Star Mentoring</p>
-                                <p className='text-slate-500 text-[11px] mt-0.5'>Room 304 · Monthly Recognition Spotlight</p>
-                            </div>
-                        </div>
+                        )}
                     </div>
 
-                    {/* Class 10-A Student Performance & Star Roster */}
                     <div className='rounded-[1.25rem] border border-slate-200/80 bg-white p-5 shadow-xs'>
                         <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3 mb-3'>
                             <div>
                                 <h3 className='text-sm font-semibold text-slate-900'>
-                                    Class 10-A Student Roster & Performance Matrix
+                                    {primaryLabel ? `${primaryLabel} Student Roster` : 'Assigned Student Roster'}
                                 </h3>
                                 <p className='text-xs text-slate-500 mt-0.5'>
-                                    Showing all {filteredStudents.length} students enrolled in your assigned class.
+                                    {studentsLoading
+                                        ? 'Loading students…'
+                                        : `Showing ${filteredStudents.length} of ${rosterStudents.length} students in scope.`}
                                 </p>
                             </div>
                             <div className='relative w-full sm:w-64'>
@@ -222,177 +347,163 @@ const TeacherDashboard = () => {
                             <table className='w-full text-left text-xs'>
                                 <thead>
                                     <tr className='border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500'>
-                                        <th className='py-2.5 px-3'>Roll No</th>
+                                        <th className='py-2.5 px-3'>Roll / Adm</th>
                                         <th className='py-2.5 px-3'>Student Name</th>
-                                        <th className='py-2.5 px-3'>Attendance</th>
-                                        <th className='py-2.5 px-3'>GPA</th>
-                                        <th className='py-2.5 px-3'>Conduct</th>
-                                        <th className='py-2.5 px-3'>SOM Status</th>
+                                        <th className='py-2.5 px-3'>Class</th>
+                                        <th className='py-2.5 px-3'>Status</th>
                                         <th className='py-2.5 px-3 text-right'>Action</th>
                                     </tr>
                                 </thead>
                                 <tbody className='divide-y divide-slate-100 text-slate-700'>
-                                    {filteredStudents.slice(0, 10).map((stu) => {
-                                        const isWinner = stu.name === classSomWinner.studentName
-                                        return (
+                                    {!studentsLoading && filteredStudents.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={5} className='py-8 text-center text-slate-400'>
+                                                {assignments.emptyReason || 'No students in your allocated classes yet.'}
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        filteredStudents.slice(0, 10).map((stu) => (
                                             <tr key={stu.id} className='hover:bg-slate-50/70 transition'>
                                                 <td className='py-2.5 px-3 font-mono font-semibold text-slate-800'>
-                                                    {stu.rollNumber}
+                                                    {stu.rollNumber || stu.admissionNumber || '—'}
                                                 </td>
                                                 <td className='py-2.5 px-3'>
                                                     <div className='flex items-center gap-2'>
-                                                        <div
-                                                            className='w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0'
-                                                            style={{ backgroundColor: stu.avatarColor || '#3B82F6' }}
-                                                        >
-                                                            {stu.name.split(' ').map((n) => n[0]).join('')}
+                                                        <div className='w-6 h-6 rounded-full bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0'>
+                                                            {initials(stu.name)}
                                                         </div>
                                                         <span className='font-medium text-slate-900'>{stu.name}</span>
                                                     </div>
                                                 </td>
-                                                <td className='py-2.5 px-3 font-semibold text-slate-800'>
-                                                    {stu.attendance}%
-                                                </td>
-                                                <td className='py-2.5 px-3 font-semibold text-emerald-700'>
-                                                    {stu.gpa}
+                                                <td className='py-2.5 px-3'>
+                                                    {stu.classSection || classSectionLabel(stu) || '—'}
                                                 </td>
                                                 <td className='py-2.5 px-3'>
                                                     <span className='rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-100'>
-                                                        {stu.conductScore}/100
+                                                        {stu.placementStatus || stu.status || 'Active'}
                                                     </span>
-                                                </td>
-                                                <td className='py-2.5 px-3'>
-                                                    {isWinner ? (
-                                                        <span className='inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200'>
-                                                            <Trophy size={10} className='text-amber-500' /> Star of Month
-                                                        </span>
-                                                    ) : stu.somWins > 0 ? (
-                                                        <span className='inline-flex items-center gap-1 text-[11px] text-slate-600'>
-                                                            <Star size={11} className='text-amber-400 fill-amber-400' /> {stu.somWins} Win{stu.somWins > 1 ? 's' : ''}
-                                                        </span>
-                                                    ) : (
-                                                        <span className='text-[11px] text-slate-400'>Candidate</span>
-                                                    )}
                                                 </td>
                                                 <td className='py-2.5 px-3 text-right'>
                                                     <NavLink
-                                                        to='/teacher/star-ratings/som-matrix'
+                                                        to={`/teacher/user-management/students-list/view/${stu.id}`}
                                                         className='inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100'
                                                     >
-                                                        Review <ArrowRight size={10} />
+                                                        View <ArrowRight size={10} />
                                                     </NavLink>
                                                 </td>
                                             </tr>
-                                        )
-                                    })}
+                                        ))
+                                    )}
                                 </tbody>
                             </table>
                         </div>
 
                         <div className='flex items-center justify-between border-t border-slate-100 pt-3 mt-3 text-xs text-slate-500'>
-                            <span>Showing top 10 of {classData.studentCount} students in Grade 10-A</span>
+                            <span>
+                                Showing {Math.min(10, filteredStudents.length)} of {rosterStudents.length} students
+                            </span>
                             <NavLink
-                                to='/teacher/star-ratings/som-matrix'
+                                to='/teacher/user-management/students-list'
                                 className='font-semibold text-blue-600 hover:underline'
                             >
-                                View Complete 38-Student Matrix →
+                                Open full students list →
                             </NavLink>
                         </div>
                     </div>
                 </div>
 
-                {/* Right Column (1/3): Star Spotlight, Class Operations & Alerts */}
                 <div className='space-y-6'>
-                    {/* Star of the Month Spotlight */}
                     <div className='rounded-[1.25rem] border border-amber-200/80 bg-gradient-to-b from-amber-50/60 to-white p-5 shadow-xs'>
                         <div className='flex items-center justify-between border-b border-amber-100 pb-3 mb-3'>
                             <div className='flex items-center gap-2'>
                                 <Trophy size={16} className='text-amber-600' />
-                                <h3 className='text-sm font-bold text-slate-900'>Class 10-A Star of the Month</h3>
+                                <h3 className='text-sm font-bold text-slate-900'>Star of the Month</h3>
                             </div>
-                            <span className='rounded-full bg-amber-100/80 px-2 py-0.5 text-[10px] font-bold text-amber-800'>
-                                Sep 2025
-                            </span>
                         </div>
 
-                        <div className='flex flex-col items-center text-center p-3'>
-                            <div className='w-16 h-16 rounded-full bg-blue-600 text-white font-bold text-xl flex items-center justify-center shadow-md border-2 border-white ring-2 ring-amber-300'>
-                                AS
-                            </div>
-                            <h4 className='font-bold text-slate-900 text-sm mt-3'>{classSomWinner.studentName}</h4>
-                            <p className='text-xs text-slate-500'>Roll No. 01 · Grade 10-A</p>
-
-                            <div className='grid grid-cols-3 gap-2 w-full mt-4 text-center'>
-                                <div className='rounded-xl bg-white p-2 border border-slate-100 shadow-2xs'>
-                                    <p className='text-[10px] text-slate-400 font-medium'>GPA</p>
-                                    <p className='text-xs font-bold text-emerald-700'>{classSomWinner.gpa}</p>
+                        {classSomWinner ? (
+                            <div className='flex flex-col items-center text-center p-3'>
+                                <div className='w-16 h-16 rounded-full bg-blue-600 text-white font-bold text-xl flex items-center justify-center shadow-md border-2 border-white ring-2 ring-amber-300'>
+                                    {initials(classSomWinner.studentName)}
                                 </div>
-                                <div className='rounded-xl bg-white p-2 border border-slate-100 shadow-2xs'>
-                                    <p className='text-[10px] text-slate-400 font-medium'>Attendance</p>
-                                    <p className='text-xs font-bold text-blue-700'>{classSomWinner.attendance}%</p>
-                                </div>
-                                <div className='rounded-xl bg-white p-2 border border-slate-100 shadow-2xs'>
-                                    <p className='text-[10px] text-slate-400 font-medium'>Conduct</p>
-                                    <p className='text-xs font-bold text-purple-700'>{classSomWinner.conductScore || 98}</p>
-                                </div>
+                                <h4 className='font-bold text-slate-900 text-sm mt-3'>{classSomWinner.studentName}</h4>
+                                <p className='text-xs text-slate-500'>{classSomWinner.classKey || primaryLabel}</p>
+                                {classSomWinner.citation ? (
+                                    <div className='mt-3 rounded-xl bg-amber-50/70 border border-amber-100 p-2.5 text-left text-[11px] text-slate-700 italic'>
+                                        &ldquo;{classSomWinner.citation}&rdquo;
+                                    </div>
+                                ) : null}
                             </div>
+                        ) : (
+                            <p className='text-xs text-slate-500'>
+                                No Star of the Month record for this class yet. Nominate from recognition.
+                            </p>
+                        )}
 
-                            <div className='mt-3 rounded-xl bg-amber-50/70 border border-amber-100 p-2.5 text-left text-[11px] text-slate-700 italic'>
-                                "{classSomWinner.citation}"
-                            </div>
-
-                            <NavLink
-                                to='/teacher/star-ratings/som-matrix'
-                                className='mt-4 w-full rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs py-2 text-center transition shadow-2xs'
-                            >
-                                Nominate October Candidates
-                            </NavLink>
-                        </div>
+                        <NavLink
+                            to='/teacher/star-ratings/som-matrix'
+                            className='mt-4 w-full inline-flex justify-center rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs py-2 text-center transition shadow-2xs'
+                        >
+                            Open Star Matrix
+                        </NavLink>
                     </div>
 
-                    {/* Class Quick Operations */}
                     <div className='rounded-[1.25rem] border border-slate-200/80 bg-white p-5 shadow-xs'>
                         <h3 className='text-sm font-semibold text-slate-900 border-b border-slate-100 pb-3 mb-3'>
-                            Class 10-A Operations
+                            Quick Operations
                         </h3>
                         <div className='space-y-2.5 text-xs'>
                             <NavLink
-                                to='/teacher/attendance'
+                                to='/teacher/attendance/class-attendance'
                                 className='flex items-center justify-between rounded-xl bg-slate-50 hover:bg-blue-50/60 p-3 transition border border-slate-100'
                             >
                                 <div className='flex items-center gap-2.5'>
                                     <ClipboardCheck size={16} className='text-blue-600' />
                                     <div>
                                         <p className='font-semibold text-slate-800'>Class Daily Attendance</p>
-                                        <p className='text-[11px] text-slate-400'>37 of 38 students marked present</p>
+                                        <p className='text-[11px] text-slate-400'>FN / AN live roster</p>
                                     </div>
                                 </div>
                                 <ArrowRight size={14} className='text-slate-400' />
                             </NavLink>
 
                             <NavLink
-                                to='/teacher/homework'
+                                to='/teacher/student-deliverables/home-fun'
                                 className='flex items-center justify-between rounded-xl bg-slate-50 hover:bg-blue-50/60 p-3 transition border border-slate-100'
                             >
                                 <div className='flex items-center gap-2.5'>
                                     <BookOpen size={16} className='text-emerald-600' />
                                     <div>
                                         <p className='font-semibold text-slate-800'>Homework & Assignments</p>
-                                        <p className='text-[11px] text-slate-400'>4 batches active, 2 pending review</p>
+                                        <p className='text-[11px] text-slate-400'>Home Fun deliverables</p>
                                     </div>
                                 </div>
                                 <ArrowRight size={14} className='text-slate-400' />
                             </NavLink>
 
                             <NavLink
-                                to='/teacher/broadcast'
+                                to='/teacher/announcement'
                                 className='flex items-center justify-between rounded-xl bg-slate-50 hover:bg-blue-50/60 p-3 transition border border-slate-100'
                             >
                                 <div className='flex items-center gap-2.5'>
                                     <MessageSquare size={16} className='text-purple-600' />
                                     <div>
-                                        <p className='font-semibold text-slate-800'>Send Parent Announcement</p>
-                                        <p className='text-[11px] text-slate-400'>Notify Grade 10-A parents</p>
+                                        <p className='font-semibold text-slate-800'>Announcements</p>
+                                        <p className='text-[11px] text-slate-400'>Notify class / parents</p>
+                                    </div>
+                                </div>
+                                <ArrowRight size={14} className='text-slate-400' />
+                            </NavLink>
+
+                            <NavLink
+                                to='/teacher/student-evaluation/mark-entry'
+                                className='flex items-center justify-between rounded-xl bg-slate-50 hover:bg-blue-50/60 p-3 transition border border-slate-100'
+                            >
+                                <div className='flex items-center gap-2.5'>
+                                    <Users size={16} className='text-indigo-600' />
+                                    <div>
+                                        <p className='font-semibold text-slate-800'>Mark Entry</p>
+                                        <p className='text-[11px] text-slate-400'>{pendingMarks} batch(es) in progress</p>
                                     </div>
                                 </div>
                                 <ArrowRight size={14} className='text-slate-400' />
@@ -400,25 +511,35 @@ const TeacherDashboard = () => {
                         </div>
                     </div>
 
-                    {/* Class Alerts & Notices */}
                     <div className='rounded-[1.25rem] border border-slate-200/80 bg-white p-5 shadow-xs'>
                         <div className='flex items-center gap-2 border-b border-slate-100 pb-3 mb-3'>
                             <AlertCircle size={16} className='text-blue-600' />
-                            <h3 className='text-sm font-semibold text-slate-900'>Class Notices & Deadlines</h3>
+                            <h3 className='text-sm font-semibold text-slate-900'>Allocated Classes</h3>
                         </div>
-                        <div className='space-y-3 text-xs'>
-                            <div className='rounded-xl border border-blue-100 bg-blue-50/40 p-3'>
-                                <p className='font-semibold text-slate-800'>Science Olympiad Nominations</p>
-                                <p className='text-slate-500 text-[11px] mt-0.5'>Submit 5 eligible candidates from Grade 10-A by Friday 4:00 PM.</p>
-                            </div>
-                            <div className='rounded-xl border border-slate-100 bg-slate-50/60 p-3'>
-                                <p className='font-semibold text-slate-800'>Upcoming PTM Schedule</p>
-                                <p className='text-slate-500 text-[11px] mt-0.5'>Term 1 Parent-Teacher Meeting on Saturday 10:00 AM.</p>
-                            </div>
-                        </div>
+                        {assignments.assignments.length === 0 ? (
+                            <p className='text-xs text-slate-500'>{assignments.emptyReason || 'No allocations.'}</p>
+                        ) : (
+                            <ul className='space-y-2 text-xs'>
+                                {assignments.assignments.slice(0, 8).map((row) => (
+                                    <li
+                                        key={`${row.className}-${row.section}-${row.subject}`}
+                                        className='rounded-xl border border-slate-100 bg-slate-50/60 p-3'
+                                    >
+                                        <p className='font-semibold text-slate-800'>
+                                            {classSectionLabel(row)}
+                                            {row.isClassTeacher ? ' · Class Teacher' : ''}
+                                        </p>
+                                        <p className='text-slate-500 text-[11px] mt-0.5'>
+                                            {row.subject || 'Subject mapping pending'}
+                                        </p>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                     </div>
                 </div>
             </div>
+
         </div>
     )
 }

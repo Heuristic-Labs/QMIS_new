@@ -459,38 +459,39 @@ const CommonSidebar = ({ sidebarHidden, toggleSidebar, portalMeta }) => {
                                 .filter((item) => !navigationQuery || filteredModuleKeys.has(getModuleKey(item)))
                                 .map((item) => {
                                     const key = getModuleKey(item)
-                                    const hasSubLinks = item.subLinks && item.subLinks.length > 0
                                     const isActive = item.to
                                         ? isNavigationDestinationActive(item.to, location.pathname)
                                         : item.subLinks?.some((s) => isNavigationDestinationActive(s.to, location.pathname))
 
                                     return (
                                         <li key={`pinned-${key}`} className='relative group'>
-                                            <NavLink
-                                                to={item.to || (item.subLinks?.[0]?.to ?? '#')}
-                                                onClick={handleLinkClick}
-                                                className={`flex w-full items-center gap-x-2.5 min-h-9 px-3 py-1.5 text-xs font-medium rounded-xl transition-all cursor-pointer ${
-                                                    isActive
-                                                        ? 'text-slate-900 bg-white shadow-xs font-semibold'
-                                                        : 'text-amber-100/80 hover:bg-white/10 hover:text-white'
-                                                } ${sidebarHidden ? 'justify-center px-2' : 'justify-start'}`}
-                                            >
-                                                <item.icon width={17} height={17} className='shrink-0 text-amber-400' />
-                                                {!sidebarHidden && (
-                                                    <>
+                                            <div className='flex w-full items-center gap-0.5'>
+                                                <NavLink
+                                                    to={item.to || (item.subLinks?.[0]?.to ?? '#')}
+                                                    onClick={handleLinkClick}
+                                                    className={`flex min-w-0 flex-1 items-center gap-x-2.5 min-h-9 px-3 py-1.5 text-xs font-medium rounded-xl transition-all cursor-pointer ${
+                                                        isActive
+                                                            ? 'text-slate-900 bg-white shadow-xs font-semibold'
+                                                            : 'text-amber-100/80 hover:bg-white/10 hover:text-white'
+                                                    } ${sidebarHidden ? 'justify-center px-2' : 'justify-start'}`}
+                                                >
+                                                    <item.icon width={17} height={17} className='shrink-0 text-amber-400' />
+                                                    {!sidebarHidden && (
                                                         <span className='flex-1 truncate text-left'>{item.title}</span>
-                                                        <button
-                                                            type='button'
-                                                            onClick={(e) => handleTogglePin(e, key)}
-                                                            title='Unpin module'
-                                                            aria-label='Unpin module'
-                                                            className='opacity-0 group-hover:opacity-100 size-5 rounded hover:bg-white/20 flex items-center justify-center text-amber-400 transition-opacity cursor-pointer'
-                                                        >
-                                                            <PinOff size={12} />
-                                                        </button>
-                                                    </>
+                                                    )}
+                                                </NavLink>
+                                                {!sidebarHidden && (
+                                                    <button
+                                                        type='button'
+                                                        onClick={(e) => handleTogglePin(e, key)}
+                                                        title='Unpin module'
+                                                        aria-label='Unpin module'
+                                                        className='opacity-0 group-hover:opacity-100 size-7 shrink-0 rounded hover:bg-white/20 flex items-center justify-center text-amber-400 transition-opacity cursor-pointer'
+                                                    >
+                                                        <PinOff size={12} />
+                                                    </button>
                                                 )}
-                                            </NavLink>
+                                            </div>
 
                                             {/* Tooltip for collapsed sidebar */}
                                             {sidebarHidden && (
@@ -603,7 +604,7 @@ const CommonSidebar = ({ sidebarHidden, toggleSidebar, portalMeta }) => {
                                         const isPinned = navPrefs.pinnedIds.includes(key)
 
                                         const commonClasses = (active) =>
-                                            `flex w-full items-center gap-x-2.5 min-h-9.5 px-3 py-1.5 text-xs font-medium rounded-xl transition-all group cursor-pointer ${
+                                            `flex min-w-0 flex-1 items-center gap-x-2.5 min-h-9.5 px-3 py-1.5 text-xs font-medium rounded-xl transition-all cursor-pointer ${
                                                 active
                                                     ? 'text-slate-900 bg-white shadow-xs font-semibold'
                                                     : 'text-white/70 hover:bg-white/10 hover:text-white'
@@ -689,65 +690,71 @@ const CommonSidebar = ({ sidebarHidden, toggleSidebar, portalMeta }) => {
                                                     </div>
                                                 )}
 
-                                                {/* Normal Navigation Mode */}
+                                                {/* Normal Navigation Mode — pin is a sibling, never nested in button/link */}
                                                 {(!isCustomizing || sidebarHidden) && (
                                                     <>
                                                         {hasSubLinks ? (
-                                                            <button
-                                                                type='button'
-                                                                aria-expanded={isOpen}
-                                                                aria-controls={`sidebar-group-${item.id}`}
-                                                                onClick={() => toggleSubMenu(item.id)}
-                                                                className={commonClasses(isChildActive)}
-                                                            >
-                                                                <item.icon width={18} height={18} aria-hidden='true' className='shrink-0' />
+                                                            <div className='group flex w-full items-center gap-0.5'>
+                                                                <button
+                                                                    type='button'
+                                                                    aria-expanded={isOpen}
+                                                                    aria-controls={`sidebar-group-${item.id}`}
+                                                                    onClick={() => toggleSubMenu(item.id)}
+                                                                    className={commonClasses(isChildActive)}
+                                                                >
+                                                                    <item.icon width={18} height={18} aria-hidden='true' className='shrink-0' />
+                                                                    {!sidebarHidden && (
+                                                                        <>
+                                                                            <span className='flex-1 truncate text-left'>{item.title}</span>
+                                                                            <ChevronDown
+                                                                                size={15}
+                                                                                className={`transition-transform duration-200 shrink-0 ${
+                                                                                    isOpen ? 'rotate-180' : ''
+                                                                                }`}
+                                                                            />
+                                                                        </>
+                                                                    )}
+                                                                </button>
                                                                 {!sidebarHidden && (
-                                                                    <>
-                                                                        <span className='flex-1 truncate text-left'>{item.title}</span>
-                                                                        {/* Inline Pin on Hover */}
-                                                                        <button
-                                                                            type='button'
-                                                                            onClick={(e) => handleTogglePin(e, key)}
-                                                                            title={isPinned ? 'Unpin module' : 'Pin module to top'}
-                                                                            className={`opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-white/20 transition-opacity cursor-pointer mr-1 ${
-                                                                                isPinned ? 'opacity-100 text-amber-400' : 'text-white/40 hover:text-white'
-                                                                            }`}
-                                                                        >
-                                                                            <Pin size={12} className={isPinned ? 'fill-amber-400 rotate-45' : ''} />
-                                                                        </button>
-                                                                        <ChevronDown
-                                                                            size={15}
-                                                                            className={`transition-transform duration-200 shrink-0 ${
-                                                                                isOpen ? 'rotate-180' : ''
-                                                                            }`}
-                                                                        />
-                                                                    </>
+                                                                    <button
+                                                                        type='button'
+                                                                        onClick={(e) => handleTogglePin(e, key)}
+                                                                        title={isPinned ? 'Unpin module' : 'Pin module to top'}
+                                                                        aria-label={isPinned ? 'Unpin module' : 'Pin module to top'}
+                                                                        className={`opacity-0 group-hover:opacity-100 size-7 shrink-0 rounded hover:bg-white/20 transition-opacity cursor-pointer ${
+                                                                            isPinned ? 'opacity-100 text-amber-400' : 'text-white/40 hover:text-white'
+                                                                        }`}
+                                                                    >
+                                                                        <Pin size={12} className={isPinned ? 'fill-amber-400 rotate-45' : ''} />
+                                                                    </button>
                                                                 )}
-                                                            </button>
+                                                            </div>
                                                         ) : (
-                                                            <NavLink
-                                                                to={item.to}
-                                                                onClick={handleLinkClick}
-                                                                className={({ isActive }) => commonClasses(isActive)}
-                                                            >
-                                                                <item.icon width={18} height={18} aria-hidden='true' className='shrink-0' />
-                                                                {!sidebarHidden && (
-                                                                    <>
+                                                            <div className='group flex w-full items-center gap-0.5'>
+                                                                <NavLink
+                                                                    to={item.to}
+                                                                    onClick={handleLinkClick}
+                                                                    className={({ isActive }) => commonClasses(isActive)}
+                                                                >
+                                                                    <item.icon width={18} height={18} aria-hidden='true' className='shrink-0' />
+                                                                    {!sidebarHidden && (
                                                                         <span className='flex-1 truncate text-left'>{item.title}</span>
-                                                                        {/* Inline Pin on Hover */}
-                                                                        <button
-                                                                            type='button'
-                                                                            onClick={(e) => handleTogglePin(e, key)}
-                                                                            title={isPinned ? 'Unpin module' : 'Pin module to top'}
-                                                                            className={`opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-white/20 transition-opacity cursor-pointer ${
-                                                                                isPinned ? 'opacity-100 text-amber-400' : 'text-white/40 hover:text-white'
-                                                                            }`}
-                                                                        >
-                                                                            <Pin size={12} className={isPinned ? 'fill-amber-400 rotate-45' : ''} />
-                                                                        </button>
-                                                                    </>
+                                                                    )}
+                                                                </NavLink>
+                                                                {!sidebarHidden && (
+                                                                    <button
+                                                                        type='button'
+                                                                        onClick={(e) => handleTogglePin(e, key)}
+                                                                        title={isPinned ? 'Unpin module' : 'Pin module to top'}
+                                                                        aria-label={isPinned ? 'Unpin module' : 'Pin module to top'}
+                                                                        className={`opacity-0 group-hover:opacity-100 size-7 shrink-0 rounded hover:bg-white/20 transition-opacity cursor-pointer ${
+                                                                            isPinned ? 'opacity-100 text-amber-400' : 'text-white/40 hover:text-white'
+                                                                        }`}
+                                                                    >
+                                                                        <Pin size={12} className={isPinned ? 'fill-amber-400 rotate-45' : ''} />
+                                                                    </button>
                                                                 )}
-                                                            </NavLink>
+                                                            </div>
                                                         )}
 
                                                         {/* Hover tooltip when sidebar is collapsed */}

@@ -14,20 +14,29 @@ import { decideApprovalApi } from '../../../services/approvalsApi'
 import { hydrateExamTimetablesFromApi } from '../../Principal/ExaminationTimetable/examinationTimetableData'
 
 const ExamApprovals = () => {
-    const [fromDate, setFromDate] = useState(new Date())
-    const [toDate, setToDate] = useState(new Date())
+    const [fromDate, setFromDate] = useState(null)
+    const [toDate, setToDate] = useState(null)
     const [exportModal, setExportModal] = useState(false)
-    const [timeTableModal, setTimeTableModal] = useState(false)
-    const [denyModal, setDenyModal] = useState(false)
     const [selectedEntry, setSelectedEntry] = useState(null)
+    const [viewEntry, setViewEntry] = useState(null)
+    const [denyModal, setDenyModal] = useState(false)
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const [approvals, setApprovals] = useState([])
+    const [loading, setLoading] = useState(true)
 
     const reload = () => {
+        setLoading(true)
         hydrateExamTimetablesFromApi()
-            .then((rows) => setApprovals(rows))
+            .then((rows) => {
+                // Director reviews submitted schedules only (Pending / Approved / Denied).
+                const visible = (Array.isArray(rows) ? rows : []).filter(
+                    (row) => row.approvalStatus && row.approvalStatus !== 'Not submitted',
+                )
+                setApprovals(visible)
+            })
             .catch((err) => toast.error(err.message || 'Could not load exam schedules.'))
+            .finally(() => setLoading(false))
     }
 
     useEffect(() => {
@@ -38,10 +47,8 @@ const ExamApprovals = () => {
         const query = search.trim().toLowerCase()
         return approvals.filter((item) => {
             const matchesStatus = !statusFilter || item.approvalStatus === statusFilter
-            const matchesSearch = !query
-                || item.id.toLowerCase().includes(query)
-                || item.examName.toLowerCase().includes(query)
-                || item.classSection.toLowerCase().includes(query)
+            const haystack = `${item.id} ${item.examName} ${item.classSection || ''} ${item.className || ''} ${item.section || ''}`.toLowerCase()
+            const matchesSearch = !query || haystack.includes(query)
             return matchesStatus && matchesSearch
         })
     }, [approvals, search, statusFilter])
@@ -85,6 +92,8 @@ const ExamApprovals = () => {
     const clearFilters = () => {
         setSearch('')
         setStatusFilter('')
+        setFromDate(null)
+        setToDate(null)
     }
 
     return (
@@ -99,7 +108,7 @@ const ExamApprovals = () => {
                         Clear Filters
                     </button>
                     <p className='text-sm text-[#667085]'>
-                        Examination timetables submitted by a Teacher, Coordinator or Principal for Director approval.
+                        Examination timetables submitted by the Coordinator for Director approval.
                     </p>
                 </div>
                 <div className='grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:mt-6 mt-2'>
@@ -189,7 +198,13 @@ const ExamApprovals = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredApprovals.length === 0 ? (
+                            {loading ? (
+                                <tr>
+                                    <td colSpan={10} className='px-2 py-8 text-center text-[#667085]'>
+                                        Loading exam schedules…
+                                    </td>
+                                </tr>
+                            ) : filteredApprovals.length === 0 ? (
                                 <tr>
                                     <td colSpan={10} className='px-2 py-8 text-center text-[#667085]'>
                                         No exam timetable approvals found.
@@ -198,13 +213,17 @@ const ExamApprovals = () => {
                             ) : (
                                 filteredApprovals.map((entry) => (
                                     <tr key={entry.id} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
-                                        <td className='px-2 py-4 rounded-s-lg font-medium text-[#1E1E1E]'>{entry.id}</td>
+                                        <td className='px-2 py-4 rounded-s-lg font-medium text-[#1E1E1E]' title={entry.id}>
+                                            {String(entry.id).length > 12
+                                                ? `${String(entry.id).slice(0, 8)}…`
+                                                : entry.id}
+                                        </td>
                                         <td className='px-2 py-4'>{entry.examName}</td>
-                                        <td className='px-2 py-4'>{entry.classSection}</td>
-                                        <td className='px-2 py-4'>{entry.startDate}</td>
-                                        <td className='px-2 py-4'>{entry.endDate}</td>
-                                        <td className='px-2 py-4'>{entry.submittedBy}</td>
-                                        <td className='px-2 py-4'>{entry.submittedDate}</td>
+                                        <td className='px-2 py-4'>{entry.classSection || entry.className || '—'}</td>
+                                        <td className='px-2 py-4'>{entry.startDate || '—'}</td>
+                                        <td className='px-2 py-4'>{entry.endDate || '—'}</td>
+                                        <td className='px-2 py-4'>{entry.submittedBy || '—'}</td>
+                                        <td className='px-2 py-4'>{entry.submittedDate || '—'}</td>
                                         <td className='px-2 py-4'>
                                             <span className={`inline-block text-sm font-medium border rounded-md px-2 py-1 whitespace-nowrap ${approvalStatusColor[entry.approvalStatus]}`}>
                                                 {entry.approvalStatus}
@@ -218,7 +237,7 @@ const ExamApprovals = () => {
                                         <td className='px-2 py-4'>
                                             <button
                                                 type='button'
-                                                onClick={() => setTimeTableModal(true)}
+                                                onClick={() => setViewEntry(entry)}
                                                 className='bg-[#515DEF] text-white text-sm px-2 py-1.5 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'
                                             >
                                                 <Eye size={16} />
@@ -273,7 +292,11 @@ const ExamApprovals = () => {
             </div>
 
             <ExportModal exportModal={exportModal} setExportModal={setExportModal} />
-            <TimeTableModal timeTableModal={timeTableModal} setTimeTableModal={setTimeTableModal} />
+            <TimeTableModal
+                open={Boolean(viewEntry)}
+                onClose={() => setViewEntry(null)}
+                record={viewEntry}
+            />
             <DenyTimetableModal
                 open={denyModal}
                 onClose={() => {

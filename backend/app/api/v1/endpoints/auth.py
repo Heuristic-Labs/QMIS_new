@@ -10,11 +10,21 @@ from app.schemas.phase0 import (
     ChangePasswordRequest,
     LoginRequest,
     MeResponse,
+    MyProfileOut,
+    MyProfileUpdate,
     OtpChallengeRequest,
     OtpVerifyRequest,
     TokenResponse,
 )
-from app.services.auth import change_password, login, me_payload, start_otp, verify_otp
+from app.services.auth import (
+    change_password,
+    get_my_profile,
+    login,
+    me_payload,
+    start_otp,
+    update_my_profile,
+    verify_otp,
+)
 from app.services.auth_guard import client_ip
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -59,3 +69,18 @@ def logout_route(user: User = Depends(get_current_user), db: Session = Depends(g
 @router.get("/me", response_model=MeResponse)
 def me_route(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     return me_payload(db, user)
+
+
+@router.get("/profile", response_model=MyProfileOut)
+def get_profile_route(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    return get_my_profile(db, user)
+
+
+@router.patch("/profile", response_model=MyProfileOut)
+def update_profile_route(
+    body: MyProfileUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    changes = body.model_dump(exclude_unset=True)
+    return update_my_profile(db, user, changes)

@@ -252,7 +252,10 @@ const ServerMarksWorkspace = ({ mode = 'entry', role = 'teacher' }) => {
                         return (
                             <li key={batch.id} className='border border-[#E4E7EC] rounded-lg p-3 text-sm'>
                                 <p className='font-medium text-[#1E1E1E]'>{batch.examName} · {batch.subject} · {batch.className} {batch.section}</p>
-                                <p className='text-[#667085]'>{statusLabel(batch)} · {batch.entries?.length || 0} students · {batch.teacherName}</p>
+                                <p className='text-[#667085]'>
+                                    {statusLabel(batch)} ·{' '}
+                                    {batch.entryCount ?? batch.entries?.length ?? 0} students · {batch.teacherName}
+                                </p>
                                 {waiting && (
                                     <div className='flex gap-2 mt-2'>
                                         <button type='button' disabled={saving} onClick={() => decide(batch, 'approve')} className='bg-[#515DEF] text-white px-3 py-1.5 rounded-md cursor-pointer'>Approve</button>

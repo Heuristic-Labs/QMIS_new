@@ -59,3 +59,14 @@ export async function apiMe() {
     }
     return data
 }
+
+export async function apiGetMyProfile() {
+    return apiRequest('/auth/profile')
+}
+
+export async function apiUpdateMyProfile(body) {
+    return apiRequest('/auth/profile', {
+        method: 'PATCH',
+        body,
+    })
+}
