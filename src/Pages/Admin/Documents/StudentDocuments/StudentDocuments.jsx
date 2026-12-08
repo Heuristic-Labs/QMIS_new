@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, EllipsisIcon, Plus, Download } from 'lucide-react'
+import { toast } from 'react-toastify'
 import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import ListPagination, { PageSizeSelect } from '../../../../Common/CommonComponents/ListPagination'
@@ -11,6 +12,7 @@ import { emptyListMessage } from '../../../../Common/listPagination'
 import { filterListRows } from '../../../../Common/listFiltering'
 import DeleteRequestModal from '../../../../Common/CommonComponents/DeleteRequestModal'
 import {
+    deleteStudentDocumentRecord,
     documentStatusColor,
     getDocumentCellValue,
     recordStatusBadgeColor,
@@ -25,9 +27,11 @@ const StudentDocuments = ({ paths = ADMIN_STUDENT_DOCUMENT_PATHS } = {}) => {
     const [toDate, setToDate] = useState(null)
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
-    const { records, status: loadStatus, error: loadError } = useDocumentRecords('students')
+    const { records, status: loadStatus, error: loadError, refresh } = useDocumentRecords('students')
     const [exportModal, setExportModal] = useState(false)
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
+    const [pendingDeleteId, setPendingDeleteId] = useState(null)
+    const [deleting, setDeleting] = useState(false)
 
     const filteredRecords = useMemo(() => {
         const query = search.trim().toLowerCase()
@@ -240,7 +244,10 @@ const StudentDocuments = ({ paths = ADMIN_STUDENT_DOCUMENT_PATHS } = {}) => {
                                                 </NavLink>
                                                 <button
                                                     type='button'
-                                                    onClick={() => setDeleteRequestModal(true)}
+                                                    onClick={() => {
+                                                        setPendingDeleteId(record.id)
+                                                        setDeleteRequestModal(true)
+                                                    }}
                                                     className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
                                                 >
                                                     Delete
@@ -264,7 +271,27 @@ const StudentDocuments = ({ paths = ADMIN_STUDENT_DOCUMENT_PATHS } = {}) => {
                 rows={dateFilteredRecords}
                 exportDescription={<>You are exporting {dateFilteredRecords.length} record(s).</>}
             />
-            <DeleteRequestModal deleteRequestModal={deleteRequestModal} setDeleteRequestModal={setDeleteRequestModal} />
+            <DeleteRequestModal
+                deleteRequestModal={deleteRequestModal}
+                setDeleteRequestModal={(open) => {
+                    setDeleteRequestModal(open)
+                    if (!open) setPendingDeleteId(null)
+                }}
+                onConfirm={async () => {
+                    if (!pendingDeleteId || deleting) return
+                    setDeleting(true)
+                    const result = await deleteStudentDocumentRecord(pendingDeleteId)
+                    setDeleting(false)
+                    setDeleteRequestModal(false)
+                    setPendingDeleteId(null)
+                    if (!result.success) {
+                        toast.error(result.message || 'Could not delete student documents.')
+                        return
+                    }
+                    await refresh()
+                    toast.success('Student document folder deleted.')
+                }}
+            />
         </section>
     )
 }

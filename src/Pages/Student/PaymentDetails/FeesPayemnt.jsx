@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { History, Smartphone, RotateCcw, Plus, X, CheckCircle, Clock, AlertCircle } from 'lucide-react'
+import { History, Smartphone, RotateCcw, Plus, X } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { useFinance } from '../../AccountHead/financeDomain/FinanceContext'
 import { DEFAULT_ACADEMIC_YEAR } from '../../AccountHead/financeDomain/financeConstants'
@@ -12,37 +12,45 @@ import ReceiptDetailsDrawer from '../../AccountHead/FeesManagement/Components/Re
 import StudentFeeSummary from '../../AccountHead/FeesManagement/Components/StudentFeeSummary'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
 import EntryClosureGate from '../../../Common/demoDomain/EntryClosureGate'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import { feeService } from '../../../services/modules/feeService'
 
 const FeesPayemnt = () => {
     const {
-        students,
-        getInstallmentsForStudent,
-        getStudentSummary,
-        receipts,
         reprintReceipt,
         sendReceipt,
     } = useFinance()
 
     const { activeStudent } = useActiveStudent()
     const [myFees, setMyFees] = useState(null)
+    const [feesStatus, setFeesStatus] = useState('loading')
+    const [feesError, setFeesError] = useState('')
     const reloadFees = useCallback(() => {
-        pullMyFees()
-            .then((payload) => setMyFees(payload))
-            .catch(() => {})
+        setFeesStatus('loading')
+        setFeesError('')
+        return pullMyFees()
+            .then((payload) => {
+                setMyFees(payload)
+                setFeesStatus('ready')
+            })
+            .catch((error) => {
+                setMyFees(null)
+                setFeesStatus('error')
+                setFeesError(error?.message || 'Fee dues could not be loaded from the server.')
+            })
     }, [])
     useEffect(() => {
         reloadFees()
-    }, [reloadFees])
+    }, [reloadFees, activeStudent?.id])
     const ledger = myFees?.data
-    const sourceStudents = Array.isArray(ledger?.students) ? ledger.students : students
+    const sourceStudents = Array.isArray(ledger?.students) ? ledger.students : []
     const admissionNumber = activeStudent?.admissionNumber || activeStudent?.admissionNo
     const student = sourceStudents.find((item) => (
         item.id === activeStudent?.id
         || item.admissionNo === admissionNumber
         || item.admissionNumber === admissionNumber
     )) || sourceStudents[0] || null
-    const [academicYear] = useState(student?.academicYear || DEFAULT_ACADEMIC_YEAR)
+    const academicYear = student?.academicYear || DEFAULT_ACADEMIC_YEAR
     const [view, setView] = useState('pay')
     const [selectedIds, setSelectedIds] = useState([])
     const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -135,10 +143,8 @@ const FeesPayemnt = () => {
         }
     }
 
-    const installments = (ledger
-        ? (ledger.installments || []).filter((row) => String(row.studentId) === String(student?.id))
-        : (student ? getInstallmentsForStudent(student.id, academicYear) : [])
-    ).map((row) => {
+    // Portal dues come only from GET /finance/my-fees — never desk FinanceContext / local ledger.
+    const installments = ((ledger?.installments || []).filter((row) => String(row.studentId) === String(student?.id))).map((row) => {
         const balance = Number(row.balanceAmount ?? row.balance ?? 0)
         const status = String(row.status || '').toUpperCase()
         return {
@@ -147,8 +153,7 @@ const FeesPayemnt = () => {
             payable: balance > 0 && status !== 'PAID' && status !== 'WAIVED',
         }
     })
-    const contextSummary = student && !ledger ? getStudentSummary(student.id, academicYear) : null
-    const summary = contextSummary || {
+    const summary = {
         totalFee: installments.reduce((sum, row) => sum + Number(row.netAmount || row.amount || 0), 0),
         totalConcession: installments.reduce((sum, row) => sum + Number(row.concessionAmount || 0), 0),
         totalFine: installments.reduce((sum, row) => sum + Number(row.fineAmount || 0), 0),
@@ -157,14 +162,19 @@ const FeesPayemnt = () => {
         outstanding: installments.reduce((sum, row) => sum + Number(row.balanceAmount || 0), 0),
     }
     const grouped = groupInstallmentsByMonth(installments)
-    const receiptRows = ledger ? (ledger.receipts || []) : receipts
-    const studentReceipts = receiptRows.filter((item) => item.studentId === student?.id)
+    const studentReceipts = (ledger?.receipts || []).filter((item) => item.studentId === student?.id)
 
     const allocations = selectedIds.map((id) => {
         const row = installments.find((item) => item.id === id)
         return row ? { installmentId: id, amount: row.balanceAmount } : null
     }).filter(Boolean)
     const totalAmount = allocations.reduce((sum, item) => sum + item.amount, 0)
+    const payNowDisabled = !student || totalAmount < 1
+    const payNowHint = !student
+        ? 'Select a linked student with fee dues.'
+        : totalAmount < 1
+            ? 'Select at least one unpaid instalment (minimum ₹1).'
+            : ''
 
     const createIntent = async () => {
         const result = await gatewayIntentApi({
@@ -208,14 +218,45 @@ const FeesPayemnt = () => {
             </div>
 
             <EntryClosureGate moduleName='Finance' actor={activeStudent?.name || 'Student'} />
-            {!student && (
+            <IntegrationNotice
+                state={feesStatus === 'error' ? 'failed' : feesStatus === 'loading' ? 'syncing' : 'connected'}
+                title={feesStatus === 'error' ? 'Fee dues could not be loaded' : feesStatus === 'loading' ? 'Loading fee dues…' : 'Connected to /finance/my-fees'}
+                description={feesStatus === 'error'
+                    ? (feesError || 'Sign in again or ask Finance to confirm fee structures for this child.')
+                    : feesStatus === 'loading'
+                        ? 'Fetching outstanding instalments for the signed-in student or selected child.'
+                        : 'Pay Now opens Razorpay via gateway-intent. Without RAZORPAY keys the fee stays unpaid after refresh.'}
+            />
+            {feesStatus === 'loading' && (
                 <div className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>
-                    Fee information is not available for the selected student.
+                    Loading fee dues…
                 </div>
             )}
-            {view === 'pay' && student && (
+            {feesStatus === 'error' && (
+                <div className='bg-white rounded-2xl shadow-md p-8 text-center space-y-3'>
+                    <p className='text-[#B42318]'>{feesError}</p>
+                    <button
+                        type='button'
+                        onClick={() => reloadFees()}
+                        className='text-sm font-semibold text-[#515DEF] hover:underline cursor-pointer'
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
+            {feesStatus === 'ready' && !student && (
+                <div className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>
+                    No fee ledger rows for the selected student. Enrolment and fee structures must exist on the server first.
+                </div>
+            )}
+            {view === 'pay' && feesStatus === 'ready' && student && (
                 <>
                     <StudentFeeSummary summary={summary} />
+                    {grouped.length === 0 ? (
+                        <div className='bg-white rounded-2xl shadow-md p-6 text-sm text-[#667085]'>
+                            No instalments on this fee ledger yet.
+                        </div>
+                    ) : null}
                     {grouped.map((group) => (
                         <div key={group.label} className='space-y-3'>
                             <h3 className='text-base font-semibold'>{group.label}</h3>
@@ -232,15 +273,19 @@ const FeesPayemnt = () => {
                             ))}
                         </div>
                     ))}
-                    <div className='bg-white rounded-2xl shadow-md p-4 flex items-center justify-between gap-3'>
-                        <p className='font-semibold'>Total Amount {formatCurrency(totalAmount)}</p>
+                    <div className='bg-white rounded-2xl shadow-md p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3'>
+                        <div>
+                            <p className='font-semibold'>Total Amount {formatCurrency(totalAmount)}</p>
+                            {payNowHint ? <p className='text-xs text-[#667085] mt-1'>{payNowHint}</p> : null}
+                        </div>
                         <div className='flex gap-2'>
                             <button type='button' onClick={() => setHistoryOpen(true)} className='inline-flex items-center gap-2 text-sm border border-[#515DEF] text-[#515DEF] px-3 py-2 rounded-md cursor-pointer'>
                                 <History size={14} /> History
                             </button>
                             <button
                                 type='button'
-                                disabled={!totalAmount}
+                                disabled={payNowDisabled}
+                                title={payNowHint || 'Pay selected instalments'}
                                 onClick={() => setCheckoutOpen(true)}
                                 className='inline-flex items-center gap-2 bg-[#FF9800] text-white px-4 py-2 rounded-md cursor-pointer disabled:opacity-50'
                             >
@@ -251,7 +296,7 @@ const FeesPayemnt = () => {
                 </>
             )}
 
-            {view === 'history' && student && (
+            {view === 'history' && feesStatus === 'ready' && student && (
                 <div className='bg-white rounded-2xl shadow-md p-4 space-y-3'>
                     {studentReceipts.length === 0 && <p className='text-sm text-[#667085]'>No transactions yet.</p>}
                     {studentReceipts.map((item) => (
@@ -263,7 +308,7 @@ const FeesPayemnt = () => {
                 </div>
             )}
 
-            {view === 'refunds' && student && (
+            {view === 'refunds' && feesStatus === 'ready' && student && (
                 <div className='bg-white rounded-2xl shadow-md p-5 space-y-4'>
                     <div className='flex flex-wrap items-center justify-between gap-3 border-b border-[#F2F4F7] pb-4'>
                         <div>

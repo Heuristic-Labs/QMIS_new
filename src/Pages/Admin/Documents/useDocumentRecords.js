@@ -45,5 +45,13 @@ export default function useDocumentRecords(kind) {
     const status = !api ? 'ready' : answer.key !== requestKey ? 'loading' : answer.error ? 'error' : 'ready'
     // read on every render: cheap, and a save is visible as soon as the list opens
     const records = status === 'ready' ? source.read() : []
-    return { records, status, error: answer.error }
+
+    const refresh = async () => {
+        if (!api) return source.read()
+        await source.load()
+        setAnswer({ key: requestKey, error: '' })
+        return source.read()
+    }
+
+    return { records, status, error: answer.error, refresh }
 }

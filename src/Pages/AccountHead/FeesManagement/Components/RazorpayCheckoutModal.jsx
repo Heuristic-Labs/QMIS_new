@@ -95,11 +95,14 @@ const RazorpayCheckoutModal = ({
                 if (!intent?.providerOrderId || !intent?.razorpayKeyId) {
                     throw new Error(
                         intent?.message
-                        || 'Payment order was not created. Check Razorpay keys on the server.',
+                        || 'Payment gateway is not configured. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET on the server. The fee stays unpaid until checkout succeeds.',
                     )
                 }
-
-                setStatusText('Complete payment in the Razorpay window…')
+                if (intent.demo || /MOCK_QUEUED/i.test(String(intent.message || intent.mockStatus || ''))) {
+                    setStatusText('Demo Razorpay order — not a live merchant charge…')
+                } else {
+                    setStatusText('Complete payment in the Razorpay window…')
+                }
                 // While Checkout is open, keep asking Razorpay (via our API) if the order was paid.
                 clearPoll()
                 const probe = async () => {
@@ -169,7 +172,12 @@ const RazorpayCheckoutModal = ({
             } catch (err) {
                 if (cancelled || doneRef.current) return
                 clearPoll()
-                const message = err?.message || 'Payment failed.'
+                const notConfigured = err?.status === 503
+                    || /NOT_CONFIGURED|not configured|RAZORPAY_KEY/i.test(String(err?.message || ''))
+                const message = notConfigured
+                    ? (err?.message
+                        || 'Payment gateway is NOT_CONFIGURED. Ask Finance to set Razorpay keys. Your fee stays unpaid after refresh.')
+                    : (err?.message || 'Payment failed.')
                 setError(message)
                 if (!/already paid|confirming with Razorpay/i.test(message)) {
                     toast.error(message)

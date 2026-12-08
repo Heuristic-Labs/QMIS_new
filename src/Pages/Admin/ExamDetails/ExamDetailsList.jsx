@@ -28,7 +28,7 @@ export default function ExamDetailsList() {
     return (
         <AdminLiveDataList
             title='Exam Details'
-            description='Live exams from the academics API.'
+            description='Live exams from /api/v1/exams. Create or publish schedules under Principal → Examination Timetable.'
             columns={COLUMNS}
             loadRows={loadRows}
             searchKeys={['name', 'examType', 'className', 'section']}

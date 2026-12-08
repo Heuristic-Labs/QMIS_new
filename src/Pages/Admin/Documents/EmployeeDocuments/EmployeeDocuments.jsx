@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, EllipsisIcon, Plus, Download } from 'lucide-react'
+import { toast } from 'react-toastify'
 import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import ListPagination, { PageSizeSelect } from '../../../../Common/CommonComponents/ListPagination'
@@ -11,6 +12,7 @@ import { emptyListMessage } from '../../../../Common/listPagination'
 import { filterListRows } from '../../../../Common/listFiltering'
 import DeleteRequestModal from '../../../../Common/CommonComponents/DeleteRequestModal'
 import {
+    deleteEmployeeDocumentRecord,
     documentStatusColor,
     getDocumentCellValue,
     getDocumentTypes,
@@ -25,11 +27,13 @@ const EmployeeDocuments = ({ paths = ADMIN_EMPLOYEE_DOCUMENT_PATHS } = {}) => {
     const [toDate, setToDate] = useState(null)
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
-    const { records, status: loadStatus, error: loadError } = useDocumentRecords('employees')
+    const { records, status: loadStatus, error: loadError, refresh } = useDocumentRecords('employees')
     // the columns follow the records: a new label becomes a new column
     const documentTypes = getDocumentTypes()
     const [exportModal, setExportModal] = useState(false)
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
+    const [pendingDeleteId, setPendingDeleteId] = useState(null)
+    const [deleting, setDeleting] = useState(false)
 
     const filteredRecords = useMemo(() => {
         const query = search.trim().toLowerCase()
@@ -240,12 +244,14 @@ const EmployeeDocuments = ({ paths = ADMIN_EMPLOYEE_DOCUMENT_PATHS } = {}) => {
                                             <Dropdown
                                                 buttonContent={<EllipsisIcon size={16} className='text-black' />}
                                             >
-                                                <button
-                                                    type='button'
-                                                    className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
-                                                >
-                                                    View
-                                                </button>
+                                                {paths.view ? (
+                                                    <NavLink
+                                                        to={paths.view(record.id)}
+                                                        className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
+                                                    >
+                                                        View
+                                                    </NavLink>
+                                                ) : null}
                                                 <NavLink
                                                     to={paths.edit(record.id)}
                                                     className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
@@ -254,7 +260,10 @@ const EmployeeDocuments = ({ paths = ADMIN_EMPLOYEE_DOCUMENT_PATHS } = {}) => {
                                                 </NavLink>
                                                 <button
                                                     type='button'
-                                                    onClick={() => setDeleteRequestModal(true)}
+                                                    onClick={() => {
+                                                        setPendingDeleteId(record.id)
+                                                        setDeleteRequestModal(true)
+                                                    }}
                                                     className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
                                                 >
                                                     Delete
@@ -278,7 +287,27 @@ const EmployeeDocuments = ({ paths = ADMIN_EMPLOYEE_DOCUMENT_PATHS } = {}) => {
                 rows={dateFilteredRecords}
                 exportDescription={<>You are exporting {dateFilteredRecords.length} record(s).</>}
             />
-            <DeleteRequestModal deleteRequestModal={deleteRequestModal} setDeleteRequestModal={setDeleteRequestModal} />
+            <DeleteRequestModal
+                deleteRequestModal={deleteRequestModal}
+                setDeleteRequestModal={(open) => {
+                    setDeleteRequestModal(open)
+                    if (!open) setPendingDeleteId(null)
+                }}
+                onConfirm={async () => {
+                    if (!pendingDeleteId || deleting) return
+                    setDeleting(true)
+                    const result = await deleteEmployeeDocumentRecord(pendingDeleteId)
+                    setDeleting(false)
+                    setDeleteRequestModal(false)
+                    setPendingDeleteId(null)
+                    if (!result.success) {
+                        toast.error(result.message || 'Could not delete employee documents.')
+                        return
+                    }
+                    await refresh()
+                    toast.success('Employee document folder deleted.')
+                }}
+            />
         </section>
     )
 }

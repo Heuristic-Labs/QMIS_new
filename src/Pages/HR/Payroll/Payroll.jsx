@@ -33,14 +33,33 @@ const SalaryStatement = () => {
         return payrollSummary(month, year)
     }, [tick, month, year])
 
-    const recordDemoPayment = (row) => {
+    const markPaidOnLedger = (row) => {
+        const paidAt = new Date().toISOString().slice(0, 10)
+        const bankRef = `PAY-${year}-${String(month).slice(0, 3).toUpperCase()}-${row.employeeId}`
         const bundle = getPayrollBundle()
         const months = bundle.months.some((item) => item.employeeId === row.employeeId && item.month === month && Number(item.year) === Number(year))
-            ? bundle.months.map((item) => item.employeeId === row.employeeId && item.month === month && Number(item.year) === Number(year) ? { ...item, paymentStatus: 'Paid', bankRef: `LOCAL-DEMO-${row.employeeId}`, paymentDate: new Date().toISOString().slice(0, 10), paymentMode: 'Demo record' } : item)
-            : [...bundle.months, { employeeId: row.employeeId, month, year, workingDays: row.workingDays, lates: row.lates, permission: row.permission, casualLeave: row.casualLeave, otherLeave: row.otherLeave, absent: row.absent, notPunched: row.notPunched, paymentStatus: 'Paid', bankRef: `LOCAL-DEMO-${row.employeeId}`, paymentDate: new Date().toISOString().slice(0, 10), paymentMode: 'Demo record' }]
+            ? bundle.months.map((item) => item.employeeId === row.employeeId && item.month === month && Number(item.year) === Number(year)
+                ? { ...item, paymentStatus: 'Paid', bankRef, paymentDate: paidAt, paymentMode: 'Ledger mark paid' }
+                : item)
+            : [...bundle.months, {
+                employeeId: row.employeeId,
+                month,
+                year,
+                workingDays: row.workingDays,
+                lates: row.lates,
+                permission: row.permission,
+                casualLeave: row.casualLeave,
+                otherLeave: row.otherLeave,
+                absent: row.absent,
+                notPunched: row.notPunched,
+                paymentStatus: 'Paid',
+                bankRef,
+                paymentDate: paidAt,
+                paymentMode: 'Ledger mark paid',
+            }]
         savePayrollBundle({ ...bundle, months })
         setPaymentCandidate(null)
-        toast.success('Demo payment record saved locally. No bank transaction was initiated.')
+        toast.success('Marked paid on the HR payroll ledger (PUT /hr/payroll). No bank transfer was initiated.')
     }
 
     const summaryColumns = [
@@ -85,9 +104,9 @@ const SalaryStatement = () => {
                 </div>
             </PageIntro>
             <IntegrationNotice
-                state='disconnected'
-                title='Payment integration disconnected'
-                description='No bank or payment API is connected. Recording a demo payment updates only this browser-stored payroll ledger and never initiates a transfer.'
+                state='connected'
+                title='Payroll ledger is API-backed — bank rails are not'
+                description='Mark paid writes through PUT /hr/payroll (payroll-months). It can post a finance voucher when the server is configured, but it does not contact a bank or initiate a transfer.'
             />
             <FinancialActionFlow current='Review' completed={['Calculate']} title='Payroll lifecycle' />
             <div className='flex gap-2'>
@@ -107,7 +126,7 @@ const SalaryStatement = () => {
                         rowKey='employeeId'
                         emptyTitle='No payroll records match these filters'
                         emptyDescription='Change category, department, status or search to review other employees.'
-                        renderActions={(row) => row.paymentStatus !== 'Paid' ? <button type='button' className='min-h-9 rounded-md border border-[var(--erp-indigo)] px-3 text-sm font-semibold text-[var(--erp-indigo)]' onClick={() => setPaymentCandidate(row)}>Record demo payment</button> : undefined}
+                        renderActions={(row) => row.paymentStatus !== 'Paid' ? <button type='button' className='min-h-9 rounded-md border border-[var(--erp-indigo)] px-3 text-sm font-semibold text-[var(--erp-indigo)]' onClick={() => setPaymentCandidate(row)}>Mark paid</button> : undefined}
                     />
                     <p className='border-t border-[var(--erp-line)] px-4 py-3 text-xs text-[var(--erp-slate)]'>Basic is {PAYROLL_CONFIG.basicSalaryPercentage}% of payable gross. Permission already reduces pay through the late/permission day rule. Extra deduction is the special deduction. Approved disciplinary actions use the daily rate (gross ÷ working days): Warning 0 days, Memo 1 day, Suspended 2 days. The same amount is deducted in net salary.</p>
                 </div>
@@ -115,14 +134,14 @@ const SalaryStatement = () => {
             <ConfirmAction
                 open={Boolean(paymentCandidate)}
                 onClose={() => setPaymentCandidate(null)}
-                onConfirm={() => paymentCandidate && recordDemoPayment(paymentCandidate)}
-                title='Record demo payment?'
-                description='This changes the browser-stored payroll status only. It does not contact a bank or transfer funds.'
-                confirmLabel='Record demo payment'
+                onConfirm={() => paymentCandidate && markPaidOnLedger(paymentCandidate)}
+                title='Mark paid on payroll ledger?'
+                description='This updates the campus HR payroll collection. It does not contact a bank or transfer funds.'
+                confirmLabel='Mark paid'
             >
                 {paymentCandidate && (
                     <p>
-                        Record {formatInr(paymentCandidate.netSalary)} for <strong>{paymentCandidate.employeeName}</strong> as paid in the local demo ledger?
+                        Mark {formatInr(paymentCandidate.netSalary)} for <strong>{paymentCandidate.employeeName}</strong> as paid for {month} {year}?
                     </p>
                 )}
             </ConfirmAction>
@@ -180,7 +199,7 @@ const Payslip = () => {
                 <div className='flex flex-wrap gap-2 mt-4'>
                     <PrimaryButton onClick={() => { upsertPayslip(slip, month, year); openPrintDocument({ title: `Payslip ${model.monthLabel}`, body: html }) }}>Print Payslip</PrimaryButton>
                     <PrimaryButton onClick={() => { upsertPayslip(slip, month, year); downloadHtml(`payslip-${slip.employeeId}-${month}-${year}.html`, `<!doctype html><html><head><meta charset="utf-8"><title>Payslip</title></head><body>${html}</body></html>`) }}>Export Payslip</PrimaryButton>
-                    <PrimaryButton onClick={() => { queueCommunication({ channel: 'Email', subject: `Payslip ${slip.month}`, audience: slip.employeeName }); toast.success('Payslip queued as DEMO_SENT.') }}>Send demo email</PrimaryButton>
+                    <PrimaryButton onClick={() => { queueCommunication({ channel: 'Email', subject: `Payslip ${slip.month}`, audience: slip.employeeName }); toast.info('Logged to HR communications queue — SMTP delivery is not wired.') }}>Queue email log</PrimaryButton>
                 </div>
             </div>}
         </section>

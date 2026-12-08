@@ -19,6 +19,8 @@ import ReceivedLeaveRequestsList from '../Common/LeaveRequest/ReceivedLeaveReque
 import ViewMyLeaveRequestPage from '../Common/LeaveRequest/ViewMyLeaveRequestPage'
 import ViewReceivedLeaveRequestPage from '../Common/LeaveRequest/ViewReceivedLeaveRequestPage'
 import StaffRelievingWorkspace from '../Common/Relieving/StaffRelievingWorkspace'
+import StaffRelievingApply from '../Common/HR/StaffRelievingApply'
+import ExitFormalities from '../Pages/HR/Exit/ExitFormalities'
 import UniversalReportsAnalyticsWorkspace from '../Common/ReportsAnalytics/UniversalReportsAnalyticsWorkspace'
 import HostelManagementWorkspace from '../Common/Hostel/HostelManagementWorkspace'
 import CommunicationPage from '../Common/Communication/CommunicationPage'
@@ -118,11 +120,23 @@ export const EnterpriseOperationsRoutes = ({ basePath, role = null }) => (
         <Route path={`${basePath}/my-attendance`} element={<AttendanceAndLeaveWorkspace defaultTab='my-attendance' roleOverride={role} />} />
         <Route path={`${basePath}/staff-attendance`} element={<AttendanceAndLeaveWorkspace defaultTab='attendance' roleOverride={role} />} />
 
-        {/* 11. Staff Relieving & HR NOC Clearance */}
-        <Route path={`${basePath}/relieving-request`} element={<StaffRelievingWorkspace roleOverride={role} />} />
-        <Route path={`${basePath}/relieving`} element={<StaffRelievingWorkspace roleOverride={role} />} />
-        <Route path={`${basePath}/hr-noc`} element={<StaffRelievingWorkspace roleOverride={role} />} />
-        <Route path={`${basePath}/staff-relieving`} element={<StaffRelievingWorkspace roleOverride={role} />} />
+        {/* 11. Staff Relieving & HR NOC Clearance — HR reviews exits; other roles self-apply via API */}
+        <Route
+            path={`${basePath}/relieving-request`}
+            element={role === 'hr' ? <ExitFormalities /> : <StaffRelievingApply />}
+        />
+        <Route
+            path={`${basePath}/relieving`}
+            element={role === 'hr' ? <ExitFormalities /> : <StaffRelievingApply />}
+        />
+        <Route
+            path={`${basePath}/hr-noc`}
+            element={role === 'hr' ? <ExitFormalities /> : <StaffRelievingWorkspace roleOverride={role} />}
+        />
+        <Route
+            path={`${basePath}/staff-relieving`}
+            element={role === 'hr' ? <ExitFormalities /> : <StaffRelievingApply />}
+        />
 
         {/* 12. Universal Role-Based Reports & Analytics */}
         <Route path={`${basePath}/reports-analytics`} element={<UniversalReportsAnalyticsWorkspace roleOverride={role} />} />

@@ -24,6 +24,7 @@ import { NavLink } from 'react-router-dom'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
 import { formatGradeSection } from '../studentPortalConfig'
 import { useStudentAttendanceSummary } from '../Class/useStudentAttendanceSummary'
+import { useMyFeesOutstanding } from '../PaymentDetails/useMyFeesOutstanding'
 import { PARENT_CHILD_PROFILES } from '../../Parent/parentStudentProfiles'
 import { getStudentResultSummary } from '../../../Common/MarkEntryApproval/markEntryApprovalData'
 
@@ -32,6 +33,10 @@ const StudentProfileView = () => {
     const [activeTab, setActiveTab] = useState('overview')
     const resultSummary = getStudentResultSummary(activeStudent.id)
     const attendance = useStudentAttendanceSummary(activeStudent?.id)
+    const fees = useMyFeesOutstanding(
+        activeStudent?.id,
+        activeStudent?.admissionNumber || activeStudent?.admissionNo,
+    )
 
     // Siblings enrolled in the same school (per ERP Doc Section 4.2 & Decision 8.5)
     const siblings = Object.values(PARENT_CHILD_PROFILES).filter(
@@ -178,8 +183,12 @@ const StudentProfileView = () => {
                             </div>
                             <div className='rounded-2xl border border-slate-200 bg-white p-4'>
                                 <span className='text-[11px] font-semibold uppercase text-slate-400 tracking-wider'>Tuition Fee</span>
-                                <p className='mt-1 text-2xl font-bold text-emerald-600'>₹0 Due</p>
-                                <span className='mt-1 text-xs text-emerald-600 font-medium'>Terms 1 & 2 Cleared</span>
+                                <p className={`mt-1 text-2xl font-bold ${fees.cleared ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                    {fees.loading ? '…' : fees.error ? '—' : `${fees.label} Due`}
+                                </p>
+                                <span className={`mt-1 text-xs font-medium ${fees.cleared ? 'text-emerald-600' : 'text-slate-500'}`}>
+                                    {fees.loading ? 'Loading…' : fees.error || fees.change}
+                                </span>
                             </div>
                             <div className='rounded-2xl border border-slate-200 bg-white p-4'>
                                 <span className='text-[11px] font-semibold uppercase text-slate-400 tracking-wider'>Enrolled Siblings</span>
@@ -542,21 +551,18 @@ const StudentProfileView = () => {
                         </NavLink>
                     </div>
 
-                    <div className='grid grid-cols-1 md:grid-cols-3 gap-4 text-xs'>
+                    <div className='grid grid-cols-1 md:grid-cols-2 gap-4 text-xs'>
                         <div className='rounded-xl border border-slate-200 p-4'>
-                            <span className='text-slate-400'>Annual Tuition Fee:</span>
-                            <p className='text-lg font-bold text-slate-900 mt-1'>₹50,000</p>
-                            <span className='text-[11px] text-emerald-600 font-semibold'>Paid in Full</span>
+                            <span className='text-slate-400'>Outstanding on /finance/my-fees:</span>
+                            <p className={`text-lg font-bold mt-1 ${fees.cleared ? 'text-emerald-600' : 'text-slate-900'}`}>
+                                {fees.loading ? '…' : fees.error ? 'Unavailable' : fees.label}
+                            </p>
+                            <span className='text-[11px] text-slate-500'>{fees.error || fees.change}</span>
                         </div>
                         <div className='rounded-xl border border-slate-200 p-4'>
-                            <span className='text-slate-400'>Transport Obligation:</span>
-                            <p className='text-lg font-bold text-slate-900 mt-1'>₹15,000</p>
-                            <span className='text-[11px] text-emerald-600 font-semibold'>Route R-04 Paid</span>
-                        </div>
-                        <div className='rounded-xl border border-slate-200 p-4'>
-                            <span className='text-slate-400'>Total Pending Due:</span>
-                            <p className='text-lg font-bold text-emerald-600 mt-1'>₹0</p>
-                            <span className='text-[11px] text-slate-500'>All obligations cleared</span>
+                            <span className='text-slate-400'>Checkout:</span>
+                            <p className='text-lg font-bold text-slate-900 mt-1'>Academic Payment</p>
+                            <span className='text-[11px] text-slate-500'>Razorpay via gateway-intent — fee stays unpaid without keys</span>
                         </div>
                     </div>
                 </div>

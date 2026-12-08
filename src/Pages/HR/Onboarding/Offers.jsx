@@ -22,7 +22,7 @@ const letterHtml = (record, candidate) => `
 <p>Gross salary: ${formatInr(record.grossSalary)} · Probation: ${record.probation}</p>
 <p>Reporting manager: ${record.reportingManager}</p>
 <p>${record.terms}</p>
-<p>Status: ${record.status}. This is a browser demo letter, not a signed document.</p>`
+<p>Status: ${record.status}. Preview only — not a signed offer letter.</p>`
 
 const Offers = () => {
     const appointment = useLocation().pathname.includes('appointment')
@@ -124,7 +124,7 @@ const Offers = () => {
                 onClose={() => setPendingSave(null)}
                 onConfirm={() => pendingSave && commitSave(pendingSave)}
                 title={`${pendingSave?.status || 'Save'} ${appointment ? 'appointment' : 'offer'} letter?`}
-                description={pendingSave?.status === 'Accepted' && !appointment ? 'Acceptance creates an employee record and onboarding checklist.' : 'Issuing locks this letter and adds a delivery item to the browser demo queue.'}
+                description={pendingSave?.status === 'Accepted' && !appointment ? 'Acceptance creates an employee record and onboarding checklist.' : 'Issuing locks this letter and records a delivery item on the HR offers collection.'}
                 confirmLabel={pendingSave?.status === 'Accepted' ? 'Accept and create records' : 'Issue letter'}
             >
                 <p>This is a consequential workflow transition. Production must validate permission, persist an audit event, and confirm delivery or downstream record creation through the backend.</p>

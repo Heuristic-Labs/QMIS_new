@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar } from 'lucide-react'
@@ -71,8 +71,16 @@ const AddExamDetails = () => {
             {apiMode ? (
                 <IntegrationNotice
                     state='disconnected'
-                    title='Exam scheduling is owned by Principal > Examination Timetable'
-                    description='Admin Exam Details shows live schedules from /api/v1/exams. Creating or publishing examination schedules is performed by the Principal role rather than saving locally in Admin.'
+                    title='Exam scheduling is owned by Principal → Examination Timetable'
+                    description='Admin Exam Details lists live schedules from /api/v1/exams. Create or publish exams as Principal — Admin does not write a second local copy.'
+                    action={(
+                        <NavLink
+                            to='/principal/examination-timetable'
+                            className='text-sm font-semibold text-[var(--erp-indigo)] hover:underline'
+                        >
+                            Open Principal Examination Timetable
+                        </NavLink>
+                    )}
                 />
             ) : null}
 

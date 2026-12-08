@@ -4,6 +4,7 @@ import { getAllCreatedUsers } from '../../../../Common/RBAC/createdUsersData'
 import {
     canUseDocumentsApi,
     deleteDocumentItemApi,
+    deleteDocumentRecordApi,
     dmyToIso,
     isoToDmy,
     listDocumentRecordsApi,
@@ -255,6 +256,24 @@ export const updateStudentDocumentRecord = (id, payload) => {
 
     saveStudentDocumentRecords(records)
     return records[index]
+}
+
+/** Delete a student document folder (API when live; browser list otherwise). */
+export const deleteStudentDocumentRecord = async (id) => {
+    const record = getStudentDocumentRecordById(id)
+    if (!record) return { success: false, message: 'Document record not found.' }
+    if (canUseDocumentsApi()) {
+        const ref = record.studentId || record.id
+        try {
+            await deleteDocumentRecordApi('students', ref)
+            await hydrateStudentDocumentsFromApi()
+            return { success: true }
+        } catch (error) {
+            return { success: false, message: error?.message || 'Could not delete student documents.' }
+        }
+    }
+    saveStudentDocumentRecords(getStudentDocumentRecords().filter((row) => row.id !== id))
+    return { success: true }
 }
 
 export const getDocumentCellValue = (record, typeId) => {

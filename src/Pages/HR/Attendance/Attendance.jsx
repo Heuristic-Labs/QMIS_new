@@ -1,10 +1,10 @@
 'use no memo'
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import { toast } from 'react-toastify'
 import { employeeName, getAttendance, saveAttendance, todayDmy } from '../domain/hrStore'
-import { PageIntro, PrimaryButton, SearchBox, Select, TableWrap } from '../components/HrUi'
+import { PageIntro, SearchBox, Select, TableWrap } from '../components/HrUi'
 import { matches, useFilters, useHrTick } from '../components/hrUiState'
-import { ConfirmAction, DataTable, IntegrationNotice } from '../../../Common/ui'
+import { DataTable, IntegrationNotice } from '../../../Common/ui'
 
 const Attendance = () => {
     const tick = useHrTick()
@@ -12,7 +12,6 @@ const Attendance = () => {
         void tick
         return getAttendance()
     }, [tick])
-    const [syncConfirmOpen, setSyncConfirmOpen] = useState(false)
     const { filters, set } = useFilters({ search: '', status: '' })
     const filtered = rows.filter((row) => (!filters.status || row.status === filters.status) && matches(`${employeeName(row.employeeId)} ${row.employeeId}`, filters.search))
 
@@ -20,13 +19,6 @@ const Attendance = () => {
         if (row.status === status) return
         saveAttendance(getAttendance().map((item) => item.id === row.id ? { ...item, previousStatus: item.status, status, statusChangedBy: 'HR', statusChangedAt: todayDmy() } : item))
         toast.success(`${row.status} changed to ${status}. Payroll uses the saved status.`)
-    }
-
-    const syncDemo = () => {
-        const next = getAttendance().map((row) => row.status === 'Absent' ? { ...row, status: 'Present', punchIn: '08:05', punchOut: '16:40', checkIn: '08:05 AM', checkOut: '04:40 PM', source: 'ESSL Demo' } : row)
-        saveAttendance(next)
-        setSyncConfirmOpen(false)
-        toast.success('Demo biometric sync applied. No device was contacted.')
     }
 
     const columns = [
@@ -39,12 +31,11 @@ const Attendance = () => {
     ]
 
     return (
-        <section>
+        <section className='space-y-4'>
             <IntegrationNotice
-                state='demo'
-                title='Biometric device not connected'
-                description='Demo Sync changes browser data only. It does not contact an ESSL device or import authoritative attendance punches.'
-                className='mb-4'
+                state='connected'
+                title='Attendance register is API-backed — biometric import is not'
+                description='Manual status changes save through PUT /hr/attendance. eSSL / biometric device import stays off until the vendor ask-list is complete (RFID_IMPORT_ENABLED). The old demo sync that invented Present punches was removed.'
             />
             <PageIntro text='Review attendance status and exception history before payroll processing.'>
                 <div className='grid md:grid-cols-3 gap-4'>
@@ -52,10 +43,9 @@ const Attendance = () => {
                     <Select label='Status' value={filters.status} onChange={set('status')} options={['Present', 'Late', 'Leave', 'Absent']} />
                 </div>
             </PageIntro>
-            <TableWrap title='Attendance' action={<PrimaryButton onClick={() => setSyncConfirmOpen(true)}>Apply demo sync</PrimaryButton>}>
+            <TableWrap title='Attendance'>
                 <DataTable caption='HR attendance register' rows={filtered} columns={columns} rowKey='id' emptyTitle='No attendance records found' emptyDescription='Change the search or status filter to review other attendance records.' />
             </TableWrap>
-            <ConfirmAction open={syncConfirmOpen} onClose={() => setSyncConfirmOpen(false)} onConfirm={syncDemo} title='Apply demo biometric sync?' description='This changes browser-stored absent records to present. It does not contact a biometric device and is not authoritative attendance evidence.' confirmLabel='Apply local demo sync' />
         </section>
     )
 }

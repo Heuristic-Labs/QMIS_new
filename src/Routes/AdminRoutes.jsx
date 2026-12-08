@@ -42,6 +42,7 @@ import ViewStudentDocuments from '../Pages/Admin/Documents/StudentDocuments/View
 import EmployeeDocuments from '../Pages/Admin/Documents/EmployeeDocuments/EmployeeDocuments'
 import AddEmployeeDocuments from '../Pages/Admin/Documents/EmployeeDocuments/AddEmployeeDocuments'
 import EditEmployeeDocuments from '../Pages/Admin/Documents/EmployeeDocuments/EditEmployeeDocuments'
+import ViewEmployeeDocuments from '../Pages/Admin/Documents/EmployeeDocuments/ViewEmployeeDocuments'
 import VehicleDetailsList from '../Pages/Admin/Transport/VehicleDetails/VehicleDetailsList'
 import AddVehicleDetails from '../Pages/Admin/Transport/VehicleDetails/AddVehicleDetails'
 import RouteDetailsList from '../Pages/Admin/Transport/RouteDetails/RouteDetailsList'
@@ -180,6 +181,7 @@ const AdminRoutes = () => {
             <Route path="/admin/documents/edit-student-documents/:id" element={<EditStudentDocuments />} />
             <Route path="/admin/documents/employee-documents" element={<EmployeeDocuments />} />
             <Route path="/admin/documents/add-employee-documents" element={<AddEmployeeDocuments />} />
+            <Route path="/admin/documents/view-employee-documents/:id" element={<ViewEmployeeDocuments />} />
             <Route path="/admin/documents/edit-employee-documents/:id" element={<EditEmployeeDocuments />} />
 
             {/* Transport */}

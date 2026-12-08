@@ -8,6 +8,32 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 8 December 2026 — #8 HR remaining collections cutover
+
+- Employee documents upload through `POST /files` then `PUT /hr/documents` (no metadata-only toast).
+- Payroll “demo payment” → “Mark paid” on API payroll ledger; empty campuses no longer auto-push `hrSeed`.
+- Relieving: staff roles use `StaffRelievingApply` (`POST /hr/relieving`); HR menu opens Exit Formalities.
+- Removed HR attendance “demo biometric sync”; offer letter copy no longer claims browser demo delivery.
+
+---
+
+## 8 December 2026 — #7 Parent fee checkout honesty (F1)
+
+- Academic Pay Now (`FeesPayemnt`) loads only `/finance/my-fees` (no FinanceContext/local fallback); surfaces load errors; Pay Now needs ≥ ₹1 selected.
+- Razorpay modal maps 503 / NOT_CONFIGURED clearly; demo intents show MOCK_QUEUED status text.
+- Dashboard + profile fee KPIs use live outstanding; Hostel/Transport payment pages no longer seed fake paid rows or mock Pay Now.
+
+---
+
+## 8 December 2026 — #6 Admin Batch 2 smoke (docs / timetable / exams)
+
+- Document Delete now calls `DELETE /documents/{kind}/{ref}` (student + employee lists); Employee View route/page added.
+- Admin sidebar Class Details gains Class Timetable + Exam Details links.
+- Timetable create sections are scoped to the selected class; non-Principal roles see an approval-ownership notice.
+- Admin Exam Add stays honest in API mode with link to Principal Examination Timetable.
+
+---
+
 ## 8 December 2026 — #5 Hostel outing FO → parent approve (F4)
 
 - FO hostel create picker now hydrates `enrolledStudentsData` (real student UUID + admissionNumber) instead of gate-pass demo directory.

@@ -26,6 +26,10 @@ export const patchDocumentRecordApi = (kind, ref, { submittedDate, status }) =>
 export const deleteDocumentItemApi = (kind, ref, itemId) =>
     apiRequest(`/documents/${kind}/${enc(ref)}/items/${enc(itemId)}`, { method: 'DELETE' })
 
+/** Remove the whole student/employee document folder. */
+export const deleteDocumentRecordApi = (kind, ref) =>
+    apiRequest(`/documents/${kind}/${enc(ref)}`, { method: 'DELETE' })
+
 /**
  * Open a stored file in a new tab. The file is fetched with the sign-in header (the token is never put
  * in the address) and shown from a temporary in-memory URL. The blank tab is opened first, inside the

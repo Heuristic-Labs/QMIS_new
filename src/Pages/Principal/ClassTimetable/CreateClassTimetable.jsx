@@ -1,15 +1,15 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import ClassTimelineEditor from './Components/ClassTimelineEditor'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
 import { useTeacherRoster } from '../TeacherAllocation/useTeacherRoster'
 import {
     GRADES,
-    SECTIONS,
     TERMS,
     addClassTimetable,
     defaultClassTimetableForm,
     generateTimetableId,
+    getSectionOptions,
     getTimetableRoutes,
     loadAcademicYearOptions,
 } from './classTimetableData'
@@ -65,6 +65,8 @@ const CreateClassTimetable = () => {
         }
     }, [])
 
+    const sectionOptions = useMemo(() => getSectionOptions(form.className), [form.className])
+
     const updateField = (key, value) => {
         setForm((current) => {
             const next = { ...current, [key]: value }
@@ -75,6 +77,10 @@ const CreateClassTimetable = () => {
                     teacher: '',
                     ...(key === 'className' ? { subject: '' } : {}),
                 }))
+            }
+            if (key === 'className') {
+                const allowed = getSectionOptions(value)
+                if (!allowed.includes(current.section)) next.section = ''
             }
             return next
         })
@@ -142,9 +148,9 @@ const CreateClassTimetable = () => {
                         </div>
                         <div className='flex flex-col gap-y-2'>
                             <label htmlFor='section' className='text-base font-medium text-[#1E1E1E]'>Section:</label>
-                            <select id='section' value={form.section} onChange={(e) => updateField('section', e.target.value)} className={selectClass}>
-                                <option value=''>Select section</option>
-                                {SECTIONS.map((section) => (
+                            <select id='section' value={form.section} onChange={(e) => updateField('section', e.target.value)} className={selectClass} disabled={!form.className}>
+                                <option value=''>{form.className ? 'Select section' : 'Select class first'}</option>
+                                {sectionOptions.map((section) => (
                                     <option key={section} value={section}>{section}</option>
                                 ))}
                             </select>

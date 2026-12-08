@@ -1,6 +1,7 @@
 import {
     canUseDocumentsApi,
     deleteDocumentItemApi,
+    deleteDocumentRecordApi,
     dmyToIso,
     isoToDmy,
     listDocumentRecordsApi,
@@ -250,9 +251,22 @@ export const updateEmployeeDocumentRecord = (id, payload) => {
     return records[index]
 }
 
-export const deleteEmployeeDocumentRecord = (id) => {
-    const records = getEmployeeDocumentRecords().filter((record) => record.id !== id)
-    saveEmployeeDocumentRecords(records)
+/** Delete an employee document folder (API when live; browser list otherwise). */
+export const deleteEmployeeDocumentRecord = async (id) => {
+    const record = getEmployeeDocumentRecords().find((row) => row.id === id)
+    if (!record) return { success: false, message: 'Document record not found.' }
+    if (canUseDocumentsApi()) {
+        const ref = record.employeeId || record.id
+        try {
+            await deleteDocumentRecordApi('employees', ref)
+            await hydrateEmployeeDocumentsFromApi()
+            return { success: true }
+        } catch (error) {
+            return { success: false, message: error?.message || 'Could not delete employee documents.' }
+        }
+    }
+    saveEmployeeDocumentRecords(getEmployeeDocumentRecords().filter((row) => row.id !== id))
+    return { success: true }
 }
 
 export const recordToDocumentSlots = (record) => {

@@ -16,6 +16,7 @@ import { NavLink } from 'react-router-dom'
 import { useActiveStudent } from '../../context/ActiveStudentContext'
 import { formatGradeSection, getStudentDisplayId } from '../../Pages/Student/studentPortalConfig'
 import { useStudentAttendanceSummary } from '../../Pages/Student/Class/useStudentAttendanceSummary'
+import { useMyFeesOutstanding } from '../../Pages/Student/PaymentDetails/useMyFeesOutstanding'
 import { getStudentResultSummary } from '../MarkEntryApproval/markEntryApprovalData'
 import { EnterpriseKpiCard, StatusBadge } from '../ui'
 import { getStudentGuardianDashboardData } from './studentGuardianDashboardData'
@@ -25,6 +26,10 @@ const StudentGuardianDashboard = () => {
     const dashboard = getStudentGuardianDashboardData(routePrefix)
     const resultSummary = getStudentResultSummary(activeStudent.id)
     const attendance = useStudentAttendanceSummary(activeStudent?.id)
+    const fees = useMyFeesOutstanding(
+        activeStudent?.id,
+        activeStudent?.admissionNumber || activeStudent?.admissionNo,
+    )
     const attendanceValue = attendance.loading
         ? '…'
         : (attendance.apiMode && attendance.percentage != null ? `${attendance.percentage}%` : '—')
@@ -35,6 +40,11 @@ const StudentGuardianDashboard = () => {
                 ? `${attendance.present} present · ${attendance.absent} absent this month`
                 : 'No attendance recorded this month'))
         : 'Sign in with the campus API to load attendance'
+    const feeValue = fees.loading ? '…' : fees.label
+    const feeChange = fees.loading ? 'Loading…' : (fees.error || fees.change)
+    const feeContext = fees.apiMode
+        ? (fees.error || (fees.cleared ? 'No outstanding instalments on /finance/my-fees' : 'Open Academic Payment to pay'))
+        : 'Sign in with the campus API to load fee dues'
 
     if (!dashboard) return null
 
@@ -99,10 +109,10 @@ const StudentGuardianDashboard = () => {
                 />
                 <EnterpriseKpiCard
                     title='Tuition & Transport Fee'
-                    value='₹0'
-                    change='All Cleared'
-                    isPositive={true}
-                    context='Term 1 & Term 2 paid up to date'
+                    value={feeValue}
+                    change={feeChange}
+                    isPositive={Boolean(fees.cleared) || !fees.apiMode}
+                    context={feeContext}
                 />
             </div>
 
@@ -164,7 +174,9 @@ const StudentGuardianDashboard = () => {
                             <span>Fee Receipts</span>
                             <CreditCard size={15} className='text-emerald-500' />
                         </span>
-                        <span className='mt-1 text-[11px] text-emerald-600 font-semibold'>₹0 Balance (Cleared) →</span>
+                        <span className={`mt-1 text-[11px] font-semibold ${fees.cleared ? 'text-emerald-600' : 'text-amber-600'}`}>
+                            {fees.loading ? 'Loading dues…' : fees.error ? 'Fee dues unavailable →' : `${feeValue} →`}
+                        </span>
                     </NavLink>
 
                     <NavLink

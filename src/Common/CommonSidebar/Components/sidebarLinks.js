@@ -301,6 +301,8 @@ export const adminSidebarLinks = [
             { icon: ClipboardList, title: "Class Details List", to: "/admin/class/class-details" },
             { icon: CalendarDays, title: "Academic Years", to: "/admin/class/academic-years" },
             { icon: BookOpen, title: "Subjects", to: "/admin/class/subjects" },
+            { icon: CalendarCheck, title: "Class Timetable", to: "/admin/class/timetable-list" },
+            { icon: ClipboardCheck, title: "Exam Details", to: "/admin/exam-details/exam-details-list" },
         ],
     },
     {

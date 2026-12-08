@@ -5,6 +5,7 @@ import EditRequestModal from '../../../Common/CommonComponents/EditRequestModal'
 import DeleteRequestModal from '../../../Common/CommonComponents/DeleteRequestModal'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
 import Dropdown from '../../../Common/CommonComponents/Dropdown'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
 import ClassTimeTableModal from './Components/ClassTimeTableModal'
@@ -128,7 +129,14 @@ const ClassTimetableList = () => {
     }, [records, search, classFilter, sectionFilter])
 
     return (
-        <section>
+        <section className='space-y-4'>
+            {!routes.canApprove ? (
+                <IntegrationNotice
+                    state='connected'
+                    title='Timetable approval is owned by Principal'
+                    description={`This ${routes.reviewer} screen can create and edit class timetables. Pending schedules stay hidden from students until Principal → Class Timetable approves them.`}
+                />
+            ) : null}
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'>
                     <div className='flex flex-col gap-y-2'>

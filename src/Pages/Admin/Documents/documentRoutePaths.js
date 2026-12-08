@@ -9,6 +9,7 @@ export const ADMIN_STUDENT_DOCUMENT_PATHS = {
 export const ADMIN_EMPLOYEE_DOCUMENT_PATHS = {
     list: '/admin/documents/employee-documents',
     add: '/admin/documents/add-employee-documents',
+    view: (id) => `/admin/documents/view-employee-documents/${id}`,
     edit: (id) => `/admin/documents/edit-employee-documents/${id}`,
 }
 
@@ -23,5 +24,6 @@ export const FILE_ROOM_STUDENT_DOCUMENT_PATHS = {
 export const FILE_ROOM_EMPLOYEE_DOCUMENT_PATHS = {
     list: '/file-room/staff-records',
     add: '/file-room/staff-records/add',
+    view: (id) => `/file-room/staff-records/view/${id}`,
     edit: (id) => `/file-room/staff-records/edit/${id}`,
 }

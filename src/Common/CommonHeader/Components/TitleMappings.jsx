@@ -985,6 +985,7 @@ const dynamicTitleMatchers = [
     { test: (p) => /^\/director\/activities\/view-competition\/[^/]+$/.test(p), title: 'Competition Activity Details' },
     { test: (p) => /^\/director\/activities\/edit-competition\/[^/]+$/.test(p), title: 'Edit Competition Activity' },
     { test: (p) => /^\/admin\/documents\/view-student-documents\/[^/]+$/.test(p), title: 'Student Document Details' },
+    { test: (p) => /^\/admin\/documents\/view-employee-documents\/[^/]+$/.test(p), title: 'Employee Document Details' },
     { test: (p) => /^\/admin\/documents\/edit-student-documents\/[^/]+$/.test(p), title: 'Edit Student Documents' },
     { test: (p) => /^\/file-room\/student-records\/view\/[^/]+$/.test(p), title: 'Student Document Details' },
     { test: (p) => /^\/file-room\/student-records\/edit\/[^/]+$/.test(p), title: 'Edit Student Documents' },
