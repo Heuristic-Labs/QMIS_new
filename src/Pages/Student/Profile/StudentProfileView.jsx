@@ -23,6 +23,7 @@ import {
 import { NavLink } from 'react-router-dom'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
 import { formatGradeSection } from '../studentPortalConfig'
+import { useStudentAttendanceSummary } from '../Class/useStudentAttendanceSummary'
 import { PARENT_CHILD_PROFILES } from '../../Parent/parentStudentProfiles'
 import { getStudentResultSummary } from '../../../Common/MarkEntryApproval/markEntryApprovalData'
 
@@ -30,6 +31,7 @@ const StudentProfileView = () => {
     const { activeStudent, isParentPortal, routePrefix } = useActiveStudent()
     const [activeTab, setActiveTab] = useState('overview')
     const resultSummary = getStudentResultSummary(activeStudent.id)
+    const attendance = useStudentAttendanceSummary(activeStudent?.id)
 
     // Siblings enrolled in the same school (per ERP Doc Section 4.2 & Decision 8.5)
     const siblings = Object.values(PARENT_CHILD_PROFILES).filter(
@@ -158,8 +160,16 @@ const StudentProfileView = () => {
                         <div className='grid grid-cols-2 sm:grid-cols-4 gap-4'>
                             <div className='rounded-2xl border border-slate-200 bg-white p-4'>
                                 <span className='text-[11px] font-semibold uppercase text-slate-400 tracking-wider'>Attendance Rate</span>
-                                <p className='mt-1 text-2xl font-bold text-slate-900'>97.8%</p>
-                                <span className='mt-1 text-xs text-emerald-600 font-medium'>ESSL Gate Punch Sync</span>
+                                <p className='mt-1 text-2xl font-bold text-slate-900'>
+                                    {attendance.loading
+                                        ? '…'
+                                        : (attendance.apiMode && attendance.percentage != null ? `${attendance.percentage}%` : '—')}
+                                </p>
+                                <span className='mt-1 text-xs text-slate-500 font-medium'>
+                                    {attendance.apiMode
+                                        ? (attendance.working ? 'This month (class attendance)' : 'No marks this month')
+                                        : 'Campus API required'}
+                                </span>
                             </div>
                             <div className='rounded-2xl border border-slate-200 bg-white p-4'>
                                 <span className='text-[11px] font-semibold uppercase text-slate-400 tracking-wider'>Overall Grade</span>

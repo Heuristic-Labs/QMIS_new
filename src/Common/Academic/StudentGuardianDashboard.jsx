@@ -15,6 +15,7 @@ import {
 import { NavLink } from 'react-router-dom'
 import { useActiveStudent } from '../../context/ActiveStudentContext'
 import { formatGradeSection, getStudentDisplayId } from '../../Pages/Student/studentPortalConfig'
+import { useStudentAttendanceSummary } from '../../Pages/Student/Class/useStudentAttendanceSummary'
 import { getStudentResultSummary } from '../MarkEntryApproval/markEntryApprovalData'
 import { EnterpriseKpiCard, StatusBadge } from '../ui'
 import { getStudentGuardianDashboardData } from './studentGuardianDashboardData'
@@ -23,6 +24,17 @@ const StudentGuardianDashboard = () => {
     const { activeStudent, isParentPortal, routePrefix } = useActiveStudent()
     const dashboard = getStudentGuardianDashboardData(routePrefix)
     const resultSummary = getStudentResultSummary(activeStudent.id)
+    const attendance = useStudentAttendanceSummary(activeStudent?.id)
+    const attendanceValue = attendance.loading
+        ? '…'
+        : (attendance.apiMode && attendance.percentage != null ? `${attendance.percentage}%` : '—')
+    const attendanceContext = attendance.apiMode
+        ? (attendance.error
+            ? attendance.error
+            : (attendance.working
+                ? `${attendance.present} present · ${attendance.absent} absent this month`
+                : 'No attendance recorded this month'))
+        : 'Sign in with the campus API to load attendance'
 
     if (!dashboard) return null
 
@@ -66,10 +78,10 @@ const StudentGuardianDashboard = () => {
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
                 <EnterpriseKpiCard
                     title='Attendance Percentage'
-                    value='97.8%'
-                    change='+0.6%'
-                    isPositive={true}
-                    context='Biometric ESSL Gate sync verified'
+                    value={attendanceValue}
+                    change={attendance.apiMode && attendance.percentage != null ? 'This month' : 'Not loaded'}
+                    isPositive={attendance.percentage == null || attendance.percentage >= 75}
+                    context={attendanceContext}
                 />
                 <EnterpriseKpiCard
                     title='Overall Academic Grade'
@@ -164,7 +176,9 @@ const StudentGuardianDashboard = () => {
                             <span>Attendance</span>
                             <Calendar size={15} className='text-purple-500' />
                         </span>
-                        <span className='mt-1 text-[11px] text-purple-600 font-semibold'>97.8% Biometric →</span>
+                        <span className='mt-1 text-[11px] text-purple-600 font-semibold'>
+                            {attendance.apiMode && attendance.percentage != null ? `${attendance.percentage}% this month →` : 'Open calendar →'}
+                        </span>
                     </NavLink>
                 </div>
             </div>

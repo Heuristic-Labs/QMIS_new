@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import {
     decideHostelGatePassApproval,
     filterHostelGatePasses,
@@ -71,7 +72,14 @@ const HostelGatePassApprovals = () => {
     }
 
     return (
-        <section>
+        <section className='space-y-4'>
+            <IntegrationNotice
+                state={frontOfficeApiOn() ? (loadError ? 'failed' : 'connected') : 'demo'}
+                title={frontOfficeApiOn() ? 'Connected to hostel outing approvals' : 'Front Office API is off'}
+                description={frontOfficeApiOn()
+                    ? 'Decisions write through the hostel gate-pass decision API and stay after refresh.'
+                    : 'Sign in with a Principal session to decide live hostel outings.'}
+            />
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <p className='text-sm text-[#667085] mb-4'>
                     Review pending hostel leave / outing gate passes. Parent or Principal approval alone is enough — Warden is not in the chain.

@@ -636,9 +636,13 @@ export const parentSidebarLinks = [
     },
     {
         id: 7,
-        title: "Hostel Details",
-        to: "/parent/hostel/hostel-details",
+        title: "Hostel",
+        to: "#0",
         icon: Bed,
+        subLinks: [
+            { icon: Bed, title: "Hostel Details", to: "/parent/hostel/hostel-details" },
+            { icon: ClipboardCheck, title: "Outing Approvals", to: "/parent/hostel/outing-approvals" },
+        ],
     },
     {
         id: 8,
@@ -3214,6 +3218,7 @@ export const principalSidebarLinks = [
         subLinks: [
             { icon: DoorOpen, title: "Gate Pass Overview", to: "/principal/gate-pass" },
             { icon: ShieldCheck, title: "Student Gate Pass Approvals", to: "/principal/gate-pass/student-passes" },
+            { icon: Bed, title: "Hostel Outing Approvals", to: "/principal/gate-pass/hostel-approvals" },
             { icon: FileText, title: "Material Gate Passes", to: "/principal/material-gate-pass-list" },
         ],
     },

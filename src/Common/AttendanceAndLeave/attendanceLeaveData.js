@@ -1779,8 +1779,17 @@ const mapApiLeave = (item, isMine) => {
         reason: item.reason || '',
         appliedDate: isoToDmy(item.appliedDate),
         appliedOn: isoToDmy(item.appliedDate),
-        requestedTo: apiRoleLabel(item.requestedTo),
-        approverRole: item.approverRole || null,
+        requestedTo:
+            (item.status === 'Pending' && item.approverRole
+                ? apiRoleLabel(item.approverRole)
+                : null)
+            || apiRoleLabel(item.requestedTo)
+            || item.requestedTo
+            || '',
+        approverRole:
+            item.status === 'Pending'
+                ? (item.approverRole || chain[0] || null)
+                : (item.approverRole || null),
         chain,
         currentLevel: item.currentLevel ?? 0,
         status: item.status || 'Pending',
@@ -1857,17 +1866,33 @@ const API_LEAVE_TYPE_BY_CODE = {
     CL: 'Casual Leave',
     SL: 'Sick Leave',
     ML: 'Medical Leave',
+    EM: 'Emergency Leave',
+    PL: 'Personal Leave',
+    WO: 'Week-Off',
     PERM: 'Permission',
 }
+
+const SERVER_LEAVE_TYPES = new Set([
+    'Sick Leave',
+    'Casual Leave',
+    'Emergency Leave',
+    'Personal Leave',
+    'Medical Leave',
+    'Week-Off',
+    'Permission',
+])
 
 /** File the signed-in user's own leave or permission on the server. */
 export const submitLeaveRequestViaApi = async (data) => {
     const isPermission =
         data.leaveTypeCode === 'PERM' || String(data.leaveCategory || '').toLowerCase().includes('permission')
-    const leaveType = isPermission ? 'Permission' : API_LEAVE_TYPE_BY_CODE[data.leaveTypeCode]
+    const fromName = [data.leaveType, data.leaveCategory].find((value) => SERVER_LEAVE_TYPES.has(String(value || '').trim()))
+    const leaveType = isPermission
+        ? 'Permission'
+        : (API_LEAVE_TYPE_BY_CODE[data.leaveTypeCode] || fromName || null)
     if (!leaveType) {
         throw new Error(
-            `${data.leaveType || 'This leave type'} cannot be filed on the server yet. Use Casual, Sick or Medical Leave, or Permission.`,
+            `${data.leaveType || 'This leave type'} cannot be filed on the server yet. Use Casual, Sick, Medical, Emergency, Personal, Week-Off, or Permission.`,
         )
     }
     if (data.isHalfDay) {

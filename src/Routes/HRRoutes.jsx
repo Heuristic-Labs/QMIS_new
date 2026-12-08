@@ -1,4 +1,9 @@
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
+import AddLeaveRequestForm from '../Common/LeaveRequest/AddLeaveRequestForm'
+import MyLeaveRequestsList from '../Common/LeaveRequest/MyLeaveRequestsList'
+import ReceivedLeaveRequestsList from '../Common/LeaveRequest/ReceivedLeaveRequestsList'
+import ViewMyLeaveRequestPage from '../Common/LeaveRequest/ViewMyLeaveRequestPage'
+import ViewReceivedLeaveRequestPage from '../Common/LeaveRequest/ViewReceivedLeaveRequestPage'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
 import React from 'react'
 import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
@@ -54,7 +59,12 @@ const HRRoutes = () => {
             <Route path="/hr/onboarding/observations" element={<Onboarding />} />
             <Route path="/hr/onboarding/shadow-mentor" element={<Onboarding />} />
             <Route path="/hr/onboarding-checklist" element={<Onboarding />} />
-            <Route path="/hr/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
+            <Route path="/hr/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="leave-management" />} />
+            <Route path="/hr/leave-request/my-requests" element={<MyLeaveRequestsList roleKey="hr" />} />
+            <Route path="/hr/leave-request/my-requests/add" element={<AddLeaveRequestForm roleKey="hr" />} />
+            <Route path="/hr/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequestPage roleKey="hr" />} />
+            <Route path="/hr/leave-request/received" element={<ReceivedLeaveRequestsList roleKey="hr" description="Staff leave requests waiting for HR final approval after the department head." />} />
+            <Route path="/hr/leave-request/received/view/:id" element={<ViewReceivedLeaveRequestPage roleKey="hr" />} />
             <Route path="/hr/attendance" element={<Attendance />} />
             <Route path="/hr/leave-management/policies" element={<LeaveManagement />} />
             <Route path="/hr/leave-management" element={<LeaveManagement />} />

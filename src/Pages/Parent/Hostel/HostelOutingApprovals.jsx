@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import {
     decideHostelGatePassApproval,
     fetchParentHostelGatePasses,
     filterHostelGatePasses,
     formatOutTimeForDisplay,
     getHostelApprovalStatus,
-    getHostelGatePasses,
     getHostelPrincipalApproval,
     approvalStatusColor,
 } from '../../FrontOffice/HostelGatePass/hostelGatePassData'
@@ -19,8 +19,9 @@ import { frontOfficeApiOn } from '../../FrontOffice/frontOfficeStore'
  */
 const HostelOutingApprovals = () => {
     const { activeStudent } = useActiveStudent()
-    const [records, setRecords] = useState(() => (frontOfficeApiOn() ? [] : getHostelGatePasses()))
-    const [loading, setLoading] = useState(() => frontOfficeApiOn())
+    const api = frontOfficeApiOn()
+    const [records, setRecords] = useState([])
+    const [loading, setLoading] = useState(() => api)
     const [loadError, setLoadError] = useState('')
     const [busyId, setBusyId] = useState('')
 
@@ -40,16 +41,21 @@ const HostelOutingApprovals = () => {
                 if (isActive()) setLoading(false)
             })
 
-    const refresh = () => (frontOfficeApiOn() ? loadFromApi() : setRecords(getHostelGatePasses()))
+    const refresh = () => (api ? loadFromApi() : Promise.resolve())
 
     useEffect(() => {
-        if (!frontOfficeApiOn()) return undefined
+        if (!api) {
+            setRecords([])
+            setLoading(false)
+            setLoadError('')
+            return undefined
+        }
         let active = true
         loadFromApi(() => active)
         return () => {
             active = false
         }
-    }, [])
+    }, [api])
 
     const studentKeys = useMemo(() => {
         const keys = [
@@ -65,6 +71,7 @@ const HostelOutingApprovals = () => {
 
     const visible = useMemo(() => {
         const filtered = filterHostelGatePasses(records, {})
+        // Server already scopes to this parent; optional active-child filter for multi-child households.
         if (!studentKeys.size) return filtered
         return filtered.filter((row) => {
             const rowKeys = [row.studentId, row.admissionNumber, row.admissionNo]
@@ -75,6 +82,10 @@ const HostelOutingApprovals = () => {
     }, [records, studentKeys])
 
     const decide = async (id, status) => {
+        if (!api) {
+            toast.error('Connect the campus API to decide hostel outings.')
+            return
+        }
         setBusyId(id)
         try {
             const result = await decideHostelGatePassApproval(id, { actor: 'parent', status })
@@ -90,7 +101,14 @@ const HostelOutingApprovals = () => {
     }
 
     return (
-        <section>
+        <section className='space-y-4'>
+            <IntegrationNotice
+                state={api ? (loadError ? 'failed' : 'connected') : 'demo'}
+                title={api ? 'Connected to parent hostel outing inbox' : 'Front Office API is off'}
+                description={api
+                    ? 'Approvals write through POST /front-office/hostel-gate-passes/{id}/decision and stay after refresh in any browser.'
+                    : 'Sign in as a linked parent to load outings for your children from the server.'}
+            />
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <p className='text-sm text-[#667085] mb-2'>
                     Approve or reject hostel leave / outing requests for your child. Principal approval is an alternative — Warden is not required.

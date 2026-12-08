@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Copy, KeyRound, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react'
 import { toast } from 'react-toastify'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import {
     CREATABLE_ROLE_LABELS,
     getAllCreatedUsers,
@@ -104,7 +105,10 @@ const UserCreationPage = () => {
                 setLoadError('')
             })
             .catch((error) => {
-                if (!cancelled) setLoadError(error?.message || 'Could not load users.')
+                if (!cancelled) {
+                    setUsers([])
+                    setLoadError(error?.message || 'Could not load users.')
+                }
             })
             .finally(() => {
                 if (!cancelled) setLoading(false)
@@ -156,6 +160,10 @@ const UserCreationPage = () => {
     }
 
     const handleDeleteUser = (user) => {
+        if (apiMode) {
+            toast.error('Server users cannot be deleted from this screen. Mark the account Inactive instead.')
+            return
+        }
         deleteCreatedUser(user.id)
         refreshUsers()
         toast.success('User removed.')
@@ -177,6 +185,14 @@ const UserCreationPage = () => {
                     </div>
                 </div>
             </div>
+
+            <IntegrationNotice
+                state={apiMode ? 'connected' : 'demo'}
+                title={apiMode ? 'Connected to Admin users API' : 'Browser-only user list'}
+                description={apiMode
+                    ? 'Creates, status changes and password resets go to /admin/users. Deleting a server login is not available here — mark Inactive instead.'
+                    : 'Without an Admin API session, users stay in this browser only and cannot sign in to the campus API.'}
+            />
 
             {credential ? (
                 <CredentialNotice credential={credential} onDismiss={() => setCredential(null)} />

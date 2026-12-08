@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
+import { canUseLeaveApi } from '../../services/leaveApi'
 import ConfirmAction from '../ui/ConfirmAction'
 import FeedbackState from '../ui/FeedbackState'
 import FormField from '../ui/FormField'
@@ -14,10 +15,25 @@ import WorkflowTimeline from '../ui/WorkflowTimeline'
 import { buildWorkflowEvents, getWorkflowState } from '../ui/workflow'
 import {
     canApproverAccessRequest,
+    decideLeaveRequestViaApi,
     getLeaveRequestById,
+    hydrateLeaveRequestsFromApi,
+    isAwaitingApprover,
     updateLeaveRequestStatus,
 } from './leaveRequestData'
 import { APPROVER_DECISION_TITLES, getLeaveRoutes, resolveRoleKey } from './leaveRequestConfigs'
+
+const APPROVER_LABELS = {
+    principal: 'Principal',
+    hr: 'HR',
+    director: 'Director',
+    admin: 'Admin',
+    superadmin: 'Super Admin',
+    transportmanager: 'Transport Manager',
+    gatekeepermanager: 'Gate Keeper Manager',
+}
+
+const approverLabel = (role) => APPROVER_LABELS[resolveRoleKey(role)] || (role ? String(role) : '')
 
 const Field = ({ label, value }) => (
     <div>
@@ -32,23 +48,70 @@ export default function ViewReceivedLeaveRequestPage({ roleKey: roleKeyProp }) {
     const { role: authRole } = useAuth()
     const roleKey = resolveRoleKey(authRole || roleKeyProp)
     const routes = getLeaveRoutes(roleKey)
-    const [request, setRequest] = useState(() => {
-        const item = getLeaveRequestById(id)
-        return canApproverAccessRequest(item, roleKey) ? item : null
-    })
-    const [approverRemarks, setApproverRemarks] = useState(request?.approverRemarks ?? '')
+    const apiMode = canUseLeaveApi()
+    const [request, setRequest] = useState(null)
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
+    const [approverRemarks, setApproverRemarks] = useState('')
     const [pendingDecision, setPendingDecision] = useState('')
     const decisionTitle = APPROVER_DECISION_TITLES[roleKey] || 'Approver decision'
 
-    const commitDecision = () => {
-        const updated = updateLeaveRequestStatus(id, pendingDecision, approverRemarks, roleKey)
-        if (!updated) {
-            toast.error(`Unable to record the ${pendingDecision.toLowerCase()} decision.`)
-            return
+    useEffect(() => {
+        let ignore = false
+        const load = async () => {
+            setLoading(true)
+            if (apiMode) {
+                await hydrateLeaveRequestsFromApi()
+            }
+            if (ignore) return
+            const item = getLeaveRequestById(id)
+            const allowed = canApproverAccessRequest(item, roleKey) ? item : null
+            setRequest(allowed)
+            setApproverRemarks(allowed?.approverRemarks ?? '')
+            setLoading(false)
         }
-        setRequest(updated)
-        setPendingDecision('')
-        toast.success(`Leave request ${pendingDecision.toLowerCase()}.`)
+        load()
+        return () => {
+            ignore = true
+        }
+    }, [apiMode, id, roleKey])
+
+    const awaitingMe = isAwaitingApprover(request, roleKey)
+
+    const commitDecision = async () => {
+        if (!pendingDecision || !request) return
+        setSaving(true)
+        try {
+            let updated = null
+            if (apiMode) {
+                updated = await decideLeaveRequestViaApi(id, pendingDecision, approverRemarks)
+            } else {
+                updated = updateLeaveRequestStatus(id, pendingDecision, approverRemarks, roleKey)
+            }
+            if (!updated) {
+                toast.error(`Unable to record the ${pendingDecision.toLowerCase()} decision.`)
+                return
+            }
+            setRequest(updated)
+            setPendingDecision('')
+            if (apiMode && pendingDecision === 'Approved' && updated.status === 'Pending') {
+                toast.success('Approved at your level. The request now waits for the next approver.')
+            } else {
+                toast.success(`Leave request ${pendingDecision.toLowerCase()}.`)
+            }
+        } catch (error) {
+            toast.error(error?.message || 'The decision was not saved.')
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    if (loading) {
+        return (
+            <section className='space-y-5'>
+                <p className='text-sm text-[var(--erp-muted)]'>Loading leave request…</p>
+            </section>
+        )
     }
 
     if (!request) {
@@ -63,12 +126,15 @@ export default function ViewReceivedLeaveRequestPage({ roleKey: roleKeyProp }) {
     }
 
     const workflowState = getWorkflowState(request.status)
+    const nextOwner = request.status === 'Pending'
+        ? (approverLabel(request.approverRole) || request.requestedTo || 'Next approver')
+        : null
     const timelineEvents = buildWorkflowEvents({
         status: request.status,
         submittedLabel: 'Leave request submitted',
         submittedBy: request.requestedBy,
         submittedAt: request.appliedDate,
-        owner: request.requestedTo,
+        owner: nextOwner || request.requestedTo,
         remarks: request.approverRemarks,
         decisionAt: request.decisionAt,
     })
@@ -79,7 +145,13 @@ export default function ViewReceivedLeaveRequestPage({ roleKey: roleKeyProp }) {
                 title={request.leaveRequestId}
                 description={`${request.requestedBy} · ${request.role}${request.department ? ` · ${request.department}` : ''}`}
                 status={workflowState.key}
-                context={request.status === 'Pending' ? 'Awaiting your decision' : `Decision recorded: ${request.status}`}
+                context={
+                    awaitingMe
+                        ? 'Awaiting your decision'
+                        : request.status === 'Pending'
+                            ? `Waiting for ${nextOwner}`
+                            : `Decision recorded: ${request.status}`
+                }
                 actions={(
                     <button type='button' onClick={() => navigate(routes.receivedList)} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm font-semibold text-[var(--erp-ink)]'>
                         <ArrowLeft aria-hidden='true' size={17} /> Back to approvals
@@ -88,15 +160,17 @@ export default function ViewReceivedLeaveRequestPage({ roleKey: roleKeyProp }) {
             />
 
             <IntegrationNotice
-                state='demo'
-                title='Browser-stored approval'
-                description='Decisions are saved locally for this prototype. Staff notifications and the production leave API are not connected.'
+                state={apiMode ? 'connected' : 'demo'}
+                title={apiMode ? 'Leave decisions are saved on the server' : 'Browser-stored approval'}
+                description={apiMode
+                    ? 'Department head approval comes first; HR must still approve before the request is final. Refresh keeps the same status.'
+                    : 'Decisions are saved locally for this prototype. Staff notifications and the production leave API are not connected.'}
             />
 
             <WorkflowContextBar
-                owner={request.requestedTo}
+                owner={nextOwner || request.requestedTo}
                 due={`${request.fromDate} to ${request.toDate}`}
-                nextAction={request.status === 'Pending' ? 'Review details and record a decision' : 'Decision complete'}
+                nextAction={awaitingMe ? 'Review details and record a decision' : (request.status === 'Pending' ? `Waiting for ${nextOwner}` : 'Decision complete')}
             />
 
             <div className='grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(20rem,0.6fr)]'>
@@ -115,7 +189,7 @@ export default function ViewReceivedLeaveRequestPage({ roleKey: roleKeyProp }) {
                         </dl>
                     </Surface>
 
-                    {request.status === 'Pending' ? (
+                    {awaitingMe ? (
                         <Surface title={decisionTitle} description='Add context for the requester, then review the confirmation before recording your decision.' contentClassName='p-4 sm:p-5'>
                             <FormField id='approver-remarks' label='Decision remarks' hint='Remarks are shown to the requester and should explain the decision.'>
                                 <textarea
@@ -127,8 +201,8 @@ export default function ViewReceivedLeaveRequestPage({ roleKey: roleKeyProp }) {
                                 />
                             </FormField>
                             <div className='mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
-                                <button type='button' onClick={() => setPendingDecision('Rejected')} className='min-h-10 rounded-lg border border-[var(--erp-red)] px-4 text-sm font-semibold text-[var(--erp-red)]'>Reject request</button>
-                                <button type='button' onClick={() => setPendingDecision('Approved')} className='min-h-10 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'>Approve request</button>
+                                <button type='button' disabled={saving} onClick={() => setPendingDecision('Rejected')} className='min-h-10 rounded-lg border border-[var(--erp-red)] px-4 text-sm font-semibold text-[var(--erp-red)] disabled:opacity-60'>Reject request</button>
+                                <button type='button' disabled={saving} onClick={() => setPendingDecision('Approved')} className='min-h-10 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white disabled:opacity-60'>Approve request</button>
                             </div>
                         </Surface>
                     ) : request.approverRemarks ? (
@@ -141,30 +215,26 @@ export default function ViewReceivedLeaveRequestPage({ roleKey: roleKeyProp }) {
                 <WorkflowTimeline events={timelineEvents} description='Only timestamps present in the stored request are shown.' />
             </div>
 
-            {workflowState.terminal && (
-                <IntegrationNotice
-                    state='disconnected'
-                    title='Reopen and complaint routing not connected'
-                    description='A production service must enforce who can reopen a decision, capture the reason and notify the next owner.'
-                />
-            )}
-
             <ConfirmAction
                 open={Boolean(pendingDecision)}
-                onClose={() => setPendingDecision('')}
+                onClose={() => !saving && setPendingDecision('')}
                 onConfirm={commitDecision}
+                busy={saving}
                 title={`${pendingDecision || 'Record'} leave request?`}
-                description='This changes the request state for everyone using this browser demo.'
+                description={apiMode
+                    ? 'This decision is written on the server and visible after refresh for every role in the approval chain.'
+                    : 'This changes the request state for everyone using this browser demo.'}
                 confirmLabel={pendingDecision === 'Approved' ? 'Approve request' : 'Reject request'}
                 tone={pendingDecision === 'Rejected' ? 'danger' : 'primary'}
             >
                 <p>
                     {pendingDecision === 'Approved'
-                        ? 'The request will be marked approved. Confirm that coverage and dates have been checked.'
+                        ? (apiMode
+                            ? 'Your approval is recorded. If another approver (such as HR) is still required, the request stays Pending until they decide.'
+                            : 'The request will be marked approved. Confirm that coverage and dates have been checked.')
                         : 'The request will be marked rejected. Add a clear remark so the requester understands the decision.'}
                 </p>
             </ConfirmAction>
         </section>
     )
 }
-

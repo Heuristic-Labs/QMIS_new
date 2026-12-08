@@ -388,6 +388,9 @@ export const updateCreatedUser = (staffCode, payload) => {
 }
 
 export const deleteCreatedUser = (id) => {
+    if (canUseAdminUsersApi()) {
+        return { success: false, message: 'Server users cannot be deleted from the browser store.' }
+    }
     const records = loadUsers().filter((user) => user.id !== id)
     saveUsers(records)
     updateAssignmentStudentCounts(getStudentCountForClassSection)

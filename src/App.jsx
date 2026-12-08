@@ -38,6 +38,7 @@ const AppShell = lazy(() => import("./Layout/AppShell"));
 const MyProfilePage = lazy(() => import("./Pages/Common/Profile/MyProfilePage"));
 const EnterpriseSettingsPage = lazy(() => import("./Pages/Common/Settings/EnterpriseSettingsPage"));
 const ApprovalCenterPage = lazy(() => import("./Pages/Common/Approvals/ApprovalCenterPage"));
+const ViewCampusApprovalPage = lazy(() => import("./Common/approvals/ViewCampusApprovalPage"));
 const ChangePassword = lazy(() => import("./Pages/Authentication/ChangePassword"));
 const HostelManagementWorkspace = lazy(() => import("./Common/Hostel/HostelManagementWorkspace"));
 
@@ -103,11 +104,15 @@ const AppContent = () => {
     );
   }
 
-  if (pathname === '/approvals') {
+  if (pathname === '/approvals' || pathname.startsWith('/approvals/view/')) {
     return (
       <Suspense fallback={<div className="p-8 text-center text-xs text-slate-400">Loading approval center...</div>}>
         <AppShell roleKey={role} showBreadcrumb={true}>
-          <ApprovalCenterPage />
+          {pathname === '/approvals' ? (
+            <ApprovalCenterPage />
+          ) : (
+            <ViewCampusApprovalPage listPath="/approvals" roleLabel="Approver" />
+          )}
         </AppShell>
       </Suspense>
     );

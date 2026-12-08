@@ -13,6 +13,11 @@ import {
     getAvailableStudents,
     STUDENT_GATE_PASS_STATUSES
 } from '../../../Common/GatePassSecurity/gatePassSecurityData'
+import {
+    getAllEnrolledStudents,
+    hydrateEnrolledStudentsFromApi,
+} from '../../../Common/StudentDatabase/enrolledStudentsData'
+import { isApiStudentsEnabled } from '../../../services/apiClient'
 
 export const STATUS_OPTIONS = [
     'Pending Approval',
@@ -104,21 +109,55 @@ export const parseOutTimeForInput = (value) => {
     return `${String(hours).padStart(2, '0')}:${minutes}`
 }
 
+/** Prefer campus enrolled roster (API when auth is on); fall back to gate-pass demo directory offline. */
+const enrolledRosterForGatePass = () => {
+    const enrolled = getAllEnrolledStudents()
+    if (enrolled.length > 0 || isApiStudentsEnabled()) {
+        return enrolled.map((student) => {
+            const admissionNumber = String(student.admissionNumber || '').trim()
+            const id = String(student.id || '').trim()
+            const displayId = admissionNumber || id
+            return {
+                studentId: id || displayId,
+                admissionNumber,
+                studentName: student.name || [student.firstName, student.lastName].filter(Boolean).join(' ') || 'Student',
+                classSection: student.classSection || [student.className, student.section].filter(Boolean).join('-'),
+                gender: student.gender || '',
+                mobileNumber: student.mobileNumber || '',
+                city: student.city || '',
+                parentName: '',
+                parentPhone: '',
+            }
+        })
+    }
+    return getAvailableStudents()
+}
+
+export const hydrateGatePassStudentsFromApi = () => hydrateEnrolledStudentsFromApi()
+
 export const getEnrolledStudentSelectOptions = () => {
-    const list = getAvailableStudents()
-    return list.map((s) => ({
-        value: s.studentId,
-        label: `${s.studentId} — ${s.studentName} (${s.classSection})`
-    }))
+    const list = enrolledRosterForGatePass()
+    return list.map((s) => {
+        const labelId = s.admissionNumber || s.studentId
+        return {
+            value: s.studentId,
+            label: `${labelId} — ${s.studentName} (${s.classSection || '—'})`,
+        }
+    })
 }
 
 export const mapStudentForGatePass = (studentId) => {
-    const list = getAvailableStudents()
-    const student = list.find((s) => s.studentId === studentId)
+    const list = enrolledRosterForGatePass()
+    const key = String(studentId || '').trim()
+    const student = list.find((s) =>
+        String(s.studentId || '') === key
+        || String(s.admissionNumber || '') === key,
+    )
     if (!student) return null
 
     return {
         studentId: student.studentId,
+        admissionNumber: student.admissionNumber || '',
         studentName: student.studentName,
         classSection: student.classSection,
         department: student.department || 'Academics - Secondary',
@@ -127,7 +166,7 @@ export const mapStudentForGatePass = (studentId) => {
         city: student.city,
         parentGuardianInfo: `${student.parentName || 'Parent'} (${student.parentPhone || student.mobileNumber})`,
         accompanyingPerson: student.parentName || 'Parent / Guardian',
-        profileImage: ''
+        profileImage: '',
     }
 }
 

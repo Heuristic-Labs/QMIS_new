@@ -167,11 +167,11 @@ const isVisibleToRole = (announcement, roleKey) => {
 }
 
 // With a backend session announcements (and replies/acknowledgements) live on the server. What it returned is
-// held in memory only, never written to the browser's storage. The HR portal keeps its own store.
+// held in memory only, never written to the browser's storage. Offline/demo roles (including HR) keep a local store.
 let apiAnnouncements = []
 
 /** True when this role's announcements come from the server. */
-export const usesAnnouncementsApi = (roleKey) => roleKey !== HR_ROLE && canUseAnnouncementsApi()
+export const usesAnnouncementsApi = (_roleKey) => canUseAnnouncementsApi()
 
 const mapApiAnnouncement = (row) => ({
     id: row.id,

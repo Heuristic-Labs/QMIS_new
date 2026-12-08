@@ -45,6 +45,7 @@ export const finalStatusBadgeColor = {
 
 export const DEFAULT_HOSTEL_GATE_PASS_FORM = {
     studentId: '',
+    admissionNumber: '',
     studentName: '',
     classSection: '',
     gender: '',
@@ -121,6 +122,7 @@ const buildRecordPayload = (payload, existing = null) => {
         success: true,
         data: {
             studentId,
+            admissionNumber: String(payload.admissionNumber || existing?.admissionNumber || '').trim(),
             studentName: payload.studentName || '',
             classSection: payload.classSection || '',
             gender: payload.gender || '',
@@ -167,6 +169,9 @@ export const isHostelOutingApproved = (record) => getHostelApprovalStatus(record
 
 /** Hostel outing passes for the signed-in parent's own children (server-filtered). */
 export const fetchParentHostelGatePasses = async () => {
+    if (!frontOfficeApiOn()) {
+        throw new Error('Front Office API is off. Sign in to load hostel outing requests.')
+    }
     const rows = await listParentHostelGatePassesApi()
     return Array.isArray(rows) ? rows : []
 }
@@ -299,6 +304,7 @@ export const filterHostelGatePasses = (records, { search = '', status = '' } = {
 export const toHostelGatePassFormState = (record) => ({
     ...DEFAULT_HOSTEL_GATE_PASS_FORM,
     studentId: record?.studentId || '',
+    admissionNumber: record?.admissionNumber || '',
     studentName: record?.studentName || '',
     classSection: record?.classSection || '',
     gender: record?.gender || '',

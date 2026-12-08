@@ -213,7 +213,7 @@ export default function CampusApprovalsInbox({
                                                 >
                                                     View / Decide
                                                 </NavLink>
-                                                {request.rawStatus === 'pending' && (
+                                                {String(request.rawStatus || '').toLowerCase() === 'pending' && (
                                                     <>
                                                         <button
                                                             type="button"

@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import HostelGatePassForm from './Components/HostelGatePassForm'
+import { frontOfficeApiOn } from '../frontOfficeStore'
 import {
     getHostelGatePassById,
+    hydrateHostelGatePassesFromApi,
     toHostelGatePassFormState,
     updateHostelGatePass,
     validateHostelGatePassForm,
@@ -15,23 +17,56 @@ const EditHostelGatePass = () => {
     const [formData, setFormData] = useState(null)
     const [errors, setErrors] = useState({})
     const [notFound, setNotFound] = useState(false)
+    const [saving, setSaving] = useState(false)
+    const [loading, setLoading] = useState(() => frontOfficeApiOn())
 
     useEffect(() => {
-        const record = getHostelGatePassById(id)
-        if (!record) {
-            setNotFound(true)
-            return
+        let cancelled = false
+        const apply = () => {
+            const record = getHostelGatePassById(id)
+            if (!record) {
+                setNotFound(true)
+                setFormData(null)
+                return
+            }
+            setNotFound(false)
+            setFormData(toHostelGatePassFormState(record))
         }
-        setNotFound(false)
-        setFormData(toHostelGatePassFormState(record))
+
+        if (!frontOfficeApiOn()) {
+            apply()
+            setLoading(false)
+            return undefined
+        }
+
+        setLoading(true)
+        hydrateHostelGatePassesFromApi()
+            .then(() => {
+                if (!cancelled) apply()
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setNotFound(true)
+                    setFormData(null)
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
+
+        return () => {
+            cancelled = true
+        }
     }, [id])
 
-    const handleSave = () => {
+    const handleSave = async () => {
         const validationErrors = validateHostelGatePassForm(formData)
         setErrors(validationErrors)
-        if (Object.keys(validationErrors).length > 0) return
+        if (Object.keys(validationErrors).length > 0 || saving) return
 
-        const result = updateHostelGatePass(id, formData)
+        setSaving(true)
+        const result = await updateHostelGatePass(id, formData)
+        setSaving(false)
         if (!result.success) {
             toast.error(result.message)
             return
@@ -39,6 +74,14 @@ const EditHostelGatePass = () => {
 
         toast.success('Hostel gate pass updated successfully.')
         navigate('/front-office/hostel-gate-pass-list')
+    }
+
+    if (loading) {
+        return (
+            <section className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>
+                Loading hostel gate pass…
+            </section>
+        )
     }
 
     if (notFound) {
@@ -76,9 +119,10 @@ const EditHostelGatePass = () => {
                 <button
                     type='button'
                     onClick={handleSave}
-                    className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full'
+                    disabled={saving}
+                    className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full disabled:opacity-60'
                 >
-                    Update Gate Pass
+                    {saving ? 'Saving…' : 'Save Changes'}
                 </button>
             </div>
         </section>

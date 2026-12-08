@@ -1,11 +1,18 @@
 ﻿import React from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { canUseLeaveApi } from '../../../services/leaveApi'
 import LeaveRequestForm from './Components/LeaveRequestForm'
 import { getLeaveRequestById } from './leaveRequestData'
 
 const EditLeaveRequest = () => {
     const { id } = useParams()
     const navigate = useNavigate()
+
+    // Live leave API has create/decide only — edits are not supported.
+    if (canUseLeaveApi()) {
+        return <Navigate to={`/driver/leave-request/view/${id}`} replace />
+    }
+
     const record = getLeaveRequestById(id)
 
     if (!record) {

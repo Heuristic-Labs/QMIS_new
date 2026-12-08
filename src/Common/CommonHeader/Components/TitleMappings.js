@@ -970,6 +970,7 @@ const dynamicTitleMatchers = [
     { test: (p) => /^\/super-admin\/user-database\/employees\/view\/[^/]+$/.test(p), title: 'View Employee Details' },
     { test: (p) => /^\/super-admin\/gate-pass\/view\/[^/]+$/.test(p), title: 'View Gate Pass' },
     { test: (p) => /^\/super-admin\/activity-logs\/view\/[^/]+$/.test(p), title: 'View Activity Log' },
+    { test: (p) => /^\/approvals\/view\/[^/]+$/.test(p), title: 'View Approval Request' },
     { test: (p) => /^\/super-admin\/approvals\/view\/[^/]+$/.test(p), title: 'View Approval Request' },
     { test: (p) => /^\/super-admin\/user-creation\/view\/[^/]+$/.test(p), title: 'View Admin User' },
     { test: (p) => /^\/parent\/student-deliverables\/home-fun\/view\/[^/]+$/.test(p), title: 'View Assignment / Homework Details' },

@@ -103,10 +103,10 @@ const DirectorRoutes = () => {
             <Route path="/director/escalation-management" element={<EscalationList />} />
             <Route path="/director/escalation-management/add-escalation" element={<AddEscalation />} />
             <Route path="/director/escalation-management/view/:id" element={<ViewEscalation />} />
-            <Route path="/director/leave-request/my-requests" element={<AttendanceAndLeaveWorkspace defaultTab="my-leaves" />} />
+            <Route path="/director/leave-request/my-requests" element={<MyLeaveRequests />} />
             <Route path="/director/leave-request/my-requests/add" element={<AddLeaveRequest />} />
             <Route path="/director/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />
-            <Route path="/director/leave-request/received" element={<AttendanceAndLeaveWorkspace defaultTab="received-leaves" />} />
+            <Route path="/director/leave-request/received" element={<ReceivedLeaveRequests />} />
             <Route path="/director/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
             <Route path="/director/lesson-plan-approval" element={<LessonPlanApproval />} />
             <Route path="/director/lesson-plan-approval/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />

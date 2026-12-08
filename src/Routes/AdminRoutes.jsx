@@ -231,10 +231,10 @@ const AdminRoutes = () => {
             {EnterpriseOperationsRoutes({ basePath: '/admin', role: 'admin' })}
 
             {/* Leave Request */}
-            <Route path='/admin/leave-request/my-requests' element={<AttendanceAndLeaveWorkspace defaultTab="my-leaves" />} />
+            <Route path='/admin/leave-request/my-requests' element={<MyLeaveRequests />} />
             <Route path='/admin/leave-request/my-requests/add' element={<AddLeaveRequest />} />
             <Route path='/admin/leave-request/my-requests/view/:id' element={<ViewMyLeaveRequest />} />
-            <Route path='/admin/leave-request/received' element={<AttendanceAndLeaveWorkspace defaultTab="received-leaves" />} />
+            <Route path='/admin/leave-request/received' element={<ReceivedLeaveRequests />} />
             <Route path='/admin/leave-request/received/view/:id' element={<ViewReceivedLeaveRequest />} />
 
             {/* Academic Calendar */}

@@ -251,8 +251,18 @@ const mapApiLeave = (item) => {
         hours: item.hours ?? null,
         appliedDate: isoToDmy(item.appliedDate),
         reason: item.reason,
-        requestedTo: API_ROLE_LABELS[item.requestedTo] || item.requestedTo,
-        approverRole: item.approverRole || chain[chain.length - 1] || null,
+        // Prefer the role currently awaited; backend requestedTo is always chain[0].
+        requestedTo:
+            (item.status === 'Pending' && item.approverRole
+                ? API_ROLE_LABELS[item.approverRole] || item.approverRole
+                : null)
+            || API_ROLE_LABELS[item.requestedTo]
+            || item.requestedTo
+            || '',
+        approverRole:
+            item.status === 'Pending'
+                ? (item.approverRole || chain[0] || null)
+                : (item.approverRole || null),
         reachedRoles: chain.slice(0, (item.currentLevel ?? 0) + 1),
         chain,
         status: item.status,
@@ -340,10 +350,12 @@ const roleReachedRequest = (request, role) => {
     if (want === ROLES.HR || want === ROLES.ADMIN || want === ROLES.SUPER_ADMIN) {
         return Boolean(request)
     }
-    if (Array.isArray(request.reachedRoles)) {
+    // Always include the role currently awaited — empty/partial chain metadata must not hide live rows.
+    if (resolveRoleKey(request.approverRole) === want) return true
+    if (Array.isArray(request.reachedRoles) && request.reachedRoles.length > 0) {
         return request.reachedRoles.map(resolveRoleKey).includes(want)
     }
-    return resolveRoleKey(request.approverRole) === want
+    return false
 }
 
 const readLegacyArray = (key) => {

@@ -88,10 +88,10 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/class/online-class/add" element={<AddOnlineClass />} />
             <Route path="/coordinator/class/online-class/view/:id" element={<ViewOnlineClass />} />
             <Route path="/coordinator/class/leave-request" element={<Navigate to="/coordinator/leave-request/received" replace />} />
-            <Route path="/coordinator/leave-request/my-requests" element={<AttendanceAndLeaveWorkspace defaultTab="my-leaves" />} />
+            <Route path="/coordinator/leave-request/my-requests" element={<MyLeaveRequests />} />
             <Route path="/coordinator/leave-request/my-requests/add" element={<AddLeaveRequest />} />
             <Route path="/coordinator/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />
-            <Route path="/coordinator/leave-request/received" element={<AttendanceAndLeaveWorkspace defaultTab="received-leaves" />} />
+            <Route path="/coordinator/leave-request/received" element={<ReceivedLeaveRequests />} />
             <Route path="/coordinator/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
             <Route path="/coordinator/student-deliverables/home-fun" element={<HomeFun />} />
             <Route path="/coordinator/student-deliverables/home-fun/add" element={<AddHomeFun />} />

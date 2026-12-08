@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { canUseLeaveApi } from '../../services/leaveApi'
 import FeedbackState from '../ui/FeedbackState'
 import IntegrationNotice from '../ui/IntegrationNotice'
 import PageHeader from '../ui/PageHeader'
@@ -9,7 +11,7 @@ import Surface from '../ui/Surface'
 import WorkflowContextBar from '../ui/WorkflowContextBar'
 import WorkflowTimeline from '../ui/WorkflowTimeline'
 import { buildWorkflowEvents, getWorkflowState } from '../ui/workflow'
-import { canSubmitterAccessRequest, getLeaveRequestById } from './leaveRequestData'
+import { canSubmitterAccessRequest, getLeaveRequestById, hydrateLeaveRequestsFromApi } from './leaveRequestData'
 import { getLeaveRoutes, resolveRoleKey } from './leaveRequestConfigs'
 
 const Field = ({ label, value }) => (
@@ -31,10 +33,38 @@ export default function ViewMyLeaveRequestPage({ roleKey: roleKeyProp }) {
     const { role: authRole } = useAuth()
     const roleKey = resolveRoleKey(authRole || roleKeyProp)
     const routes = getLeaveRoutes(roleKey)
-    const request = getLeaveRequestById(id)
-    const isOwnRequest = canSubmitterAccessRequest(request, roleKey)
+    const apiMode = canUseLeaveApi()
+    const [request, setRequest] = useState(null)
+    const [loading, setLoading] = useState(true)
 
-    if (!request || !isOwnRequest) {
+    useEffect(() => {
+        let ignore = false
+        const load = async () => {
+            setLoading(true)
+            if (apiMode) {
+                await hydrateLeaveRequestsFromApi()
+            }
+            if (ignore) return
+            const item = getLeaveRequestById(id)
+            const allowed = canSubmitterAccessRequest(item, roleKey) ? item : null
+            setRequest(allowed)
+            setLoading(false)
+        }
+        load()
+        return () => {
+            ignore = true
+        }
+    }, [apiMode, id, roleKey])
+
+    if (loading) {
+        return (
+            <section className='space-y-5'>
+                <p className='text-sm text-[var(--erp-muted)]'>Loading leave request…</p>
+            </section>
+        )
+    }
+
+    if (!request) {
         return (
             <section className='space-y-5'>
                 <button type='button' onClick={() => navigate(routes.myList)} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm font-semibold text-[var(--erp-ink)]'>
@@ -71,9 +101,11 @@ export default function ViewMyLeaveRequestPage({ roleKey: roleKeyProp }) {
             />
 
             <IntegrationNotice
-                state='demo'
-                title='Browser-stored leave workflow'
-                description='This decision trail is saved only in this browser. Notification delivery and the production leave API are not connected.'
+                state={apiMode ? 'connected' : 'demo'}
+                title={apiMode ? 'Leave status is loaded from the server' : 'Browser-stored leave workflow'}
+                description={apiMode
+                    ? 'This trail matches the live approval chain. Refresh keeps the same decision state.'
+                    : 'This decision trail is saved only in this browser. Notification delivery and the production leave API are not connected.'}
             />
 
             <WorkflowContextBar
@@ -108,4 +140,3 @@ export default function ViewMyLeaveRequestPage({ roleKey: roleKeyProp }) {
         </section>
     )
 }
-

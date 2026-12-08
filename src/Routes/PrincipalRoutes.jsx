@@ -49,11 +49,13 @@ import PrincipalMarkEntryReview from '../Pages/Principal/MarkEntryApproval/Princ
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import LiveAcademicAnalyticsPage from '../Common/Academic/LiveAcademicAnalyticsPage'
 import PrincipalMarkEntry from '../Pages/Principal/MarkEntryApproval/PrincipalMarkEntry'
+import HostelGatePassApprovals from '../Pages/Principal/GatePass/HostelGatePassApprovals'
 
 const PrincipalRoutes = () => {
     return (
         <ReactRoutes>
             <Route path="/principal/dashboard" element={<Dashboard />} />
+            <Route path="/principal/gate-pass/hostel-approvals" element={<HostelGatePassApprovals />} />
             <Route path="/principal/activities" element={<CentralActivitiesWorkspace defaultCategory="all" roleKey="principal" />} />
             <Route path="/principal/attendance" element={<Navigate to="/principal/attendance/my-attendance" replace />} />
             <Route path="/principal/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
@@ -119,10 +121,10 @@ const PrincipalRoutes = () => {
             <Route path="/principal/escalation-management" element={<EscalationList />} />
             <Route path="/principal/escalation-management/add-escalation" element={<AddEscalation />} />
             <Route path="/principal/escalation-management/view/:id" element={<ViewEscalation />} />
-            <Route path="/principal/leave-request/my-requests" element={<AttendanceAndLeaveWorkspace defaultTab="my-leaves" />} />
+            <Route path="/principal/leave-request/my-requests" element={<MyLeaveRequests />} />
             <Route path="/principal/leave-request/my-requests/add" element={<AddLeaveRequest />} />
             <Route path="/principal/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />
-            <Route path="/principal/leave-request/received" element={<AttendanceAndLeaveWorkspace defaultTab="received-leaves" />} />
+            <Route path="/principal/leave-request/received" element={<ReceivedLeaveRequests />} />
             <Route path="/principal/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
             <Route path="/principal/class/extra-class" element={<ExtraClass canCreate listPath="/principal/class/extra-class" addPath="/principal/class/extra-class/add" />} />
             <Route path="/principal/class/extra-class/add" element={<AddExtraClass listPath="/principal/class/extra-class" />} />

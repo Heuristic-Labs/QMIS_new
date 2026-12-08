@@ -72,7 +72,7 @@ const SuperAdminRoutes = () => {
 
             {TaskManagementRoutes({ basePath: '/super-admin' })}
 
-            <Route path="/super-admin/leave-request/received" element={<AttendanceAndLeaveWorkspace defaultTab="received-leaves" />} />
+            <Route path="/super-admin/leave-request/received" element={<ReceivedLeaveRequests />} />
             <Route path="/super-admin/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
 
             <Route path="/super-admin/approvals" element={<ApprovalsList />} />

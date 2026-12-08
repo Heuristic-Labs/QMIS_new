@@ -37,10 +37,10 @@ const GateKeeperManagerRoutes = () => {
             <Route path="/gatekeeper-manager/assign-duty-list" element={<AssignDutyList />} />
             <Route path="/gatekeeper-manager/assign-duty" element={<AssignDuty />} />
             <Route path="/gatekeeper-manager/leave-request" element={<Navigate to="/gatekeeper-manager/leave-request/my-requests" replace />} />
-            <Route path="/gatekeeper-manager/leave-request/my-requests" element={<AttendanceAndLeaveWorkspace defaultTab="my-leaves" />} />
+            <Route path="/gatekeeper-manager/leave-request/my-requests" element={<MyLeaveRequests />} />
             <Route path="/gatekeeper-manager/leave-request/my-requests/add" element={<AddLeaveRequest />} />
             <Route path="/gatekeeper-manager/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />
-            <Route path="/gatekeeper-manager/leave-request/received" element={<AttendanceAndLeaveWorkspace defaultTab="received-leaves" />} />
+            <Route path="/gatekeeper-manager/leave-request/received" element={<ReceivedLeaveRequests />} />
             <Route path="/gatekeeper-manager/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
             <Route path="/gatekeeper-manager/leave-approval-list" element={<Navigate to="/gatekeeper-manager/leave-request/received" replace />} />
             <Route path="/gatekeeper-manager/leave-approval-list/view/:id" element={<LegacyLeaveApprovalViewRedirect />} />

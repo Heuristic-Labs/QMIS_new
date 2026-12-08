@@ -17,6 +17,7 @@ const ParentRoutes = () => (
     <ReactRoutes>
         <Route path={PARENT_SELECT_CHILD_ROUTE} element={<ChildSelection />} />
         <Route path='/parent/hostel/outing-approvals' element={<HostelOutingApprovals />} />
+        <Route path='hostel/outing-approvals' element={<HostelOutingApprovals />} />
         <Route
             path="*"
             element={(

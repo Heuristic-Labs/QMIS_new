@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Select from 'react-select'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
@@ -7,6 +7,7 @@ import {
     formatGatePassDate,
     parseGatePassDate,
     parseOutTimeForInput,
+    hydrateGatePassStudentsFromApi,
 } from '../../GatePass/gatePassData'
 import {
     FINAL_STATUSES,
@@ -15,6 +16,7 @@ import {
     getEnrolledStudentSelectOptions,
     mapStudentForGatePass,
 } from '../hostelGatePassData'
+import { isApiStudentsEnabled } from '../../../../services/apiClient'
 
 const inputClass =
     'text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full bg-white'
@@ -51,7 +53,28 @@ const selectStyles = {
 }
 
 const HostelGatePassForm = ({ formData, onChange, errors = {} }) => {
-    const studentOptions = useMemo(() => getEnrolledStudentSelectOptions(), [])
+    const [studentOptions, setStudentOptions] = useState(() => getEnrolledStudentSelectOptions())
+    const [loadingStudents, setLoadingStudents] = useState(() => isApiStudentsEnabled())
+
+    useEffect(() => {
+        let cancelled = false
+        if (!isApiStudentsEnabled()) {
+            setStudentOptions(getEnrolledStudentSelectOptions())
+            setLoadingStudents(false)
+            return undefined
+        }
+        setLoadingStudents(true)
+        hydrateGatePassStudentsFromApi()
+            .then(() => {
+                if (!cancelled) setStudentOptions(getEnrolledStudentSelectOptions())
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingStudents(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     const selectedStudent = useMemo(
         () => studentOptions.find((option) => option.value === formData.studentId) ?? null,
@@ -77,6 +100,7 @@ const HostelGatePassForm = ({ formData, onChange, errors = {} }) => {
             onChange({
                 ...formData,
                 studentId: '',
+                admissionNumber: '',
                 studentName: '',
                 classSection: '',
                 gender: '',
@@ -112,13 +136,20 @@ const HostelGatePassForm = ({ formData, onChange, errors = {} }) => {
                     onChange={handleStudentChange}
                     isClearable
                     isSearchable
-                    placeholder={studentOptions.length ? 'Search student ID or name...' : 'No enrolled students found'}
+                    isLoading={loadingStudents}
+                    placeholder={
+                        loadingStudents
+                            ? 'Loading enrolled students…'
+                            : studentOptions.length
+                                ? 'Search student ID or name...'
+                                : 'No enrolled students found'
+                    }
                     noOptionsMessage={() => 'No matching students'}
                     styles={selectStyles}
                     classNamePrefix='hostel-gate-pass-select'
                 />
                 {errors.studentId && <p className='text-xs text-[#FF0000]'>{errors.studentId}</p>}
-                {studentOptions.length === 0 && (
+                {!loadingStudents && studentOptions.length === 0 && (
                     <p className='text-xs text-[#667085]'>
                         Enroll students from the Admission List before creating a gate pass.
                     </p>

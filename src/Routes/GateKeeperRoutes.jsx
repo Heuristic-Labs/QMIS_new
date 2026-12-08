@@ -2,6 +2,9 @@ import React from 'react'
 import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
+import MyLeaveRequests from '../Pages/Gatekeeper/LeaveRequest/MyLeaveRequests'
+import AddLeaveRequest from '../Pages/Gatekeeper/LeaveRequest/AddLeaveRequest'
+import ViewMyLeaveRequest from '../Pages/Gatekeeper/LeaveRequest/ViewMyLeaveRequest'
 import GatePassSecurityWorkspace from '../Common/GatePassSecurity/GatePassSecurityWorkspace'
 import VisitorsWorkspace from '../Common/Visitors/VisitorsWorkspace'
 import Dashboard from '../Pages/Gatekeeper/Dashboard/Dashboard'
@@ -46,7 +49,9 @@ const GateKeeperRoutes = () => {
             <Route path="/gate-keeper/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             <Route path="/gate-keeper/attendance/my-attendance" element={<AttendanceAndLeaveWorkspace defaultTab="records" />} />
             <Route path="/gate-keeper/leave-request" element={<Navigate to="/gate-keeper/leave-request/my-requests" replace />} />
-            <Route path="/gate-keeper/leave-request/my-requests" element={<AttendanceAndLeaveWorkspace defaultTab="my-leaves" />} />
+            <Route path="/gate-keeper/leave-request/my-requests" element={<MyLeaveRequests />} />
+            <Route path="/gate-keeper/leave-request/my-requests/add" element={<AddLeaveRequest />} />
+            <Route path="/gate-keeper/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />
             <Route path="/gate-keeper/academic-calendar" element={<AcademicCalendar />} />
             <Route path="/gate-keeper/notifications" element={<Notifications />} />
 

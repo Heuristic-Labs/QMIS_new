@@ -13,6 +13,11 @@ import EscalationListPage from '../Common/EscalationManagement/EscalationListPag
 import AddEscalationPage from '../Common/EscalationManagement/AddEscalationPage'
 import ViewEscalationPage from '../Common/EscalationManagement/ViewEscalationPage'
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
+import AddLeaveRequestForm from '../Common/LeaveRequest/AddLeaveRequestForm'
+import MyLeaveRequestsList from '../Common/LeaveRequest/MyLeaveRequestsList'
+import ReceivedLeaveRequestsList from '../Common/LeaveRequest/ReceivedLeaveRequestsList'
+import ViewMyLeaveRequestPage from '../Common/LeaveRequest/ViewMyLeaveRequestPage'
+import ViewReceivedLeaveRequestPage from '../Common/LeaveRequest/ViewReceivedLeaveRequestPage'
 import StaffRelievingWorkspace from '../Common/Relieving/StaffRelievingWorkspace'
 import UniversalReportsAnalyticsWorkspace from '../Common/ReportsAnalytics/UniversalReportsAnalyticsWorkspace'
 import HostelManagementWorkspace from '../Common/Hostel/HostelManagementWorkspace'
@@ -98,18 +103,18 @@ export const EnterpriseOperationsRoutes = ({ basePath, role = null }) => (
         <Route path={`${basePath}/escalations`} element={<EscalationListPage roleKey={role} />} />
 
         {/* 10. Universal Leave & Attendance (My Leaves & Received Leaves) */}
-        <Route path={`${basePath}/leave-request`} element={<AttendanceAndLeaveWorkspace defaultTab='my-leave' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/my-leaves`} element={<AttendanceAndLeaveWorkspace defaultTab='my-leave' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/my-requests`} element={<AttendanceAndLeaveWorkspace defaultTab='my-leave' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/my-requests/add`} element={<AttendanceAndLeaveWorkspace defaultTab='my-leave' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/my-requests/view`} element={<AttendanceAndLeaveWorkspace defaultTab='my-leave' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/my-requests/view/:id`} element={<AttendanceAndLeaveWorkspace defaultTab='my-leave' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/received-leaves`} element={<AttendanceAndLeaveWorkspace defaultTab='leave-management' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/received`} element={<AttendanceAndLeaveWorkspace defaultTab='leave-management' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/received/view`} element={<AttendanceAndLeaveWorkspace defaultTab='leave-management' roleOverride={role} />} />
-        <Route path={`${basePath}/leave-request/received/view/:id`} element={<AttendanceAndLeaveWorkspace defaultTab='leave-management' roleOverride={role} />} />
-        <Route path={`${basePath}/request-leave`} element={<AttendanceAndLeaveWorkspace defaultTab='my-leave' roleOverride={role} />} />
-        <Route path={`${basePath}/apply-leave`} element={<AttendanceAndLeaveWorkspace defaultTab='my-leave' roleOverride={role} />} />
+        <Route path={`${basePath}/leave-request`} element={<Navigate to={`${basePath}/leave-request/my-requests`} replace />} />
+        <Route path={`${basePath}/leave-request/my-leaves`} element={<MyLeaveRequestsList roleKey={role} />} />
+        <Route path={`${basePath}/leave-request/my-requests`} element={<MyLeaveRequestsList roleKey={role} />} />
+        <Route path={`${basePath}/leave-request/my-requests/add`} element={<AddLeaveRequestForm roleKey={role} />} />
+        <Route path={`${basePath}/leave-request/my-requests/view`} element={<Navigate to={`${basePath}/leave-request/my-requests`} replace />} />
+        <Route path={`${basePath}/leave-request/my-requests/view/:id`} element={<ViewMyLeaveRequestPage roleKey={role} />} />
+        <Route path={`${basePath}/leave-request/received-leaves`} element={<ReceivedLeaveRequestsList roleKey={role} />} />
+        <Route path={`${basePath}/leave-request/received`} element={<ReceivedLeaveRequestsList roleKey={role} />} />
+        <Route path={`${basePath}/leave-request/received/view`} element={<Navigate to={`${basePath}/leave-request/received`} replace />} />
+        <Route path={`${basePath}/leave-request/received/view/:id`} element={<ViewReceivedLeaveRequestPage roleKey={role} />} />
+        <Route path={`${basePath}/request-leave`} element={<AddLeaveRequestForm roleKey={role} />} />
+        <Route path={`${basePath}/apply-leave`} element={<AddLeaveRequestForm roleKey={role} />} />
         <Route path={`${basePath}/my-attendance`} element={<AttendanceAndLeaveWorkspace defaultTab='my-attendance' roleOverride={role} />} />
         <Route path={`${basePath}/staff-attendance`} element={<AttendanceAndLeaveWorkspace defaultTab='attendance' roleOverride={role} />} />
 

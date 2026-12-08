@@ -291,8 +291,10 @@ export const APPROVER_DECISION_TITLES = {
 
 export const resolveRoleKey = (roleKey) => {
     if (!roleKey) return null
-    if (roleKey === 'vandriver') return ROLES.DRIVER
-    return roleKey
+    const normalized = String(roleKey).trim().toLowerCase().replace(/[-_\s]/g, '')
+    if (normalized === 'vandriver') return ROLES.DRIVER
+    if (normalized === 'frontoffice' || normalized === 'pro') return 'prm'
+    return normalized
 }
 
 export const getLeaveRoutes = (roleKey) => {

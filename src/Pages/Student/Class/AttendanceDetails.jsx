@@ -8,6 +8,8 @@ import { NavLink } from 'react-router-dom'
 import { useActiveStudent } from '../../../context/ActiveStudentContext'
 import { isApiAttendanceEnabled } from '../../../services/apiClient'
 import { studentAttendanceCalendarApi } from '../../../services/attendanceApi'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
+import PlacementAwaitingNotice, { isStudentPlaced } from './Components/PlacementAwaitingNotice'
 import { isStudentRecordId, recentAttendanceDays, splitAttendanceCalendar, summarizeAttendanceMonth } from './studentAttendanceMonth'
 
 const recentStatusStyles = {
@@ -20,8 +22,9 @@ const recentStatusStyles = {
 }
 
 const AttendanceDetails = () => {
-    const { routePrefix, activeStudentId } = useActiveStudent()
+    const { routePrefix, activeStudentId, activeStudent } = useActiveStudent()
     const apiMode = isApiAttendanceEnabled()
+    const placed = isStudentPlaced(activeStudent)
     const [selectMonth, setSelectMonth] = useState(new Date())
     const [dayMap, setDayMap] = useState({})
     const [sessions, setSessions] = useState({})
@@ -101,8 +104,23 @@ const AttendanceDetails = () => {
         }],
     }), [percentage])
 
+    if (activeStudent?.placementStatus !== undefined && !placed) {
+        return (
+            <section className='space-y-4'>
+                <PlacementAwaitingNotice studentName={activeStudent?.name} featureLabel='class attendance' />
+            </section>
+        )
+    }
+
     return (
         <section>
+            <IntegrationNotice
+                state={apiMode ? 'connected' : 'demo'}
+                title={apiMode ? 'Attendance loads from the school server' : 'Attendance API is off'}
+                description={apiMode
+                    ? 'This calendar is for the signed-in student (or the parent’s selected child) only. Empty months stay empty.'
+                    : 'Connect the campus API and sign in to see real present / absent marks.'}
+            />
 
             <div className='bg-white rounded-2xl shadow-md p-4 mt-2'>
                 <div className='grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end'>
@@ -133,10 +151,13 @@ const AttendanceDetails = () => {
                         </select>
                     </div>
 
-                    <button className='bg-[#515DEF] text-white flex items-center gap-x-2 justify-center uppercase text-sm px-6 py-3 border border-[#515DEF] rounded-lg hover:opacity-90 transition-all duration-200 cursor-pointer'>
+                    <NavLink
+                        to={`${routePrefix}/class/attendance-report`}
+                        className='bg-[#515DEF] text-white flex items-center gap-x-2 justify-center uppercase text-sm px-6 py-3 border border-[#515DEF] rounded-lg hover:opacity-90 transition-all duration-200 cursor-pointer'
+                    >
                         <Download className='w-4 h-4' />
-                        Download Report
-                    </button>
+                        Open Report
+                    </NavLink>
 
                     <button className='bg-[#515DEF] text-white uppercase text-sm px-6 py-3 border border-[#515DEF] rounded-lg hover:opacity-90 transition-all duration-200 cursor-pointer'>
                         Clear Filters
@@ -187,7 +208,11 @@ const AttendanceDetails = () => {
                             <div className='flex flex-col items-center gap-y-2'>
                                 <h3 className='text-lg font-bold text-[#2515B4]'>Attendance Percentage</h3>
                                 <span className='text-4xl font-bold text-[#2515B4]'>{apiMode && summary.percentage != null ? `${summary.percentage}%` : '—'}</span>
-                                <span className='text-sm font-medium text-[#008000]'>Good</span>
+                                <span className='text-sm font-medium text-[#667085]'>
+                                    {apiMode && summary.percentage != null
+                                        ? (summary.percentage >= 85 ? 'Good' : summary.percentage >= 75 ? 'Fair' : 'Needs attention')
+                                        : 'No working days yet'}
+                                </span>
                             </div>
                         </div>
                     </div>

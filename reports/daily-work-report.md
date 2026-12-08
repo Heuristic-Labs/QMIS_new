@@ -8,6 +8,55 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 8 December 2026 — #5 Hostel outing FO → parent approve (F4)
+
+- FO hostel create picker now hydrates `enrolledStudentsData` (real student UUID + admissionNumber) instead of gate-pass demo directory.
+- FO list/view/edit fail-closed on API: loading + errors, await save/delete, principal column defaults to Pending (not Approved).
+- Parent `/parent/hostel/outing-approvals` uses the richer API inbox, sidebar Hostel → Outing Approvals, fail-closed when FO API off.
+- Principal `/principal/gate-pass/hostel-approvals` routed + sidebar link for the alternate approval path.
+
+---
+
+## 8 December 2026 — #4 Global Approval Center → /approvals/inbox
+
+- Replaced demo `ApprovalCenterPage` (hardcoded store/PO/leave cards) with live `CampusApprovalsInbox` against `GET /approvals/inbox` and `POST /approvals/{id}/decide`.
+- Added `/approvals/view/:id` using `ViewCampusApprovalPage`.
+- Inbox approve/reject actions now treat API status case-insensitively (`pending`).
+
+---
+
+## 8 December 2026 — #3 Admin RBAC → API only
+
+- Admin Roles page no longer uses the browser permission checkbox matrix. It loads `GET /admin/roles` and `GET /admin/roles/{code}/permissions` (same server grants Super Admin / API auth use).
+- User Creation already used `/admin/users`; added connected notice, fail-closed empty list on API error, and blocked browser delete of server users (Inactive only).
+- Permission grant writes stay server-seeded (PATCH still 405 by design); User Creation remains the write path for staff logins.
+
+---
+
+## 8 December 2026 — #2 Student/parent attendance portal honesty
+
+- Attendance list/report already called `GET /attendance/students/{id}/calendar`; gaps were fake dashboard/profile **97.8%** KPIs and `AttendanceCalendar` inventing Present/Absent when no fetch was passed.
+- Added `useStudentAttendanceSummary` and wired Student/Parent dashboard + profile to the live month summary.
+- Calendar default fetch returns `{}` (never invents marks). List page shows connected notice, honest Good/Fair label, and placement gate.
+- UAT E2/E3 still need a linked student login for the marked child (`ADM-0002`); that remains an enroll/link gap, not a calendar UI gap.
+
+---
+
+## 8 December 2026 — Staff leave E2E (Teacher → Principal → HR)
+
+- Root cause of UAT F5/F6: teacher submit already had an API path, but Principal received list never hydrated from the server, and the decide page still wrote browser-only decisions (`updateLeaveRequestStatus`) with a demo notice.
+- Wired `ReceivedLeaveRequestsList` and `MyLeaveRequestsList` through `useLeaveRequests` (API hydrate on load).
+- Reworked `ViewReceivedLeaveRequestPage` to hydrate, call `decideLeaveRequestViaApi`, show decide actions only when the request is awaiting that role, and keep Pending until HR after Principal approve.
+- Pointed formal leave list routes at API pages (not AttendanceAndLeaveWorkspace) for Principal, Teacher, Coordinator, Admin, Director, Front Office, Gate Keeper Manager, Super Admin, Gate Keeper, and HR my/received.
+- `ViewMyLeaveRequestPage` now hydrates from the leave API and shows a connected notice when live.
+- Hardened `roleReachedRequest` so empty chain metadata cannot hide rows waiting on the current approver.
+- HR: `/hr/attendance-and-leave` opens on Leave Management; `/hr/leave-request/my-requests` and `/received` (+ views) use the live Common leave pages.
+- Backend `tests/test_leave.py`: **7 passed** (teacher → principal → HR chain already covered).
+- Catalogue API audit: all principal-catalogue backend routes and FE `*Api.js` exports are already on HEAD (HEAD only adds profile + fee extras).
+- Follow-up from API gap audit: `mapApiLeave` shows current awaiting owner; HR announcements use the announcements API; `/hr/leave-management` redirects request decide to `/hr/leave-request/received`; Driver leave edit redirects to view when API is live; workspace leave submit accepts Emergency/Personal/Week-Off.
+
+---
+
 ## 3 December 2026 - Coordinator bands, fee default, Front Office dashboard, timetable and allocation (end of night)
 
 All of this was done on the scratch copy (database `qmis_erp_uat`, backend port 8001, frontend port 5176). The clean database and port 8000 were not touched. Nothing was committed or pushed.

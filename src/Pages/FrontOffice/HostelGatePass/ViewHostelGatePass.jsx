@@ -1,11 +1,14 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import mo_user from '../../../assets/images/no-profile.png'
+import { frontOfficeApiOn } from '../frontOfficeStore'
 import {
     finalStatusBadgeColor,
     formatOutTimeForDisplay,
     getHostelGatePassById,
+    getHostelPrincipalApproval,
+    hydrateHostelGatePassesFromApi,
 } from './hostelGatePassData'
 
 const Field = ({ label, value }) => (
@@ -18,7 +21,43 @@ const Field = ({ label, value }) => (
 const ViewHostelGatePass = () => {
     const { id } = useParams()
     const navigate = useNavigate()
-    const record = useMemo(() => getHostelGatePassById(id), [id])
+    const [record, setRecord] = useState(null)
+    const [loading, setLoading] = useState(() => frontOfficeApiOn())
+
+    useEffect(() => {
+        let cancelled = false
+        const apply = () => setRecord(getHostelGatePassById(id))
+
+        if (!frontOfficeApiOn()) {
+            apply()
+            setLoading(false)
+            return undefined
+        }
+
+        setLoading(true)
+        hydrateHostelGatePassesFromApi()
+            .then(() => {
+                if (!cancelled) apply()
+            })
+            .catch(() => {
+                if (!cancelled) setRecord(null)
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
+
+        return () => {
+            cancelled = true
+        }
+    }, [id])
+
+    if (loading) {
+        return (
+            <section className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>
+                Loading hostel gate pass…
+            </section>
+        )
+    }
 
     if (!record) {
         return (
@@ -74,8 +113,8 @@ const ViewHostelGatePass = () => {
                     <Field label='Out Time' value={formatOutTimeForDisplay(record.outTime)} />
                     <Field label='Return Date' value={record.returnDate} />
                     <Field label='Return Time' value={formatOutTimeForDisplay(record.returnTime)} />
-                    <Field label='Parent Approval' value={record.parentApproval || 'Approved'} />
-                    <Field label='Principal Approval' value={record.principalApproval || 'Approved'} />
+                    <Field label='Parent Approval' value={record.parentApproval || 'Pending'} />
+                    <Field label='Principal Approval' value={getHostelPrincipalApproval(record)} />
                     <div className='lg:col-span-3'>
                         <Field label='Reason' value={record.reason} />
                     </div>

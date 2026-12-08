@@ -9,6 +9,8 @@ import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
 import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
+import { frontOfficeApiOn } from '../frontOfficeStore'
 import {
     FINAL_STATUSES,
     approvalStatusColor,
@@ -17,33 +19,48 @@ import {
     finalStatusBadgeColor,
     formatOutTimeForDisplay,
     getHostelGatePasses,
+    getHostelPrincipalApproval,
     hydrateHostelGatePassesFromApi,
 } from './hostelGatePassData'
 
 const HostelGatePassList = () => {
     const { role } = useAuth()
     const canDelete = canRoleDelete(role)
+    const api = frontOfficeApiOn()
     const [fromDate, setFromDate] = useState(null)
     const [toDate, setToDate] = useState(null)
     const [search, setSearch] = useState('')
     const [status, setStatus] = useState('')
     const [entriesPerPage, setEntriesPerPage] = useState(10)
     const [exportModal, setExportModal] = useState(false)
-    const [records, setRecords] = useState(() => getHostelGatePasses())
+    const [records, setRecords] = useState(() => (api ? [] : getHostelGatePasses()))
+    const [loading, setLoading] = useState(() => api)
+    const [loadError, setLoadError] = useState('')
 
-    useEffect(() => {
-        let cancelled = false
+    const loadFromApi = (isActive = () => true) =>
         hydrateHostelGatePassesFromApi()
             .then(() => {
-                if (!cancelled) setRecords(getHostelGatePasses())
+                if (!isActive()) return
+                setRecords(getHostelGatePasses())
+                setLoadError('')
             })
-            .catch(() => {
-                if (!cancelled) setRecords(getHostelGatePasses())
+            .catch((error) => {
+                if (!isActive()) return
+                setRecords([])
+                setLoadError(error?.message || 'Could not load hostel gate passes.')
             })
-        return () => { cancelled = true }
-    }, [])
+            .finally(() => {
+                if (isActive()) setLoading(false)
+            })
 
-    const refresh = () => setRecords(getHostelGatePasses())
+    useEffect(() => {
+        if (!api) return undefined
+        let cancelled = false
+        loadFromApi(() => !cancelled)
+        return () => { cancelled = true }
+    }, [api])
+
+    const refresh = () => (api ? loadFromApi() : setRecords(getHostelGatePasses()))
 
     const filteredRecords = useMemo(
         () => filterHostelGatePasses(records, { search, status }),
@@ -59,14 +76,25 @@ const HostelGatePassList = () => {
         setToDate(null)
     }
 
-    const handleDelete = (id) => {
-        deleteHostelGatePass(id)
-        refresh()
+    const handleDelete = async (id) => {
+        const result = await deleteHostelGatePass(id)
+        if (!result?.success) {
+            toast.error(result?.message || 'Could not delete hostel gate pass.')
+            return
+        }
+        await refresh()
         toast.success('Hostel gate pass deleted.')
     }
 
     return (
-        <section>
+        <section className='space-y-4'>
+            <IntegrationNotice
+                state={api ? (loadError ? 'failed' : 'connected') : 'demo'}
+                title={api ? 'Connected to hostel gate passes' : 'Front Office API is off'}
+                description={api
+                    ? 'Creates and decisions write through /front-office/hostel-gate-passes and stay after refresh.'
+                    : 'Sign in with a Front Office session to load live hostel outing passes.'}
+            />
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex justify-between md:items-center sm:items-stretch md:flex-row sm:flex-col flex-col gap-y-4'>
                     <button
@@ -192,7 +220,19 @@ const HostelGatePassList = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {visibleRecords.length === 0 ? (
+                            {loading ? (
+                                <tr>
+                                    <td colSpan={13} className='px-2 py-8 text-center text-[#667085]'>
+                                        Loading hostel gate passes…
+                                    </td>
+                                </tr>
+                            ) : loadError ? (
+                                <tr>
+                                    <td colSpan={13} className='px-2 py-8 text-center text-[#B42318]'>
+                                        {loadError}
+                                    </td>
+                                </tr>
+                            ) : visibleRecords.length === 0 ? (
                                 <tr>
                                     <td colSpan={13} className='px-2 py-8 text-center text-[#667085]'>
                                         No hostel gate passes found.
@@ -217,13 +257,13 @@ const HostelGatePassList = () => {
                                             {record.returnDate} {formatOutTimeForDisplay(record.returnTime)}
                                         </td>
                                         <td className='px-2 py-4'>
-                                            <span className={`font-medium whitespace-nowrap ${approvalStatusColor[record.parentApproval] ?? ''}`}>
-                                                {record.parentApproval}
+                                            <span className={`font-medium whitespace-nowrap ${approvalStatusColor[record.parentApproval || 'Pending'] ?? ''}`}>
+                                                {record.parentApproval || 'Pending'}
                                             </span>
                                         </td>
                                         <td className='px-2 py-4'>
-                                            <span className={`font-medium whitespace-nowrap ${approvalStatusColor[record.principalApproval ?? 'Approved'] ?? ''}`}>
-                                                {record.principalApproval ?? 'Approved'}
+                                            <span className={`font-medium whitespace-nowrap ${approvalStatusColor[getHostelPrincipalApproval(record)] ?? ''}`}>
+                                                {getHostelPrincipalApproval(record)}
                                             </span>
                                         </td>
                                         <td className='px-2 py-4'>

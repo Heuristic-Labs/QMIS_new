@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, Download } from 'lucide-react'
 import { NavLink, useSearchParams } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { canUseLeaveApi } from '../../services/leaveApi'
 import DataTable from '../ui/DataTable'
 import DataToolbar from '../ui/DataToolbar'
 import IntegrationNotice from '../ui/IntegrationNotice'
@@ -9,12 +9,13 @@ import PageHeader from '../ui/PageHeader'
 import Pagination from '../ui/Pagination'
 import StatusBadge from '../ui/StatusBadge'
 import { paginateRows, parseTableState, serializeTableState } from '../ui/dataTableState'
-import { getReceivedLeaveRequestsForRole, LEAVE_REQUESTS_UPDATED_EVENT, LEAVE_STATUSES, parseLeaveDate } from './leaveRequestData'
-import { getLeaveReceivedViewPath, resolveRoleKey } from './leaveRequestConfigs'
+import { isAwaitingApprover, LEAVE_STATUSES, parseLeaveDate } from './leaveRequestData'
+import { getLeaveReceivedViewPath } from './leaveRequestConfigs'
+import { useLeaveRequests } from './useLeaveRequests'
 
 export default function ReceivedLeaveRequestsList({ roleKey: roleKeyProp, description }) {
-    const { role: authRole } = useAuth()
-    const roleKey = resolveRoleKey(authRole || roleKeyProp)
+    const apiMode = canUseLeaveApi()
+    const { roleKey, requests, loading } = useLeaveRequests('received', roleKeyProp)
     const [urlParams, setUrlParams] = useSearchParams()
     const initialTableState = parseTableState(urlParams)
     const [search, setSearch] = useState(initialTableState.query)
@@ -22,22 +23,6 @@ export default function ReceivedLeaveRequestsList({ roleKey: roleKeyProp, descri
     const [fromDate, setFromDate] = useState(initialTableState.filters.fromDate || '')
     const [page, setPage] = useState(initialTableState.page)
     const [pageSize, setPageSize] = useState(initialTableState.pageSize)
-    const [refreshKey, setRefreshKey] = useState(0)
-
-    useEffect(() => {
-        const refresh = () => setRefreshKey((value) => value + 1)
-        window.addEventListener(LEAVE_REQUESTS_UPDATED_EVENT, refresh)
-        window.addEventListener('storage', refresh)
-        return () => {
-            window.removeEventListener(LEAVE_REQUESTS_UPDATED_EVENT, refresh)
-            window.removeEventListener('storage', refresh)
-        }
-    }, [])
-
-    const requests = useMemo(() => {
-        void refreshKey
-        return getReceivedLeaveRequestsForRole(roleKey)
-    }, [roleKey, refreshKey])
 
     const filteredRequests = useMemo(() => {
         const query = search.trim().toLowerCase()
@@ -68,7 +53,7 @@ export default function ReceivedLeaveRequestsList({ roleKey: roleKeyProp, descri
         setFromDate('')
         setPage(1)
     }
-    const pendingCount = requests.filter((request) => request.status === 'Pending').length
+    const awaitingCount = requests.filter((request) => isAwaitingApprover(request, roleKey)).length
 
     const columns = [
         { key: 'leaveRequestId', label: 'Request ID', required: true, render: (request) => <span className='font-semibold text-[var(--erp-ink)]'>{request.leaveRequestId}</span> },
@@ -76,7 +61,20 @@ export default function ReceivedLeaveRequestsList({ roleKey: roleKeyProp, descri
         { key: 'leaveType', label: 'Leave type' },
         { key: 'period', label: 'Period', render: (request) => <span>{request.fromDate} – {request.toDate}<span className='block text-xs text-[var(--erp-muted)]'>{request.totalDays} day{Number(request.totalDays) === 1 ? '' : 's'}</span></span> },
         { key: 'appliedDate', label: 'Applied' },
-        { key: 'status', label: 'Decision state', render: (request) => <StatusBadge status={request.status} /> },
+        {
+            key: 'status',
+            label: 'Decision state',
+            render: (request) => (
+                <span>
+                    <StatusBadge status={request.status} />
+                    {request.status === 'Pending' && request.approverRole ? (
+                        <span className='mt-1 block text-xs text-[var(--erp-muted)]'>
+                            Waiting: {String(request.approverRole)}
+                        </span>
+                    ) : null}
+                </span>
+            ),
+        },
     ]
 
     return (
@@ -84,45 +82,63 @@ export default function ReceivedLeaveRequestsList({ roleKey: roleKeyProp, descri
             <PageHeader
                 title='Leave approvals'
                 description={description || 'Review requests assigned to your role and record a clear decision.'}
-                context={`${pendingCount} awaiting decision · ${requests.length} total`}
+                context={`${awaitingCount} awaiting your decision · ${requests.length} visible`}
             />
 
-            <IntegrationNotice state='demo' title='Browser-stored approval queue' description='Decisions are stored locally. Balance checks, delegation, staff notifications and an authoritative audit trail require the backend leave service.' />
+            <IntegrationNotice
+                state={apiMode ? 'connected' : 'demo'}
+                title={apiMode ? 'Connected to the leave approval API' : 'Browser-stored approval queue'}
+                description={apiMode
+                    ? 'Requests are loaded from the server. Approve only when the row is waiting on your role; HR finalises after the department head.'
+                    : 'Decisions are stored locally. Balance checks, delegation, staff notifications and an authoritative audit trail require the backend leave service.'}
+            />
 
-            <div className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white'>
-                <DataToolbar
-                    query={search}
-                    onQueryChange={(value) => { setSearch(value); setPage(1) }}
-                    searchPlaceholder='Search request or requester'
-                    resultCount={filteredRequests.length}
-                    onReset={resetFilters}
-                    filters={(
-                        <>
-                            <label className='grid gap-1 text-xs font-medium text-[var(--erp-slate)]'>Decision state
-                                <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1) }} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm'>
-                                    <option value=''>All statuses</option>
-                                    {LEAVE_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
-                                </select>
-                            </label>
-                            <label className='grid gap-1 text-xs font-medium text-[var(--erp-slate)]'>Applied from
-                                <input type='date' value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] px-3 text-sm' />
-                            </label>
-                        </>
-                    )}
-                    actions={<button type='button' disabled title='Export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'><Download aria-hidden='true' size={16} /> Export unavailable</button>}
-                />
-                <DataTable
-                    caption='Leave approvals'
-                    rows={pagination.rows}
-                    columns={columns}
-                    rowKey='id'
-                    emptyTitle='No approval requests found'
-                    emptyDescription='No requests match the current filters or role scope.'
-                    renderActions={(request) => <NavLink to={getLeaveReceivedViewPath(roleKey, request.id)} className='inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--erp-line-strong)] px-3 text-xs font-semibold text-[var(--erp-ink)]'>{request.status === 'Pending' ? 'Decide' : 'Review'} <ArrowUpRight aria-hidden='true' size={14} /></NavLink>}
-                />
-                <Pagination {...pagination} onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} />
-            </div>
+            {loading ? (
+                <p className='text-sm text-[var(--erp-muted)]'>Loading leave approvals…</p>
+            ) : (
+                <div className='overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white'>
+                    <DataToolbar
+                        query={search}
+                        onQueryChange={(value) => { setSearch(value); setPage(1) }}
+                        searchPlaceholder='Search request or requester'
+                        resultCount={filteredRequests.length}
+                        onReset={resetFilters}
+                        filters={(
+                            <>
+                                <label className='grid gap-1 text-xs font-medium text-[var(--erp-slate)]'>Decision state
+                                    <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1) }} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm'>
+                                        <option value=''>All statuses</option>
+                                        {LEAVE_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+                                    </select>
+                                </label>
+                                <label className='grid gap-1 text-xs font-medium text-[var(--erp-slate)]'>Applied from
+                                    <input type='date' value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1) }} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] px-3 text-sm' />
+                                </label>
+                            </>
+                        )}
+                        actions={<button type='button' disabled title='Export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'><Download aria-hidden='true' size={16} /> Export unavailable</button>}
+                    />
+                    <DataTable
+                        caption='Leave approvals'
+                        rows={pagination.rows}
+                        columns={columns}
+                        rowKey='id'
+                        emptyTitle='No approval requests found'
+                        emptyDescription='No requests match the current filters or role scope.'
+                        renderActions={(request) => (
+                            <NavLink
+                                to={getLeaveReceivedViewPath(roleKey, request.id)}
+                                className='inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--erp-line-strong)] px-3 text-xs font-semibold text-[var(--erp-ink)]'
+                            >
+                                {isAwaitingApprover(request, roleKey) ? 'Decide' : 'Review'}
+                                {' '}
+                                <ArrowUpRight aria-hidden='true' size={14} />
+                            </NavLink>
+                        )}
+                    />
+                    <Pagination {...pagination} onPageChange={setPage} onPageSizeChange={(value) => { setPageSize(value); setPage(1) }} />
+                </div>
+            )}
         </section>
     )
 }
-
