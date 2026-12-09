@@ -9,16 +9,7 @@ export const APPROVAL_ROLES = [
     { key: 'authorizedSignatory', label: 'Authorized Signatory', useRoleSelect: true },
 ]
 
-export const APPROVAL_ROLE_PERSONS = [
-    { role: 'Store Keeper', name: 'Selvam R.' },
-    { role: 'Assistant Store Keeper', name: 'Kumar V.' },
-    { role: 'Security', name: 'Murugan P.' },
-    { role: 'Security Supervisor', name: 'Ravi S.' },
-    { role: 'Principal', name: 'Dr. Priya Nair' },
-    { role: 'Vice Principal', name: 'Mr. Rajesh Kumar' },
-    { role: 'Authorized Signatory', name: 'Admin Office' },
-    { role: 'Director', name: 'Dr. Meena Krishnan' },
-]
+export const APPROVAL_ROLE_PERSONS = []
 
 export const getPersonNameByRole = (role) =>
     APPROVAL_ROLE_PERSONS.find((item) => item.role === role)?.name ?? ''
@@ -74,58 +65,7 @@ export const normalizeApprovals = (approvals = {}) =>
         return acc
     }, {})
 
-const DEFAULT_MATERIAL_GATE_PASSES = [
-    {
-        id: 'mgp-0001',
-        mgpNo: '0001',
-        passType: 'Returnable',
-        date: '2026-11-04',
-        time: '11:00',
-        timePeriod: 'AM',
-        vendorDepartment: 'PrintTech Solutions',
-        destination: 'PrintTech Service Center, Madurai',
-        carrierName: 'Ramu Logistics (Auto #TN-58-Z-1011)',
-        reason: 'Epson EB-X06 Overhead Projector optical alignment & lamp repair',
-        expectedReturnDate: '2026-11-12',
-        materials: [
-            { id: 'm-1', description: 'Overhead Projector (Epson EB-X06, S/N: EP-9921)', quantity: 1, destination: 'Madurai Service Center', remarks: 'Optical unit blurred' }
-        ],
-        approvals: {
-            storeKeeper: { role: 'Store Keeper', name: 'Selvam R.' },
-            security: { role: 'Security', name: 'Murugan P.' },
-            takenBy: { name: 'K. Balaji (Service Engg)' },
-            principal: { role: 'Principal', name: 'Dr. Priya Nair' },
-            authorizedSignatory: { role: 'Authorized Signatory', name: 'Admin Office' }
-        },
-        status: 'Approved',
-        createdAt: '04/11/2026 11:15 AM'
-    },
-    {
-        id: 'mgp-0002',
-        mgpNo: '0002',
-        passType: 'Non-Returnable',
-        date: '2026-11-07',
-        time: '03:45',
-        timePeriod: 'PM',
-        vendorDepartment: 'EcoMills Recyclers',
-        destination: 'Industrial Waste Processing Zone, Madurai',
-        carrierName: 'EcoMills Truck (TN-59-C-4412)',
-        reason: 'Disposal and authorized pulping of archived answer scripts (>5 years old)',
-        expectedReturnDate: 'N/A',
-        materials: [
-            { id: 'm-2', description: 'Bundled Outdated Exam Scripts (Sealed & Weighed)', quantity: 45, destination: 'EcoMills Processing', remarks: 'Pre-approved by Examination Committee' }
-        ],
-        approvals: {
-            storeKeeper: { role: 'Store Keeper', name: 'Selvam R.' },
-            security: { role: 'Security', name: 'Murugan P.' },
-            takenBy: { name: 'V. Senthil' },
-            principal: { role: 'Principal', name: 'Dr. Priya Nair' },
-            authorizedSignatory: { role: '', name: '' }
-        },
-        status: 'Partially Approved',
-        createdAt: '07/11/2026 03:50 PM'
-    }
-]
+const DEFAULT_MATERIAL_GATE_PASSES = []
 
 export const calculateTotalItems = (materials = []) =>
     materials.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
@@ -182,13 +122,16 @@ const hydrateRecord = (record) => ({
 export const getMaterialGatePasses = () => {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored) {
-        const records = JSON.parse(stored).map(hydrateRecord)
-        syncMgpCounter(records)
-        return records
+        try {
+            const parsed = JSON.parse(stored)
+            const records = (Array.isArray(parsed) ? parsed : []).map(hydrateRecord)
+            syncMgpCounter(records)
+            return records
+        } catch {
+            /* ignore */
+        }
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_MATERIAL_GATE_PASSES))
-    localStorage.setItem(MGP_COUNTER_KEY, '0')
-    return DEFAULT_MATERIAL_GATE_PASSES.map(hydrateRecord)
+    return []
 }
 
 export const saveMaterialGatePasses = (records) => {

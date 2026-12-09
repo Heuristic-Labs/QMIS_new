@@ -9,8 +9,6 @@
  */
 
 import { recordAuditLog, dispatchNotification, getAuditLogs } from '../AuditAndNotifications/centralAuditEngine.js'
-import { ENTERPRISE_EMPLOYEES } from '../AttendanceAndLeave/attendanceLeaveData.js'
-import { getAccessToken, isApiAuthEnabled } from '../../services/apiClient.js'
 import {
     getCampusMemory,
     hydrateCampusKey,
@@ -66,438 +64,20 @@ export const ID_PROOF_TYPES = [
     'Other Photo ID',
 ]
 
-export const DEFAULT_STUDENT_DIRECTORY = [
-    {
-        studentId: 'STU-2025-1001',
-        studentName: 'Aarav Sharma',
-        className: '10',
-        section: 'A',
-        classSection: 'Grade 10 A',
-        gender: 'Male',
-        mobileNumber: '+91 98401 22334',
-        city: 'Madurai',
-        parentName: 'Suresh Sharma',
-        parentPhone: '+91 98401 22334',
-        department: 'Academics - Secondary'
-    },
-    {
-        studentId: 'STU-2025-1002',
-        studentName: 'Riya Sen',
-        className: '8',
-        section: 'B',
-        classSection: 'Grade 8 B',
-        gender: 'Female',
-        mobileNumber: '+91 94440 11223',
-        city: 'Madurai',
-        parentName: 'Debabrata Sen',
-        parentPhone: '+91 94440 11223',
-        department: 'Academics - Middle School'
-    },
-    {
-        studentId: 'STU-2025-1003',
-        studentName: 'Rohan Verma',
-        className: '11',
-        section: 'Science',
-        classSection: 'Grade 11 Science',
-        gender: 'Male',
-        mobileNumber: '+91 98840 99881',
-        city: 'Madurai',
-        parentName: 'Manish Verma',
-        parentPhone: '+91 98840 99881',
-        department: 'Academics - Senior Secondary'
-    },
-    {
-        studentId: 'STU-2025-1004',
-        studentName: 'Ananya Iyer',
-        className: '9',
-        section: 'A',
-        classSection: 'Grade 9 A',
-        gender: 'Female',
-        mobileNumber: '+91 97900 44332',
-        city: 'Madurai',
-        parentName: 'S. Ramanathan Iyer',
-        parentPhone: '+91 97900 44332',
-        department: 'Academics - Secondary'
-    },
-    {
-        studentId: 'STU-2025-1005',
-        studentName: 'Dhruv Patel',
-        className: '12',
-        section: 'Commerce',
-        classSection: 'Grade 12 Commerce',
-        gender: 'Male',
-        mobileNumber: '+91 98410 77665',
-        city: 'Madurai',
-        parentName: 'Bhavesh Patel',
-        parentPhone: '+91 98410 77665',
-        department: 'Academics - Senior Secondary'
-    },
-    {
-        studentId: 'STU-2025-1006',
-        studentName: 'Meera Nair',
-        className: '7',
-        section: 'A',
-        classSection: 'Grade 7 A',
-        gender: 'Female',
-        mobileNumber: '+91 98402 33445',
-        city: 'Madurai',
-        parentName: 'K. Unnikrishnan Nair',
-        parentPhone: '+91 98402 33445',
-        department: 'Academics - Middle School'
-    }
-]
+export const DEFAULT_STUDENT_DIRECTORY = []
 
 let _memoryGatePasses = null
 let _memoryVisitorLogs = null
 let _memoryStudentGatePasses = null
 
 // Initial Material & Asset Gate Passes
-export const INITIAL_GATE_PASSES = [
-    {
-        id: 'GP-2026-001',
-        passType: 'Material',
-        materialType: 'Returnable',
-        requestDate: '30-10-2026',
-        requesterId: 'EMP-TCH-014',
-        requesterName: 'Priya Menon',
-        department: 'Academics & Teaching',
-        responsiblePerson: 'Jaswant Singh (School Driver)',
-        responsibleContact: '+91 98410 77231',
-        destination: 'City Convention Center, Hall B, Annual Science Olympiad Expo',
-        purpose: 'School project presentation and dynamic robotics demo.',
-        items: [
-            { itemCode: 'IT-PRJ-DL', description: 'Dell 4K Laser Classroom Projector', serialNo: 'DL-PRJ-99214', qty: 1, uom: 'Units', condition: 'Excellent' },
-            { itemCode: 'IT-AV-SPK', description: 'Bose Portable PA Speaker System with Mic', serialNo: 'BOS-PA-4410', qty: 1, uom: 'Sets', condition: 'Good' }
-        ],
-        expectedReturnDate: '01-11-2026',
-        vehicleNumber: 'TN 09 BX 4412 (School Van #04)',
-        carrierName: 'Jaswant Singh',
-        status: 'Security Cleared Out',
-        approverChain: [
-            { actor: 'Priya Menon', role: 'Teacher', action: 'Submitted', timestamp: '30-10-2026 09:00 AM', remarks: 'Inter-school competition materials.' },
-            { actor: 'Dr. Ramanathan K', role: 'Principal', action: 'Approved', timestamp: '30-10-2026 10:15 AM', remarks: 'Sanctioned for institutional representation.' },
-            { actor: 'Gurpreet Singh', role: 'Store Officer', action: 'Stores Verified', timestamp: '30-10-2026 11:00 AM', remarks: 'Asset tag verified in store register.' },
-            { actor: 'Bhawani Singh', role: 'Security Manager', action: 'Security Cleared Out', timestamp: '30-10-2026 11:45 AM', remarks: 'Physical verification completed at Main Gate #1. Van exited.' }
-        ],
-        actualExitTimestamp: '30-10-2026 11:45 AM',
-        actualEntryTimestamp: null,
-        securityOfficerExit: 'Bhawani Singh',
-        securityOfficerEntry: null,
-        returnConditionNotes: ''
-    },
-    {
-        id: 'GP-2026-002',
-        passType: 'Material',
-        materialType: 'Non-Returnable',
-        requestDate: '31-10-2026',
-        requesterId: 'EMP-ADM-001',
-        requesterName: 'Suresh Raina',
-        department: 'Administration',
-        responsiblePerson: 'Courier Dispatch (BlueDart Express)',
-        responsibleContact: '+91 94440 12890',
-        destination: 'Central Board of Secondary Education (CBSE) Regional Office, Chennai',
-        purpose: 'Official submission of Grade 10 & 12 Examination Enrollment physical dossiers and certificates.',
-        items: [
-            { itemCode: 'DOC-ENV-01', description: 'CBSE Enrollment Sealed Package', serialNo: 'SEAL-CBSE-2026-09', qty: 2, uom: 'Boxes', condition: 'Sealed' }
-        ],
-        expectedReturnDate: null,
-        vehicleNumber: 'TN 02 CC 8891 (BlueDart Courier Van)',
-        carrierName: 'Karthik Raja',
-        status: 'HOD Approved',
-        approverChain: [
-            { actor: 'Suresh Raina', role: 'Admin Officer', action: 'Submitted', timestamp: '31-10-2026 09:30 AM', remarks: 'Urgent compliance dispatch.' },
-            { actor: 'Arunachalam S', role: 'Super Admin', action: 'Approved', timestamp: '31-10-2026 10:00 AM', remarks: 'Approved for external courier dispatch.' }
-        ],
-        actualExitTimestamp: null,
-        actualEntryTimestamp: null,
-        securityOfficerExit: null,
-        securityOfficerEntry: null,
-        returnConditionNotes: ''
-    },
-    {
-        id: 'GP-2026-003',
-        passType: 'Material',
-        materialType: 'Returnable',
-        requestDate: '26-10-2026',
-        requesterId: 'EMP-STR-001',
-        requesterName: 'Gurpreet Singh',
-        department: 'Stores & Procurement',
-        responsiblePerson: 'Service Technician (Canon Service Hub)',
-        responsibleContact: '+91 98840 99124',
-        destination: 'Canon Authorized Repair Center, Mount Road',
-        purpose: 'Replacement of defective optical drum unit and circuit board diagnostics.',
-        items: [
-            { itemCode: 'PRN-CAN-IR2525', description: 'Canon imageRUNNER 2525 Heavy Duty Copier', serialNo: 'CAN-IR-88412', qty: 1, uom: 'Units', condition: 'Service Required' }
-        ],
-        expectedReturnDate: '29-10-2026', // Past date -> Overdue!
-        vehicleNumber: 'TN 07 AA 1234 (Service Pickup)',
-        carrierName: 'Venkatesh Babu',
-        status: 'Overdue',
-        approverChain: [
-            { actor: 'Gurpreet Singh', role: 'Store Officer', action: 'Submitted', timestamp: '26-10-2026 10:00 AM', remarks: 'Warranty repair.' },
-            { actor: 'Arunachalam S', role: 'Super Admin', action: 'Approved', timestamp: '26-10-2026 11:30 AM', remarks: 'Sanctioned.' },
-            { actor: 'Ram Singh', role: 'Gatekeeper', action: 'Security Cleared Out', timestamp: '26-10-2026 01:15 PM', remarks: 'Copier unit loaded in pickup truck.' }
-        ],
-        actualExitTimestamp: '26-10-2026 01:15 PM',
-        actualEntryTimestamp: null,
-        securityOfficerExit: 'Ram Singh',
-        securityOfficerEntry: null,
-        returnConditionNotes: ''
-    }
-]
+export const INITIAL_GATE_PASSES = []
 
 // Initial Visitor Records (Synchronized with Front-Office & Gatekeeper)
-export const INITIAL_VISITOR_LOGS = [
-    {
-        id: 'VIS-2026-0038',
-        visitorName: 'Ramesh Kumar',
-        phone: '+91 98410 12345',
-        visitorOrganization: 'Individual Visitor',
-        personToMeet: 'Dr. Kavita Sharma',
-        department: 'Academics & Teaching',
-        purpose: 'Academic counseling and term progress review',
-        idProofType: 'Aadhaar Card',
-        idProofNumber: 'XXXX-XXXX-4512',
-        numberOfVisitors: 1,
-        entryDate: '05-11-2026',
-        entryTime: '09:30 AM',
-        exitTime: null,
-        badgeNumber: 'VIS-B-1038',
-        badgeBarcode: 'BAR-VIS-1038',
-        gateNumber: 'Gate #1 (Main Gate)',
-        recordedBy: 'Kavita Reddy (PRM / Front Office)',
-        status: 'Checked In',
-        campusName: CAMPUS_NAME
-    },
-    {
-        id: 'VIS-2026-0039',
-        visitorName: 'Priya Menon',
-        phone: '+91 98402 67890',
-        visitorOrganization: 'Individual Visitor',
-        personToMeet: 'Admin Office',
-        department: 'Administration',
-        purpose: 'Fee receipt clearance and document verification',
-        idProofType: 'Driving License',
-        idProofNumber: 'DL-TN-09-2020-55112',
-        numberOfVisitors: 1,
-        entryDate: '05-11-2026',
-        entryTime: '08:45 AM',
-        exitDate: '05-11-2026',
-        exitTime: '09:20 AM',
-        visitDuration: '35 minutes',
-        badgeNumber: 'VIS-B-1039',
-        badgeBarcode: 'BAR-VIS-1039',
-        gateNumber: 'Gate #1 (Main Gate)',
-        recordedBy: 'Kavita Reddy (PRM / Front Office)',
-        status: 'Checked Out',
-        campusName: CAMPUS_NAME
-    },
-    {
-        id: 'VIS-2026-0041',
-        visitorName: 'Rajesh Kumar',
-        phone: '+91 98401 98765',
-        visitorOrganization: 'Pearson India Education',
-        personToMeet: 'Priya Menon',
-        department: 'Academics & Teaching',
-        purpose: 'Annual Curriculum textbook review and digital lab software licensing',
-        idProofType: 'Driving License',
-        idProofNumber: 'DL-TN-09-2021-88412',
-        numberOfVisitors: 1,
-        entryDate: '05-11-2026',
-        entryTime: '10:15 AM',
-        exitTime: null,
-        badgeNumber: 'VIS-B-1041',
-        badgeBarcode: 'BAR-VIS-1041',
-        gateNumber: 'Gate #1 (Main Gate)',
-        recordedBy: 'Kavita Reddy (PRM / Front Office)',
-        status: 'Checked In',
-        campusName: CAMPUS_NAME
-    },
-    {
-        id: 'VIS-2026-0040',
-        visitorName: 'Sunita Deshpande',
-        phone: '+91 98840 55441',
-        visitorOrganization: 'Prospective Parent',
-        personToMeet: 'Dr. Ramanathan K',
-        department: 'Academics & Teaching',
-        purpose: 'Grade 9 New Admission Campus Tour & Assessment Discussion',
-        idProofType: 'Aadhaar Card',
-        idProofNumber: 'XXXX-XXXX-8821',
-        numberOfVisitors: 2,
-        entryDate: '05-11-2026',
-        entryTime: '09:30 AM',
-        exitTime: '11:00 AM',
-        badgeNumber: 'VIS-B-1040',
-        badgeBarcode: 'BAR-VIS-1040',
-        gateNumber: 'Gate #1 (Main Gate)',
-        recordedBy: 'Kavita Reddy (PRM / Front Office)',
-        status: 'Checked Out',
-        campusName: CAMPUS_NAME
-    },
-    {
-        id: 'VIS-2026-0042',
-        visitorName: 'Vikram Mehra',
-        phone: '+91 94440 12399',
-        visitorOrganization: 'Dell Tech Support India',
-        personToMeet: 'Ramesh Kumar',
-        department: 'IT Support',
-        purpose: 'Server Room UPS routine bi-monthly battery bank maintenance',
-        idProofType: 'Company ID / Govt ID',
-        idProofNumber: 'DELL-ENG-4412',
-        numberOfVisitors: 1,
-        entryDate: '05-11-2026',
-        entryTime: '11:00 AM',
-        exitTime: null,
-        badgeNumber: 'VIS-B-1042',
-        badgeBarcode: 'BAR-VIS-1042',
-        gateNumber: 'Gate #2 (Service Gate)',
-        recordedBy: 'Kavita Reddy (PRM / Front Office)',
-        status: 'Checked In',
-        campusName: CAMPUS_NAME
-    }
-]
+export const INITIAL_VISITOR_LOGS = []
 
 // Initial Student Gate Passes (Real-world synchronized passes)
-export const INITIAL_STUDENT_GATE_PASSES = [
-    {
-        id: 'GP-STU-2026-0042',
-        gatePassId: 'GP-STU-2026-0042',
-        studentId: 'STU-2025-1001',
-        studentName: 'Aarav Sharma',
-        classSection: 'Grade 10 A',
-        department: 'Academics - Secondary',
-        gender: 'Male',
-        mobileNumber: '+91 98401 22334',
-        city: 'Madurai',
-        reason: 'Orthopedic hospital appointment at Apollo Specialty Hospital',
-        date: '05-11-2026',
-        expectedDepartureTime: '11:30 AM',
-        expectedReturnTime: '03:00 PM',
-        accompanyingPerson: 'Suresh Sharma (Father, Contact: +91 98401 22334)',
-        parentGuardianInfo: 'Suresh Sharma (Father) - Verified via phone call at 09:45 AM',
-        remarks: 'Doctor appointment slip submitted to PRM.',
-        status: 'Approved', // Ready for Exit
-        displayStatus: 'Approved / Ready for Exit',
-        requesterName: 'Kavita Reddy',
-        requesterRole: 'prm',
-        requestedAt: '05-11-2026 10:00 AM',
-        approvedBy: {
-            name: 'Dr. Ramanathan K',
-            role: 'principal',
-            roleLabel: 'Principal',
-            timestamp: '05-11-2026 10:15 AM',
-            remarks: 'Sanctioned on medical grounds.'
-        },
-        actualDepartureTime: null,
-        actualReturnTime: null,
-        exitGatekeeper: null,
-        returnGatekeeper: null,
-        qrCodeValue: 'GP-STU-2026-0042|STU-2025-1001|Aarav Sharma|10A|APPR:Dr. Ramanathan K',
-        createdAt: '2026-11-05T04:30:00.000Z'
-    },
-    {
-        id: 'GP-STU-2026-0038',
-        gatePassId: 'GP-STU-2026-0038',
-        studentId: 'STU-2025-1002',
-        studentName: 'Riya Sen',
-        classSection: 'Grade 8 B',
-        department: 'Academics - Middle School',
-        gender: 'Female',
-        mobileNumber: '+91 94440 11223',
-        city: 'Madurai',
-        reason: 'Inter-school South Zone debate tournament at TVS Academy',
-        date: '05-11-2026',
-        expectedDepartureTime: '09:00 AM',
-        expectedReturnTime: '02:00 PM',
-        accompanyingPerson: 'Priya Menon (Faculty In-Charge)',
-        parentGuardianInfo: 'Debabrata Sen (Parent consent form signed)',
-        remarks: 'School representing delegation.',
-        status: 'Exit Recorded',
-        displayStatus: 'Exit Recorded',
-        requesterName: 'Kavita Reddy',
-        requesterRole: 'prm',
-        requestedAt: '05-11-2026 08:30 AM',
-        approvedBy: {
-            name: 'Dr. Kavita Sharma',
-            role: 'director',
-            roleLabel: 'Director of Academics',
-            timestamp: '05-11-2026 08:45 AM',
-            remarks: 'Authorized for school representation.'
-        },
-        actualDepartureTime: '05-11-2026 09:05 AM',
-        actualReturnTime: null,
-        exitGatekeeper: 'Ram Singh',
-        returnGatekeeper: null,
-        qrCodeValue: 'GP-STU-2026-0038|STU-2025-1002|Riya Sen|8B|APPR:Dr. Kavita Sharma',
-        createdAt: '2026-11-05T03:00:00.000Z'
-    },
-    {
-        id: 'REQ-STU-2026-0089',
-        gatePassId: 'REQ-STU-2026-0089',
-        studentId: 'STU-2025-1003',
-        studentName: 'Rohan Verma',
-        classSection: 'Grade 11 Science',
-        department: 'Academics - Senior Secondary',
-        gender: 'Male',
-        mobileNumber: '+91 98840 99881',
-        city: 'Madurai',
-        reason: 'Regional Passport Seva Kendra biometric appointment',
-        date: '05-11-2026',
-        expectedDepartureTime: '01:30 PM',
-        expectedReturnTime: '04:30 PM',
-        accompanyingPerson: 'Manish Verma (Father)',
-        parentGuardianInfo: 'Manish Verma (+91 98840 99881)',
-        remarks: 'Passport slot booked for 02:15 PM.',
-        status: 'Pending Approval',
-        displayStatus: 'Pending Approval',
-        requesterName: 'Kavita Reddy',
-        requesterRole: 'prm',
-        requestedAt: '05-11-2026 10:45 AM',
-        approvedBy: null,
-        actualDepartureTime: null,
-        actualReturnTime: null,
-        exitGatekeeper: null,
-        returnGatekeeper: null,
-        qrCodeValue: null,
-        createdAt: '2026-11-05T05:15:00.000Z'
-    },
-    {
-        id: 'GP-STU-2026-0021',
-        gatePassId: 'GP-STU-2026-0021',
-        studentId: 'STU-2025-1004',
-        studentName: 'Ananya Iyer',
-        classSection: 'Grade 9 A',
-        department: 'Academics - Secondary',
-        gender: 'Female',
-        mobileNumber: '+91 97900 44332',
-        city: 'Madurai',
-        reason: 'Family emergency and personal travel',
-        date: '04-11-2026',
-        expectedDepartureTime: '11:00 AM',
-        expectedReturnTime: '04:00 PM',
-        accompanyingPerson: 'S. Ramanathan Iyer (Father)',
-        parentGuardianInfo: 'S. Ramanathan Iyer (+91 97900 44332)',
-        remarks: 'Parent collected student in person.',
-        status: 'Returned',
-        displayStatus: 'Returned',
-        requesterName: 'Kavita Reddy',
-        requesterRole: 'prm',
-        requestedAt: '04-11-2026 10:15 AM',
-        approvedBy: {
-            name: 'Dr. Ramanathan K',
-            role: 'principal',
-            roleLabel: 'Principal',
-            timestamp: '04-11-2026 10:30 AM',
-            remarks: 'Approved.'
-        },
-        actualDepartureTime: '04-11-2026 11:00 AM',
-        actualReturnTime: '04-11-2026 03:45 PM',
-        exitGatekeeper: 'Ram Singh',
-        returnGatekeeper: 'Bhawani Singh',
-        qrCodeValue: 'GP-STU-2026-0021|STU-2025-1004|Ananya Iyer|9A|APPR:Dr. Ramanathan K',
-        createdAt: '2026-11-04T04:45:00.000Z'
-    }
-]
+export const INITIAL_STUDENT_GATE_PASSES = []
 
 /**
  * Dispatch cross-component state synchronization event
@@ -519,37 +99,33 @@ const notifyMovementSync = (detail = {}) => {
 // ============================================================================
 
 export const getAvailableStudents = () => {
-    // Check if enrolled students exist in localStorage
+    // Real enrolled roster only — never merge DEFAULT_STUDENT_DIRECTORY demo people.
     if (typeof localStorage !== 'undefined') {
         try {
             const raw = localStorage.getItem('schoolerp-enrolled-students')
             if (raw) {
                 const parsed = JSON.parse(raw)
                 if (Array.isArray(parsed) && parsed.length > 0) {
-                    const mapped = parsed.map((s) => ({
+                    return parsed.map((s) => ({
                         studentId: s.id || s.studentId || `STU-${s.admissionNumber}`,
                         studentName: s.name || `${s.firstName || ''} ${s.lastName || ''}`.trim() || 'Enrolled Student',
-                        className: s.className || s.class || '10',
-                        section: s.section || s.classSection || 'A',
-                        classSection: `${s.className || 'Grade 10'} ${s.section || 'A'}`.trim(),
-                        gender: s.gender || 'Not Specified',
-                        mobileNumber: s.mobileNumber || s.contact?.mobileNumber || '+91 98400 00000',
-                        city: s.city || s.address?.city || 'Madurai',
-                        parentName: s.parent?.fatherName || s.parent?.motherName || 'Parent / Guardian',
-                        parentPhone: s.parent?.contact?.mobileNumber || s.mobileNumber || '+91 98400 00000',
+                        className: s.className || s.class || '',
+                        section: s.section || s.classSection || '',
+                        classSection: `${s.className || ''} ${s.section || ''}`.trim(),
+                        gender: s.gender || '',
+                        mobileNumber: s.mobileNumber || s.contact?.mobileNumber || '',
+                        city: s.city || s.address?.city || '',
+                        parentName: s.parent?.fatherName || s.parent?.motherName || '',
+                        parentPhone: s.parent?.contact?.mobileNumber || s.mobileNumber || '',
                         department: s.department || 'Academics'
                     }))
-                    // Merge with defaults so there are always students available
-                    const existingIds = new Set(mapped.map((m) => m.studentId))
-                    const extras = DEFAULT_STUDENT_DIRECTORY.filter((d) => !existingIds.has(d.studentId))
-                    return [...mapped, ...extras]
                 }
             }
         } catch {
             /* ignore */
         }
     }
-    return DEFAULT_STUDENT_DIRECTORY
+    return []
 }
 
 export const getStudentByDirectoryId = (studentId) => {
@@ -561,20 +137,8 @@ export const getStudentByDirectoryId = (studentId) => {
 // EMPLOYEE / STAFF DIRECTORY (For "Person to Meet" and auto-populating Department)
 // ============================================================================
 
-/** Person-to-meet directory. Under API auth: empty (no ENTERPRISE_EMPLOYEES seed). Offline demo keeps the fixture. */
-export const getAuthorizedStaffDirectory = () => {
-    if (isApiAuthEnabled() && Boolean(getAccessToken())) return []
-    return ENTERPRISE_EMPLOYEES.map((emp) => ({
-        id: emp.id,
-        name: emp.name,
-        role: emp.roleKey,
-        roleLabel: emp.roleLabel,
-        department: emp.department,
-        designation: emp.designation,
-        email: emp.email,
-        label: `${emp.name} — ${emp.department} (${emp.designation})`
-    }))
-}
+/** Person-to-meet directory — never invent ENTERPRISE_EMPLOYEES demo people. */
+export const getAuthorizedStaffDirectory = () => []
 
 // ============================================================================
 // DURATION CALCULATION ENGINE

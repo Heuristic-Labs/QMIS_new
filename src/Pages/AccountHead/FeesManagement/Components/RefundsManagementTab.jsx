@@ -527,9 +527,6 @@ const RefundsManagementTab = () => {
                                             {s.name} ({s.id}) • Class {s.className}-{s.section}
                                         </option>
                                     ))}
-                                    <option value='STU-001'>Aarav Sharma (STU-001) • Grade 10-A</option>
-                                    <option value='STU-002'>Kavya Patel (STU-002) • Grade 10-A</option>
-                                    <option value='STU-003'>Rohan Verma (STU-003) • Grade 9-B</option>
                                 </select>
                             </div>
 

@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 import {
     DEFAULTER_CLASSES,
-    DEFAULTERS_REGISTER,
     DEFAULTERS_SUMMARY,
     OUTSTANDING_BY_GRADE,
     OVERDUE_AGING,
@@ -277,7 +276,7 @@ const DefaultersTab = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {[...liveDefaulters, ...DEFAULTERS_REGISTER].map((row) => (
+                            {liveDefaulters.map((row) => (
                                 <tr key={row.id} className='border-b border-[#f2f4f7] hover:bg-[#f2f4f7]'>
                                     <td className={`${tdClass} rounded-s-lg`}>
                                         <div className='flex items-center gap-3'>

@@ -6,7 +6,6 @@ import {
     updateFrontOfficeItem,
 } from '../frontOfficeStore'
 import { getClasses, getSections } from '../../../Common/RBAC/academicsCatalogData'
-import { getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
 import { liveArray } from '../../../Common/RBAC/liveArray'
 
 const STORAGE_KEY = 'front-office-student-re-enrollment'
@@ -17,19 +16,13 @@ export const ADD_ROUTE = '/front-office/student-re-enrollment/add'
 
 export const STATUS_OPTIONS = ['Pending', 'Approved', 'Rejected', 'Re-Enrolled']
 
-const DEMO_GRADES = ['Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']
-const DEMO_SECTIONS = ['A', 'B', 'C']
-const apiCatalogMode = () => isApiAuthEnabled() && Boolean(getAccessToken())
-
 export const GRADES = liveArray(() => {
     const fromCatalog = getClasses()
-    if (fromCatalog.length) return fromCatalog
-    return apiCatalogMode() ? [] : DEMO_GRADES
+    return fromCatalog.length ? fromCatalog : []
 })
 export const SECTIONS = liveArray(() => {
     const fromCatalog = getSections()
-    if (fromCatalog.length) return fromCatalog
-    return apiCatalogMode() ? [] : DEMO_SECTIONS
+    return fromCatalog.length ? fromCatalog : []
 })
 export const ACADEMIC_YEARS = ['2024-2025', '2025-2026', '2026-2027']
 export const ORIGINAL_TC_OPTIONS = ['Yes', 'No']
@@ -47,14 +40,14 @@ export const defaultForm = () => ({
     guardianName: '',
     mobileNumber: '',
     previousAcademicYear: '2024-2025',
-    previousClass: 'Grade 10',
+    previousClass: '',
     previousSection: '',
     tcNumber: '',
     tcIssuedDate: null,
     tcReturnedDate: null,
     originalTcReceived: 'Yes',
     academicYear: '2025-2026',
-    newClass: 'Grade 11',
+    newClass: '',
     section: '',
     rollNumber: '',
     status: 'Pending',
@@ -66,61 +59,19 @@ const formatDate = (value) => {
     return value.toLocaleDateString('en-GB').replace(/\//g, '-')
 }
 
-const DEFAULT_RECORDS = [
-    {
-        id: 'SRE-001',
-        admissionNumber: 'ADM-NO1845',
-        studentName: 'Sandy Selva',
-        guardianName: 'Selvam R.',
-        mobileNumber: '9944076993',
-        previousAcademicYear: '2024-2025',
-        previousClass: 'Grade 10',
-        previousSection: 'A',
-        tcNumber: 'TC/2025/0142',
-        tcIssuedDate: '15-05-2025',
-        tcReturnedDate: '02-06-2025',
-        originalTcReceived: 'Yes',
-        academicYear: '2025-2026',
-        newClass: 'Grade 11',
-        section: 'A',
-        rollNumber: '11',
-        status: 'Re-Enrolled',
-        admissionStatus: 'Active',
-        submittedDate: '02-06-2025',
-    },
-    {
-        id: 'SRE-002',
-        admissionNumber: 'ADM-NO1846',
-        studentName: 'John Milton',
-        guardianName: 'Milton Joseph',
-        mobileNumber: '9944076994',
-        previousAcademicYear: '2024-2025',
-        previousClass: 'Grade 10',
-        previousSection: 'B',
-        tcNumber: 'TC/2025/0158',
-        tcIssuedDate: '20-05-2025',
-        tcReturnedDate: '05-06-2025',
-        originalTcReceived: 'Yes',
-        academicYear: '2025-2026',
-        newClass: 'Grade 11',
-        section: 'B',
-        rollNumber: '24',
-        status: 'Pending',
-        admissionStatus: 'Inactive',
-        submittedDate: '05-06-2025',
-    },
-]
-
 export const hydrateReEnrollmentsFromApi = () => hydrateFrontOfficeCollection(FO_COLLECTION)
 
 const localReEnrollments = () => {
     try {
         const stored = localStorage.getItem(STORAGE_KEY)
-        if (stored) return JSON.parse(stored)
+        if (stored) {
+            const parsed = JSON.parse(stored)
+            return Array.isArray(parsed) ? parsed : []
+        }
     } catch {
         /* ignore */
     }
-    return [...DEFAULT_RECORDS]
+    return []
 }
 
 export const getReEnrollments = () =>

@@ -1,6 +1,15 @@
 # Testing report
 
-## Latest run (9 December 2026, academic demo-purge)
+## Latest run (9 December 2026, Front Office + Finance demo-purge)
+
+| Check | Result |
+|---|---|
+| Command | `python -m pytest tests/test_front_office_parents_api_static.py tests/test_enroll_fee_gate.py -q -p no:cacheprovider` from `backend` |
+| Result | **18 passed, 0 failed** |
+| Coverage of this session | FO Parent Database API wiring + sidebar/route static checks; enroll fee gate unchanged/green |
+| Not rerun | Full backend suite; Account Head UI browser pass |
+
+## Prior run (9 December 2026, academic demo-purge)
 
 | Check | Result |
 |---|---|

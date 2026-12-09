@@ -109,7 +109,7 @@ export const parseOutTimeForInput = (value) => {
     return `${String(hours).padStart(2, '0')}:${minutes}`
 }
 
-/** Prefer campus enrolled roster (API when auth is on); fall back to gate-pass demo directory offline. */
+/** Campus enrolled roster only — never invent gate-pass demo directory people. */
 const enrolledRosterForGatePass = () => {
     const enrolled = getAllEnrolledStudents()
     if (enrolled.length > 0 || isApiStudentsEnabled()) {

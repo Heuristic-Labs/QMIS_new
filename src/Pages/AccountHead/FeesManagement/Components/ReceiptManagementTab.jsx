@@ -22,7 +22,6 @@ import {
     RECEIPT_PAYMENT_FILTERS,
     RECEIPT_PAYMENT_MODES,
     RECEIPT_SUMMARY,
-    RECEIPTS_REGISTER,
     REPRINT_REQUESTS,
     receiptStatusBadgeColor,
     reprintStatusBadgeColor,
@@ -276,7 +275,7 @@ const ReceiptManagementTab = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {[...liveRows, ...RECEIPTS_REGISTER].map((row) => (
+                            {liveRows.map((row) => (
                                 <tr key={row.id} className='border-b border-[#f2f4f7] hover:bg-[#f2f4f7]'>
                                     <td className={`${tdClass} rounded-s-lg`}>
                                         <button type='button' className='text-[#515DEF] font-medium hover:underline cursor-pointer'>

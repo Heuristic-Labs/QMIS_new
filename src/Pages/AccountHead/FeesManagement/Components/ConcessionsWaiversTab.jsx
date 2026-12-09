@@ -16,7 +16,6 @@ import ConcessionDetailsOffcanvas from './ConcessionDetailsOffcanvas'
 import {
     CONCESSION_DISTRIBUTION,
     CONCESSION_TYPES,
-    CONCESSIONS_REGISTER,
     CONCESSIONS_SUMMARY,
     MONTHLY_CONCESSION_TREND,
     concessionDedBadgeColor,
@@ -85,7 +84,7 @@ const ConcessionsWaiversTab = () => {
             documents: [],
         }
     })
-    const concessionRows = [...liveConcessionRows, ...CONCESSIONS_REGISTER]
+    const concessionRows = liveConcessionRows
 
     const openDetails = (row) => {
         setSelectedConcession(row)

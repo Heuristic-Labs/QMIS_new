@@ -8,6 +8,14 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 9 December 2026 — Front Office + Finance demo purge
+
+- Front Office: emptied GRP/MGP/re-enrollment/gate directory seeds; Parent Database wired to `GET /parents` + student detail (no inventing parents); PRM sidebar Parent Database link; view route `/front-office/view-parent/:id`.
+- Finance: emptied Account Head inventing KPIs/registers/wallets/transport/accounting seeds; `financeExtras` book/budget/fuel/WhatsApp no longer invent rows; fee tabs use live snapshot only.
+- Enquiry → admission → enroll fee gate left intact.
+
+---
+
 ## 9 December 2026 — Academic demo purge (API-only / blank if empty)
 
 - Removed inventing academic rows: report-card SAMPLE students/default marks, parent child profiles, student portal fake identity, exam/attendance/history static lists, leave seed requests, enterprise employee demo directory, class-attendance localStorage injector.

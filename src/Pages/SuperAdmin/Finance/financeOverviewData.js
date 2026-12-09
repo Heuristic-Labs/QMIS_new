@@ -65,10 +65,10 @@ export const transactionStatusBadgeColor = {
 }
 
 export const getOverviewSummary = () => [
-    { label: "Today's Collection", value: KPI_CARDS[0].value, sub: KPI_CARDS[0].trend },
-    { label: 'Pending Fees', value: KPI_CARDS[4].value, sub: 'Outstanding dues' },
-    { label: 'Net Surplus (YTD)', value: REPORTS_OVERVIEW[2].value, sub: REPORTS_OVERVIEW[2].sub },
-    { label: 'Closing Balance', value: COLLECTIONS_OVERVIEW[3].value, sub: COLLECTIONS_OVERVIEW[3].sub },
+    { label: "Today's Collection", value: KPI_CARDS[0]?.value ?? '₹0', sub: KPI_CARDS[0]?.trend ?? '—' },
+    { label: 'Pending Fees', value: KPI_CARDS[4]?.value ?? '₹0', sub: 'Outstanding dues' },
+    { label: 'Net Surplus (YTD)', value: REPORTS_OVERVIEW[2]?.value ?? '₹0', sub: REPORTS_OVERVIEW[2]?.sub ?? '—' },
+    { label: 'Closing Balance', value: COLLECTIONS_OVERVIEW[3]?.value ?? '₹0', sub: COLLECTIONS_OVERVIEW[3]?.sub ?? '—' },
     { label: 'Pending Finance Approvals', value: String(getPendingApprovalCount()), sub: 'Super Admin queue' },
 ]
 

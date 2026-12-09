@@ -239,17 +239,8 @@ describe('Visitors Module — Minimal Check-in / Check-out Redesign Tests', () =
         assert.strictEqual(foRecord.visitDuration, gkCheckedOut.visitDuration)
     })
 
-    test('9. Initial default demo visitors match mockup records', () => {
-        const ramesh = INITIAL_VISITOR_LOGS.find((v) => v.visitorName === 'Ramesh Kumar')
-        assert.ok(ramesh, 'Ramesh Kumar must exist in initial visitor records')
-        assert.strictEqual(ramesh.personToMeet, 'Dr. Kavita Sharma')
-        assert.strictEqual(ramesh.status, 'Checked In')
-
-        const priya = INITIAL_VISITOR_LOGS.find((v) => v.visitorName === 'Priya Menon')
-        assert.ok(priya, 'Priya Menon must exist in initial visitor records')
-        assert.strictEqual(priya.personToMeet, 'Admin Office')
-        assert.strictEqual(priya.status, 'Checked Out')
-        assert.strictEqual(priya.visitDuration, '35 minutes')
+    test('9. Initial visitor seed stays empty (no invented demo visitors)', () => {
+        assert.strictEqual(INITIAL_VISITOR_LOGS.length, 0)
     })
 })
 
