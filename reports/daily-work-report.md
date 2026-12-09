@@ -8,6 +8,16 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 9 December 2026 — Super Admin API-only (no demo data)
+
+- Registered Stores / Gate visitors / File Room / L&F / Helpdesk / employee-activity keys onto `/ops/*` collections; added backend `stores-*`, `fileroom-inward`, `org-*`, `employee-activities`, `gate-student-passes`.
+- Fail-closed getters: never auto-inject INITIAL_* seed; hydrate on Stores / File Room / Visitors / Helpdesk mount.
+- Super Admin Approvals: demo seeds off; inbox via `listApprovalsInboxApi` + activities.
+- Activity logs: no fixture fallback; Universal Reports sampleData cleared; Demo Activity + Re-entry removed from nav (redirect Module Health).
+- EO Lost & Found → live `LostFoundRegister` (`/ops/lost-found`); Dashboard notice fail-closed without API.
+
+---
+
 ## 8 December 2026 — #8 HR remaining collections cutover
 
 - Employee documents upload through `POST /files` then `PUT /hr/documents` (no metadata-only toast).

@@ -9,6 +9,12 @@
  */
 
 import { recordAuditLog, dispatchNotification } from '../AuditAndNotifications/centralAuditEngine.js'
+import {
+    getCampusMemory,
+    hydrateCampusKey,
+    saveCampusJson,
+    usesCampusApiForKey,
+} from '../../services/campusJsonStore.js'
 
 export const TICKETS_STORAGE_KEY = 'schoolerp-department-tickets-v1'
 
@@ -233,29 +239,35 @@ export const INITIAL_TICKETS = [
     }
 ]
 
-// Storage Accessors
+// Storage Accessors — fail-closed: never auto-write INITIAL_* into storage
 export const getDepartmentTickets = () => {
+    if (usesCampusApiForKey(TICKETS_STORAGE_KEY)) {
+        const mem = getCampusMemory(TICKETS_STORAGE_KEY)
+        if (mem != null) return mem
+        hydrateCampusKey(TICKETS_STORAGE_KEY)
+        return []
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             const raw = localStorage.getItem(TICKETS_STORAGE_KEY)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
+                if (Array.isArray(parsed)) return parsed
             }
         }
     } catch {
         /* ignore */
     }
-    if (_memoryTickets && Array.isArray(_memoryTickets) && _memoryTickets.length > 0) {
-        return _memoryTickets
-    }
-    _memoryTickets = [...INITIAL_TICKETS]
-    saveDepartmentTickets(_memoryTickets)
-    return _memoryTickets
+    if (_memoryTickets != null && Array.isArray(_memoryTickets)) return _memoryTickets
+    return []
 }
 
 export const saveDepartmentTickets = (tickets) => {
     _memoryTickets = tickets
+    if (usesCampusApiForKey(TICKETS_STORAGE_KEY)) {
+        saveCampusJson(TICKETS_STORAGE_KEY, tickets)
+        return
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(TICKETS_STORAGE_KEY, JSON.stringify(tickets))

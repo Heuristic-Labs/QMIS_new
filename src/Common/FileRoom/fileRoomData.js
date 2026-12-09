@@ -9,6 +9,12 @@
  */
 
 import { recordAuditLog, dispatchNotification } from '../AuditAndNotifications/centralAuditEngine.js'
+import {
+    getCampusMemory,
+    hydrateCampusKey,
+    saveCampusJson,
+    usesCampusApiForKey,
+} from '../../services/campusJsonStore.js'
 
 export const FILE_MASTER_STORAGE_KEY = 'schoolerp-file-master-v1'
 export const FILE_INWARD_STORAGE_KEY = 'schoolerp-file-inward-v1'
@@ -169,88 +175,58 @@ export const INITIAL_OUTWARD_RECORDS = [
     }
 ]
 
-// Storage Accessors
-export const getPhysicalFiles = () => {
+// Storage Accessors — fail-closed: never auto-write INITIAL_* into storage
+const readCampusList = (key, memory) => {
+    if (usesCampusApiForKey(key)) {
+        const mem = getCampusMemory(key)
+        if (mem != null) return mem
+        hydrateCampusKey(key)
+        return []
+    }
     try {
         if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(FILE_MASTER_STORAGE_KEY)
+            const raw = localStorage.getItem(key)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
+                if (Array.isArray(parsed)) return parsed
             }
         }
     } catch {
         /* ignore */
     }
-    if (_memoryFiles && Array.isArray(_memoryFiles) && _memoryFiles.length > 0) {
-        return _memoryFiles
-    }
-    _memoryFiles = [...INITIAL_FILES]
-    savePhysicalFiles(_memoryFiles)
-    return _memoryFiles
+    if (memory != null && Array.isArray(memory)) return memory
+    return []
 }
+
+const writeCampusList = (key, value, assignMemory) => {
+    assignMemory(value)
+    if (usesCampusApiForKey(key)) {
+        saveCampusJson(key, value)
+        return
+    }
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(key, JSON.stringify(value))
+        }
+    } catch {
+        /* ignore */
+    }
+}
+
+export const getPhysicalFiles = () => readCampusList(FILE_MASTER_STORAGE_KEY, _memoryFiles)
 
 export const savePhysicalFiles = (files) => {
-    _memoryFiles = files
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(FILE_MASTER_STORAGE_KEY, JSON.stringify(files))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(FILE_MASTER_STORAGE_KEY, files, (v) => { _memoryFiles = v })
 }
 
-export const getFileInwardRecords = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(FILE_INWARD_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
-            }
-        }
-    } catch {
-        /* ignore */
-    }
-    if (_memoryInward && Array.isArray(_memoryInward) && _memoryInward.length > 0) {
-        return _memoryInward
-    }
-    _memoryInward = [...INITIAL_INWARD_RECORDS]
-    saveFileInwardRecords(_memoryInward)
-    return _memoryInward
-}
+export const getFileInwardRecords = () => readCampusList(FILE_INWARD_STORAGE_KEY, _memoryInward)
 
 export const saveFileInwardRecords = (records) => {
-    _memoryInward = records
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(FILE_INWARD_STORAGE_KEY, JSON.stringify(records))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(FILE_INWARD_STORAGE_KEY, records, (v) => { _memoryInward = v })
 }
 
-export const getFileOutwardRecords = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(FILE_OUTWARD_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return evaluateOverdueFiles(parsed)
-            }
-        }
-    } catch {
-        /* ignore */
-    }
-    if (_memoryOutward && Array.isArray(_memoryOutward) && _memoryOutward.length > 0) {
-        return evaluateOverdueFiles(_memoryOutward)
-    }
-    _memoryOutward = [...INITIAL_OUTWARD_RECORDS]
-    saveFileOutwardRecords(_memoryOutward)
-    return evaluateOverdueFiles(_memoryOutward)
-}
+export const getFileOutwardRecords = () =>
+    evaluateOverdueFiles(readCampusList(FILE_OUTWARD_STORAGE_KEY, _memoryOutward))
 
 const evaluateOverdueFiles = (records) => {
     const today = new Date()
@@ -269,14 +245,7 @@ const evaluateOverdueFiles = (records) => {
 }
 
 export const saveFileOutwardRecords = (records) => {
-    _memoryOutward = records
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(FILE_OUTWARD_STORAGE_KEY, JSON.stringify(records))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(FILE_OUTWARD_STORAGE_KEY, records, (v) => { _memoryOutward = v })
 }
 
 // Transactional Workflows

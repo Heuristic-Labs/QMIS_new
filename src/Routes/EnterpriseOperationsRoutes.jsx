@@ -7,7 +7,7 @@ import FileRoomWorkspace from '../Common/FileRoom/FileRoomWorkspace'
 import DepartmentTicketingWorkspace from '../Common/DepartmentTicketing/DepartmentTicketingWorkspace'
 import DepartmentActivityMonitoringWorkspace from '../Common/EmployeeActivityMonitoring/DepartmentActivityMonitoringWorkspace'
 import EnterpriseTaskWorkspace from '../Common/TaskManagement/EnterpriseTaskWorkspace'
-import LostAndFoundWorkspace from '../Common/LostAndFound/LostAndFoundWorkspace'
+import LostFoundRegister from '../Common/demoDomain/LostFoundRegister'
 import AuditeeObservationsWorkspace from '../Common/AuditObservations/AuditeeObservationsWorkspace'
 import EscalationListPage from '../Common/EscalationManagement/EscalationListPage'
 import AddEscalationPage from '../Common/EscalationManagement/AddEscalationPage'
@@ -87,10 +87,10 @@ export const EnterpriseOperationsRoutes = ({ basePath, role = null }) => (
         <Route path={`${basePath}/task-management/my-tasks`} element={<EnterpriseTaskWorkspace roleOverride={role} />} />
         <Route path={`${basePath}/task-management/assign-tasks`} element={<EnterpriseTaskWorkspace roleOverride={role} />} />
 
-        {/* 7. Lost & Found Management */}
-        <Route path={`${basePath}/lost-and-found`} element={<LostAndFoundWorkspace roleOverride={role} />} />
-        <Route path={`${basePath}/lost-and-found/:tab`} element={<LostAndFoundWorkspace roleOverride={role} />} />
-        <Route path={`${basePath}/lost-found`} element={<LostAndFoundWorkspace roleOverride={role} />} />
+        {/* 7. Lost & Found Management — live /ops/lost-found only (no browser demo SoT) */}
+        <Route path={`${basePath}/lost-and-found`} element={<LostFoundRegister />} />
+        <Route path={`${basePath}/lost-and-found/:tab`} element={<LostFoundRegister />} />
+        <Route path={`${basePath}/lost-found`} element={<LostFoundRegister />} />
 
         {/* 8. Audit Observations (Bidirectional: Received & Responded for all Auditee Roles) */}
         <Route path={`${basePath}/audit-observations`} element={<AuditeeObservationsWorkspace roleOverride={role} />} />

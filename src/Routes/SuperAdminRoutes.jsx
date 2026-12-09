@@ -27,7 +27,6 @@ import StarRatings from '../Pages/SuperAdmin/StarRatings/StarRatings'
 import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecognitionPage'
 import ActivityLogList from '../Pages/SuperAdmin/ActivityLogs/ActivityLogList'
 import ViewActivityLog from '../Pages/SuperAdmin/ActivityLogs/ViewActivityLog'
-import { DemoActivityPage, ReentryPage } from '../Common/demoDomain/DemoScreens'
 import ModuleHealthPage from '../Pages/SuperAdmin/ModuleHealth/ModuleHealthPage'
 import TransportOverview from '../Pages/SuperAdmin/TransportOverview/TransportOverview'
 import ApprovalsList from '../Pages/SuperAdmin/Approvals/ApprovalsList'
@@ -119,8 +118,8 @@ const SuperAdminRoutes = () => {
             <Route path="/super-admin/activity-logs/approval-actions" element={<ActivityLogList logType="approval-actions" />} />
             <Route path="/super-admin/activity-logs/audit-logs" element={<ActivityLogList logType="audit-logs" />} />
             <Route path="/super-admin/activity-logs/failed-logins" element={<ActivityLogList logType="failed-logins" />} />
-            <Route path="/super-admin/activity-logs/demo-activity" element={<DemoActivityPage />} />
-            <Route path="/super-admin/reentry" element={<ReentryPage />} />
+            <Route path="/super-admin/activity-logs/demo-activity" element={<Navigate to="/super-admin/module-health" replace />} />
+            <Route path="/super-admin/reentry" element={<Navigate to="/super-admin/module-health" replace />} />
             <Route path="/super-admin/module-health" element={<ModuleHealthPage />} />
             <Route path="/super-admin/activity-logs/view/:id" element={<ViewActivityLog />} />
 

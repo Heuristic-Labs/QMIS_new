@@ -6,6 +6,12 @@ import { applyWorkflowDecision, WORKFLOW_TYPES } from '../approvals/approvalEngi
  */
 
 import { ENTERPRISE_EMPLOYEES } from '../AttendanceAndLeave/attendanceLeaveData.js'
+import {
+    getCampusMemory,
+    hydrateCampusKey,
+    saveCampusJson,
+    usesCampusApiForKey,
+} from '../../services/campusJsonStore.js'
 
 export const ACTIVITY_STORAGE_KEY = 'schoolerp-employee-activities-v1'
 
@@ -147,29 +153,35 @@ export const INITIAL_EMPLOYEE_ACTIVITIES = [
     }
 ]
 
-// Storage Accessors
+// Storage Accessors — fail-closed: never auto-write INITIAL_* into storage
 export const getAllEmployeeActivities = () => {
+    if (usesCampusApiForKey(ACTIVITY_STORAGE_KEY)) {
+        const mem = getCampusMemory(ACTIVITY_STORAGE_KEY)
+        if (mem != null) return mem
+        hydrateCampusKey(ACTIVITY_STORAGE_KEY)
+        return []
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             const raw = localStorage.getItem(ACTIVITY_STORAGE_KEY)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
+                if (Array.isArray(parsed)) return parsed
             }
         }
     } catch {
         /* ignore */
     }
-    if (_memoryActivities && Array.isArray(_memoryActivities) && _memoryActivities.length > 0) {
-        return _memoryActivities
-    }
-    _memoryActivities = [...INITIAL_EMPLOYEE_ACTIVITIES]
-    saveEmployeeActivities(_memoryActivities)
-    return _memoryActivities
+    if (_memoryActivities != null && Array.isArray(_memoryActivities)) return _memoryActivities
+    return []
 }
 
 export const saveEmployeeActivities = (activities) => {
     _memoryActivities = activities
+    if (usesCampusApiForKey(ACTIVITY_STORAGE_KEY)) {
+        saveCampusJson(ACTIVITY_STORAGE_KEY, activities)
+        return
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(ACTIVITY_STORAGE_KEY, JSON.stringify(activities))

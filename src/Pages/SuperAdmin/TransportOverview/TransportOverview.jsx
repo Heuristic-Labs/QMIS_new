@@ -155,7 +155,7 @@ const TransportOverview = () => {
     }, [apiMode, reloadKey])
 
     const current = liveState.key === reloadKey
-    const status = !apiMode ? 'demo' : current ? liveState.status : 'loading'
+    const status = !apiMode ? 'failed' : current ? liveState.status : 'loading'
     const vehicleDocuments = useMemo(
         () => (apiMode ? deriveVehicleDocuments(liveState.vehicles) : []),
         [apiMode, liveState.vehicles],
@@ -352,7 +352,7 @@ const TransportOverview = () => {
             </div>
 
             <IntegrationNotice
-                state={apiMode ? 'live' : 'demo'}
+                state={apiMode ? 'live' : 'failed'}
                 title={apiMode ? 'Live Campus Transport Records (PostgreSQL)' : 'Browser sample transport overview'}
                 description={apiMode
                     ? 'Hydrated read-only from Transport Manager collections in PostgreSQL; vehicle documents derive from live fleet expiry fields.'

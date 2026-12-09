@@ -339,23 +339,23 @@ const INITIAL_ENTERPRISE_TASKS = [
 ]
 
 const readTasks = () => {
+    // Fail-closed: never seed INITIAL_ENTERPRISE_TASKS into storage.
+    // When canUseTasksApi(), callers use apiTasks() via readSource() instead.
     try {
         if (typeof localStorage !== 'undefined') {
             const raw = localStorage.getItem(STORAGE_KEY)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
+                if (Array.isArray(parsed)) return parsed
             }
         }
     } catch {
         // ignore invalid storage
     }
-    if (_memoryTasks && Array.isArray(_memoryTasks) && _memoryTasks.length > 0) {
+    if (_memoryTasks != null && Array.isArray(_memoryTasks)) {
         return _memoryTasks
     }
-    _memoryTasks = [...INITIAL_ENTERPRISE_TASKS]
-    writeTasks(_memoryTasks)
-    return _memoryTasks
+    return []
 }
 
 const writeTasks = (tasks) => {

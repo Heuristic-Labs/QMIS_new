@@ -133,7 +133,7 @@ const AuditReportsOverview = () => {
             </div>
 
             <IntegrationNotice
-                state={apiMode ? 'live' : 'demo'}
+                state={apiMode ? 'live' : 'failed'}
                 title={apiMode ? 'Live Audit Findings & Compliance Metrics' : 'Browser sample audit reports'}
                 description={apiMode
                     ? 'Scores and department rankings are computed directly from live Joint Director / Auditor findings in PostgreSQL.'

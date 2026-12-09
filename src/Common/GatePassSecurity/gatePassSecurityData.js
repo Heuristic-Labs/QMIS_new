@@ -10,6 +10,12 @@
 
 import { recordAuditLog, dispatchNotification, getAuditLogs } from '../AuditAndNotifications/centralAuditEngine.js'
 import { ENTERPRISE_EMPLOYEES } from '../AttendanceAndLeave/attendanceLeaveData.js'
+import {
+    getCampusMemory,
+    hydrateCampusKey,
+    saveCampusJson,
+    usesCampusApiForKey,
+} from '../../services/campusJsonStore.js'
 
 export const GATE_PASS_STORAGE_KEY = 'schoolerp-gate-passes-v1'
 export const VISITOR_LOG_STORAGE_KEY = 'schoolerp-visitor-gate-logs-v1'
@@ -653,6 +659,12 @@ export const calculateVisitDuration = (entryDate, entryTime, exitDate, exitTime,
 // ============================================================================
 
 export const getVisitorLogs = () => {
+    if (usesCampusApiForKey(VISITOR_LOG_STORAGE_KEY)) {
+        const mem = getCampusMemory(VISITOR_LOG_STORAGE_KEY)
+        if (mem != null) return mem
+        hydrateCampusKey(VISITOR_LOG_STORAGE_KEY)
+        return []
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             const raw = localStorage.getItem(VISITOR_LOG_STORAGE_KEY)
@@ -667,13 +679,16 @@ export const getVisitorLogs = () => {
     if (_memoryVisitorLogs !== null && Array.isArray(_memoryVisitorLogs)) {
         return _memoryVisitorLogs
     }
-    _memoryVisitorLogs = [...INITIAL_VISITOR_LOGS]
-    saveVisitorLogs(_memoryVisitorLogs)
-    return _memoryVisitorLogs
+    return []
 }
 
 export const saveVisitorLogs = (logs) => {
     _memoryVisitorLogs = logs
+    if (usesCampusApiForKey(VISITOR_LOG_STORAGE_KEY)) {
+        saveCampusJson(VISITOR_LOG_STORAGE_KEY, logs)
+        notifyMovementSync({ type: 'VISITORS_SAVED' })
+        return
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(VISITOR_LOG_STORAGE_KEY, JSON.stringify(logs))
@@ -856,16 +871,22 @@ export const getVisitorById = (id) => {
 // ============================================================================
 
 export const getStudentGatePasses = () => {
+    if (usesCampusApiForKey(STUDENT_GATE_PASS_STORAGE_KEY)) {
+        const mem = getCampusMemory(STUDENT_GATE_PASS_STORAGE_KEY)
+        if (mem != null) return evaluateStudentGatePassOverdue(mem)
+        hydrateCampusKey(STUDENT_GATE_PASS_STORAGE_KEY)
+        return []
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             const raw = localStorage.getItem(STUDENT_GATE_PASS_STORAGE_KEY)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) {
+                if (Array.isArray(parsed)) {
                     return evaluateStudentGatePassOverdue(parsed)
                 }
             }
-            // Check legacy front-office storage if unified is not yet set
+            // Check legacy front-office storage if unified is not yet set (no seed)
             const legacyRaw = localStorage.getItem(LEGACY_STUDENT_GATE_PASS_KEY)
             if (legacyRaw) {
                 const parsedLegacy = JSON.parse(legacyRaw)
@@ -909,9 +930,7 @@ export const getStudentGatePasses = () => {
     if (_memoryStudentGatePasses !== null && Array.isArray(_memoryStudentGatePasses)) {
         return evaluateStudentGatePassOverdue(_memoryStudentGatePasses)
     }
-    _memoryStudentGatePasses = [...INITIAL_STUDENT_GATE_PASSES]
-    saveStudentGatePasses(_memoryStudentGatePasses)
-    return evaluateStudentGatePassOverdue(_memoryStudentGatePasses)
+    return []
 }
 
 const evaluateStudentGatePassOverdue = (passes) => {
@@ -946,6 +965,11 @@ const evaluateStudentGatePassOverdue = (passes) => {
 
 export const saveStudentGatePasses = (passes) => {
     _memoryStudentGatePasses = passes
+    if (usesCampusApiForKey(STUDENT_GATE_PASS_STORAGE_KEY)) {
+        saveCampusJson(STUDENT_GATE_PASS_STORAGE_KEY, passes)
+        notifyMovementSync({ type: 'GATE_PASSES_SAVED' })
+        return
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(STUDENT_GATE_PASS_STORAGE_KEY, JSON.stringify(passes))
@@ -1475,23 +1499,27 @@ export const getUnifiedGatekeeperKPIs = () => {
 // ============================================================================
 
 export const getGatePasses = () => {
+    if (usesCampusApiForKey(GATE_PASS_STORAGE_KEY)) {
+        const mem = getCampusMemory(GATE_PASS_STORAGE_KEY)
+        if (mem != null) return evaluateOverdueStatuses(mem)
+        hydrateCampusKey(GATE_PASS_STORAGE_KEY)
+        return []
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             const raw = localStorage.getItem(GATE_PASS_STORAGE_KEY)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return evaluateOverdueStatuses(parsed)
+                if (Array.isArray(parsed)) return evaluateOverdueStatuses(parsed)
             }
         }
     } catch {
         /* ignore */
     }
-    if (_memoryGatePasses && Array.isArray(_memoryGatePasses) && _memoryGatePasses.length > 0) {
+    if (_memoryGatePasses != null && Array.isArray(_memoryGatePasses)) {
         return evaluateOverdueStatuses(_memoryGatePasses)
     }
-    _memoryGatePasses = [...INITIAL_GATE_PASSES]
-    saveGatePasses(_memoryGatePasses)
-    return evaluateOverdueStatuses(_memoryGatePasses)
+    return []
 }
 
 const evaluateOverdueStatuses = (passes) => {
@@ -1512,6 +1540,11 @@ const evaluateOverdueStatuses = (passes) => {
 
 export const saveGatePasses = (passes) => {
     _memoryGatePasses = passes
+    if (usesCampusApiForKey(GATE_PASS_STORAGE_KEY)) {
+        saveCampusJson(GATE_PASS_STORAGE_KEY, passes)
+        notifyMovementSync({ type: 'MATERIAL_PASSES_SAVED' })
+        return
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(GATE_PASS_STORAGE_KEY, JSON.stringify(passes))

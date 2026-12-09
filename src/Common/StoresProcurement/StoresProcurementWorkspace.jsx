@@ -37,6 +37,12 @@ import { purchaseService } from '../../services/modules/purchaseService'
 import { inventoryService } from '../../services/modules/inventoryService'
 import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
 import {
+    INVENTORY_STORAGE_KEY,
+    REQUISITIONS_STORAGE_KEY,
+    PO_STORAGE_KEY,
+    GRN_STORAGE_KEY,
+    STOCK_ISSUE_STORAGE_KEY,
+    VENDORS_STORAGE_KEY,
     getInventoryCatalog,
     saveInventoryCatalog,
     getMaterialRequisitions,
@@ -59,6 +65,7 @@ import {
     receiveAuditQuantities,
     giveAuditQuantities
 } from './storesProcurementData'
+import { hydrateCampusKey } from '../../services/campusJsonStore'
 import {
     getGoodsReceivedPasses,
     updateGoodsReceivedPass
@@ -99,6 +106,21 @@ export default function StoresProcurementWorkspace({ defaultTab = 'overview', ro
         setActionMessage(msg)
         setTimeout(() => setActionMessage(''), 4000)
     }
+
+    useEffect(() => {
+        let cancelled = false
+        Promise.all([
+            hydrateCampusKey(INVENTORY_STORAGE_KEY),
+            hydrateCampusKey(REQUISITIONS_STORAGE_KEY),
+            hydrateCampusKey(PO_STORAGE_KEY),
+            hydrateCampusKey(GRN_STORAGE_KEY),
+            hydrateCampusKey(STOCK_ISSUE_STORAGE_KEY),
+            hydrateCampusKey(VENDORS_STORAGE_KEY),
+        ]).finally(() => {
+            if (!cancelled) setRefreshKey((k) => k + 1)
+        })
+        return () => { cancelled = true }
+    }, [])
 
     // Live Queries
     const catalog = useMemo(() => {

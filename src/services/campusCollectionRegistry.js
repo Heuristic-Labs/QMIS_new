@@ -148,6 +148,23 @@ export const CAMPUS_COLLECTION_BY_STORAGE_KEY = {
     'schoolerp-cctv-footage-requests-v1': { kind: 'ops', collection: 'cctv-footage-requests' },
     'schoolerp-cctv-camera-status-v1': { kind: 'ops', collection: 'cctv-camera-status' },
     'schoolerp-pro-gov-cases-v1': { kind: 'ops', collection: 'pro-gov-cases' },
+    // Super Admin / enterprise ops (fail-closed API cutover)
+    'schoolerp-inventory-catalog-v1': { kind: 'ops', collection: 'shared-inventory' },
+    'schoolerp-material-requisitions-v1': { kind: 'ops', collection: 'shared-procurement' },
+    'schoolerp-purchase-orders-v1': { kind: 'ops', collection: 'stores-purchase-orders' },
+    'schoolerp-goods-receipts-v1': { kind: 'ops', collection: 'stores-goods-receipts' },
+    'schoolerp-stock-issues-v1': { kind: 'ops', collection: 'stationery-stock-issues' },
+    'schoolerp-procurement-vendors-v1': { kind: 'ops', collection: 'stores-vendors' },
+    'schoolerp-visitor-gate-logs-v1': { kind: 'ops', collection: 'gate-visitors' },
+    'schoolerp-gate-passes-v1': { kind: 'ops', collection: 'stores-gate-passes' },
+    'schoolerp-student-gate-passes-v1': { kind: 'ops', collection: 'gate-student-passes' },
+    'schoolerp-file-master-v1': { kind: 'ops', collection: 'fileroom-register' },
+    'schoolerp-file-inward-v1': { kind: 'ops', collection: 'fileroom-inward' },
+    'schoolerp-file-outward-v1': { kind: 'ops', collection: 'fileroom-issues' },
+    'schoolerp-lost-items-v1': { kind: 'ops', collection: 'org-lost-items' },
+    'schoolerp-found-items-v1': { kind: 'ops', collection: 'org-found-items' },
+    'schoolerp-department-tickets-v1': { kind: 'ops', collection: 'it-support-tickets' },
+    'schoolerp-employee-activities-v1': { kind: 'ops', collection: 'employee-activities' },
 }
 
 export const resolveCampusCollection = (storageKey) =>

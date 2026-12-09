@@ -30,6 +30,9 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
 import {
+    FILE_MASTER_STORAGE_KEY,
+    FILE_INWARD_STORAGE_KEY,
+    FILE_OUTWARD_STORAGE_KEY,
     getPhysicalFiles,
     savePhysicalFiles,
     getFileInwardRecords,
@@ -38,6 +41,7 @@ import {
     issuePhysicalFile,
     returnPhysicalFile
 } from './fileRoomData'
+import { hydrateCampusKey } from '../../services/campusJsonStore'
 
 export default function FileRoomWorkspace({ defaultTab = 'overview', roleOverride = null }) {
     const { role: authRole, email: authEmail, name: authName } = useAuth()
@@ -79,6 +83,18 @@ export default function FileRoomWorkspace({ defaultTab = 'overview', roleOverrid
         setActionMessage(msg)
         setTimeout(() => setActionMessage(''), 4000)
     }
+
+    useEffect(() => {
+        let cancelled = false
+        Promise.all([
+            hydrateCampusKey(FILE_MASTER_STORAGE_KEY),
+            hydrateCampusKey(FILE_INWARD_STORAGE_KEY),
+            hydrateCampusKey(FILE_OUTWARD_STORAGE_KEY),
+        ]).finally(() => {
+            if (!cancelled) setRefreshKey((k) => k + 1)
+        })
+        return () => { cancelled = true }
+    }, [])
 
     // Queries
     const files = useMemo(() => {

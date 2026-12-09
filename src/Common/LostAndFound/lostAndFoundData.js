@@ -9,6 +9,12 @@
  */
 
 import { recordAuditLog, dispatchNotification } from '../AuditAndNotifications/centralAuditEngine.js'
+import {
+    getCampusMemory,
+    hydrateCampusKey,
+    saveCampusJson,
+    usesCampusApiForKey,
+} from '../../services/campusJsonStore.js'
 
 export const LOST_ITEMS_STORAGE_KEY = 'schoolerp-lost-items-v1'
 export const FOUND_ITEMS_STORAGE_KEY = 'schoolerp-found-items-v1'
@@ -151,67 +157,54 @@ export const INITIAL_FOUND_ITEMS = [
     }
 ]
 
-// Storage Accessors
-export const getLostItems = () => {
+// Storage Accessors — fail-closed: never auto-write INITIAL_* into storage
+const readCampusList = (key, memory) => {
+    if (usesCampusApiForKey(key)) {
+        const mem = getCampusMemory(key)
+        if (mem != null) return mem
+        hydrateCampusKey(key)
+        return []
+    }
     try {
         if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(LOST_ITEMS_STORAGE_KEY)
+            const raw = localStorage.getItem(key)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
+                if (Array.isArray(parsed)) return parsed
             }
         }
     } catch {
         /* ignore */
     }
-    if (_memoryLostItems && Array.isArray(_memoryLostItems) && _memoryLostItems.length > 0) {
-        return _memoryLostItems
-    }
-    _memoryLostItems = [...INITIAL_LOST_ITEMS]
-    saveLostItems(_memoryLostItems)
-    return _memoryLostItems
+    if (memory != null && Array.isArray(memory)) return memory
+    return []
 }
+
+const writeCampusList = (key, value, assignMemory) => {
+    assignMemory(value)
+    if (usesCampusApiForKey(key)) {
+        saveCampusJson(key, value)
+        return
+    }
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(key, JSON.stringify(value))
+        }
+    } catch {
+        /* ignore */
+    }
+}
+
+export const getLostItems = () => readCampusList(LOST_ITEMS_STORAGE_KEY, _memoryLostItems)
 
 export const saveLostItems = (items) => {
-    _memoryLostItems = items
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(LOST_ITEMS_STORAGE_KEY, JSON.stringify(items))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(LOST_ITEMS_STORAGE_KEY, items, (v) => { _memoryLostItems = v })
 }
 
-export const getFoundItems = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(FOUND_ITEMS_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
-            }
-        }
-    } catch {
-        /* ignore */
-    }
-    if (_memoryFoundItems && Array.isArray(_memoryFoundItems) && _memoryFoundItems.length > 0) {
-        return _memoryFoundItems
-    }
-    _memoryFoundItems = [...INITIAL_FOUND_ITEMS]
-    saveFoundItems(_memoryFoundItems)
-    return _memoryFoundItems
-}
+export const getFoundItems = () => readCampusList(FOUND_ITEMS_STORAGE_KEY, _memoryFoundItems)
 
 export const saveFoundItems = (items) => {
-    _memoryFoundItems = items
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(FOUND_ITEMS_STORAGE_KEY, JSON.stringify(items))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(FOUND_ITEMS_STORAGE_KEY, items, (v) => { _memoryFoundItems = v })
 }
 
 // Matchmaking Logic

@@ -30,6 +30,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
 import {
+    TICKETS_STORAGE_KEY,
     DEPARTMENT_CONFIGS,
     getDepartmentTickets,
     raiseDepartmentTicket,
@@ -37,6 +38,7 @@ import {
     updateTicketProgress,
     confirmTicketClosure
 } from './departmentTicketingData'
+import { hydrateCampusKey } from '../../services/campusJsonStore'
 import { ENTERPRISE_EMPLOYEES } from '../AttendanceAndLeave/attendanceLeaveData'
 
 export default function DepartmentTicketingWorkspace({ defaultTab = 'overview', roleOverride = null }) {
@@ -92,6 +94,14 @@ export default function DepartmentTicketingWorkspace({ defaultTab = 'overview', 
         setActionMessage(msg)
         setTimeout(() => setActionMessage(''), 4000)
     }
+
+    useEffect(() => {
+        let cancelled = false
+        hydrateCampusKey(TICKETS_STORAGE_KEY).finally(() => {
+            if (!cancelled) setRefreshKey((k) => k + 1)
+        })
+        return () => { cancelled = true }
+    }, [])
 
     // Queries
     const allTickets = useMemo(() => {

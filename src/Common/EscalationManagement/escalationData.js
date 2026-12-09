@@ -246,6 +246,7 @@ export const hydrateEscalationsFromApi = async ({ includeAll = false } = {}) => 
     try {
         const requests = [listEscalationsApi('mine'), listEscalationsApi('received')]
         if (includeAll) {
+            // Empty array on failure is OK — do not seed demo escalations.
             requests.push(listEscalationsApi('all').catch(() => []))
         }
         const results = await Promise.all(requests)
@@ -298,7 +299,7 @@ export const getAllEscalations = () => {
             const stored = localStorage.getItem(UNIFIED_STORAGE_KEY)
             if (stored !== null) {
                 const parsed = JSON.parse(stored)
-                if (Array.isArray(parsed) && parsed.length > 0) {
+                if (Array.isArray(parsed)) {
                     return parsed.map(normalizeEscalation)
                 }
             }
@@ -306,9 +307,8 @@ export const getAllEscalations = () => {
     } catch {
         /* ignore */
     }
-
-    saveAllEscalations(INITIAL_ESCALATIONS)
-    return INITIAL_ESCALATIONS.map(normalizeEscalation)
+    // Fail-closed: never write INITIAL_ESCALATIONS into storage.
+    return []
 }
 
 /** @deprecated Use getSentEscalations / getReceivedEscalations — kept for compatibility */

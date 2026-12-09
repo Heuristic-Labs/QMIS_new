@@ -19,7 +19,6 @@ import {
     getListColumns,
     getLogStatusOptions,
     getLogSummary,
-    getLogsByType,
 } from './activityLogsData'
 import {
     cacheLiveAuditRows,
@@ -72,9 +71,10 @@ const ActivityLogList = ({ logType }) => {
 
     const isCurrent = queryState.key === requestKey
     const liveStatus = !apiMode ? 'idle' : isCurrent ? queryState.status : 'loading'
+    // Fail-closed: never fall back to getLogsByType fixtures when API mode is off.
     const records = useMemo(
-        () => (apiMode ? (isCurrent ? queryState.rows : []) : getLogsByType(logType)),
-        [apiMode, isCurrent, logType, queryState.rows],
+        () => (apiMode ? (isCurrent ? queryState.rows : []) : []),
+        [apiMode, isCurrent, queryState.rows],
     )
 
     const listColumns = useMemo(() => getListColumns(logType), [logType])
@@ -131,15 +131,15 @@ const ActivityLogList = ({ logType }) => {
                     ? (liveStatus === 'loading'
                         ? 'Loading server audit trail…'
                         : `${records.length} server audit records · ${filteredRecords.length} matching`)
-                    : `${records.length} browser-stored records · ${filteredRecords.length} matching`}
+                    : 'API required — no local fixture records'}
             />
 
             <IntegrationNotice
-                state={apiMode ? 'live' : 'demo'}
-                title={apiMode ? 'Live PostgreSQL audit trail (append-only)' : 'Demonstration audit evidence'}
+                state={apiMode ? 'connected' : 'failed'}
+                title={apiMode ? 'Live PostgreSQL audit trail (append-only)' : 'Activity logs require live API'}
                 description={apiMode
                     ? 'Events are streamed read-only from /api/v1/audit-logs in PostgreSQL.'
-                    : 'These records are local sample data when signed out. Production logs must be server-generated and append-only.'}
+                    : 'No demo or browser fixture data is shown. Sign in with API auth to load the append-only server audit trail.'}
             />
 
             {apiMode && liveStatus === 'error' && (

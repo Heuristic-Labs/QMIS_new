@@ -127,7 +127,7 @@ const AuditReportsSectionList = ({ sectionKey }) => {
             </div>
 
             <IntegrationNotice
-                state={apiMode ? 'live' : 'demo'}
+                state={apiMode ? 'live' : 'failed'}
                 title={apiMode ? `Live ${meta.label}` : `Browser sample ${meta.label.toLowerCase()}`}
                 description={apiMode
                     ? 'Derived directly from live audit findings in PostgreSQL.'

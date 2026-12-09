@@ -113,9 +113,19 @@ COLLECTIONS: dict[str, str] = {
     # Non-Academics — File Room / CCTV / PRO (JSON campus collections).
     "fileroom-register": "FRG",
     "fileroom-issues": "FIS",
+    "fileroom-inward": "FIN",
     "cctv-footage-requests": "CFR",
     "cctv-camera-status": "CCS",
     "pro-gov-cases": "PGC",
+    # Super Admin / enterprise stores & gate (API-only cutover).
+    "stores-purchase-orders": "SPO",
+    "stores-goods-receipts": "SGR",
+    "stores-vendors": "SVN",
+    "stores-gate-passes": "SGP",
+    "gate-student-passes": "GSP",
+    "org-lost-items": "OLI",
+    "org-found-items": "OFI",
+    "employee-activities": "EAC",
 }
 
 _ADMINS = {"admin", "superadmin", "managing_director"}
@@ -197,6 +207,8 @@ def _writers_for(collection: str) -> set[str]:
     if collection.startswith("maint-"):
         return _MAINT
     if collection.startswith("shared-"):
+        return _STORES
+    if collection.startswith("stores-"):
         return _STORES
     if collection.startswith("jd-"):
         return _JD

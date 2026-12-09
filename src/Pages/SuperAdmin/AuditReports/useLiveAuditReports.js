@@ -56,7 +56,7 @@ export const useLiveAuditReports = () => {
     const current = state.key === reloadKey
     return {
         apiMode,
-        status: !apiMode ? 'demo' : current ? state.status : 'loading',
+        status: !apiMode ? 'failed' : current ? state.status : 'loading',
         live: current && state.live ? state.live : buildLiveAuditReports([]),
         error: current ? state.error : '',
         reload: () => setReloadKey((k) => k + 1),

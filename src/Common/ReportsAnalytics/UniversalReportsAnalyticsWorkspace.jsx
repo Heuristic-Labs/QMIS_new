@@ -28,6 +28,7 @@ import {
 import { toast } from 'react-toastify'
 import { useAuth } from '../../context/AuthContext'
 import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
+import { IntegrationNotice } from '../ui'
 
 const ROLE_REPORT_SUITES = {
     academic: {
@@ -38,13 +39,7 @@ const ROLE_REPORT_SUITES = {
             { id: 'capca-evaluation', name: 'Continuous Assessment (CA / PCA) Analysis', desc: 'Internal test score progression and rubric performance benchmarks' },
             { id: 'grade-distribution', name: 'CBES Merit & Grade Distribution Roster', desc: 'A+ through F percentile bands and honor roll student roster' }
         ],
-        sampleData: [
-            { col1: 'Grade 10 - Section A', col2: 'Mathematics', col3: 'Annual Exam 2026', col4: '88.4%', col5: '100% Pass', col6: 'Rank 1: Aarav Sharma', status: 'Completed', date: '2026-10-28' },
-            { col1: 'Grade 10 - Section B', col2: 'Science', col3: 'Annual Exam 2026', col4: '82.1%', col5: '97.2% Pass', col6: 'Rank 1: Diya Nair', status: 'Completed', date: '2026-10-28' },
-            { col1: 'Grade 9 - Section A', col2: 'English Language', col3: 'Term 1 Exam', col4: '79.5%', col5: '95.0% Pass', col6: 'Rank 1: Rohan Verma', status: 'Completed', date: '2026-10-25' },
-            { col1: 'Grade 9 - Section B', col2: 'Computer Science', col3: 'Continuous Assessment 2', col4: '91.0%', col5: '100% Pass', col6: 'Rank 1: Ananya Reddy', status: 'Completed', date: '2026-10-20' },
-            { col1: 'Grade 8 - Section A', col2: 'Social Studies', col3: 'Mid Term Test', col4: '76.8%', col5: '92.5% Pass', col6: 'Rank 1: Aditya Menon', status: 'Completed', date: '2026-10-15' }
-        ],
+        sampleData: [],
         columns: ['Class / Batch', 'Subject', 'Assessment Phase', 'Class Average', 'Pass Rate', 'Top Performer', 'Audit Status', 'Date']
     },
     administrative: {
@@ -55,12 +50,7 @@ const ROLE_REPORT_SUITES = {
             { id: 'escalation-sla', name: 'Escalation Management & Helpdesk SLA', desc: 'Department response times, unresolved grievances, and resolution velocity' },
             { id: 'payroll-headcount', name: 'Workforce Headcount & Payroll Allocation', desc: 'Department staffing quotas, contract renewals, and gratuity fund' }
         ],
-        sampleData: [
-            { col1: 'Academic Administration', col2: '48 Staff Members', col3: '96.4% Present', col4: '4 Approved Leaves', col5: '0 Pending Escalations', col6: 'Full Compliance', status: 'Completed', date: '2026-10-30' },
-            { col1: 'Operations & Maintenance', col2: '32 Staff Members', col3: '93.8% Present', col4: '2 Approved Leaves', col5: '1 Pending Task', col6: 'Reviewed by HR', status: 'Completed', date: '2026-10-30' },
-            { col1: 'Transport & Fleet Logistics', col2: '24 Drivers/Attendants', col3: '100% Present', col4: '0 Leaves', col5: '14 Routes Active', col6: 'Verified by HOD', status: 'Completed', date: '2026-10-30' },
-            { col1: 'Front Office & Admissions', col2: '8 Executives', col3: '100% Present', col4: '0 Leaves', col5: '18 New Enquiries', col6: 'Active Follow-up', status: 'Completed', date: '2026-10-29' }
-        ],
+        sampleData: [],
         columns: ['Department / Unit', 'Staff Strength', 'Attendance Rate', 'Leave Outflow', 'Operational Metric', 'HR Audit Sign', 'Status', 'Date']
     },
     financial: {
@@ -70,11 +60,7 @@ const ROLE_REPORT_SUITES = {
             { id: 'budget-expenditure', name: 'Departmental Budget & Expense Ledger', desc: 'Procurement costs, utility payments, and variance against allocations' },
             { id: 'concessions-audit', name: 'Staff Child & Merit Concession Audit', desc: 'Authorized fee waivers, sports scholarships, and documentation proofs' }
         ],
-        sampleData: [
-            { col1: 'Term 2 Tuition Fee', col2: '₹ 84,50,000 Expected', col3: '₹ 79,20,000 Collected', col4: '93.7% Realized', col5: '₹ 5,30,000 Outstanding', col6: 'Reminder SMS Sent', status: 'Active', date: '2026-10-30' },
-            { col1: 'Transport Bus Fleet Fee', col2: '₹ 18,20,000 Expected', col3: '₹ 17,90,000 Collected', col4: '98.3% Realized', col5: '₹ 30,000 Outstanding', col6: 'Reconciled with Fleet', status: 'Completed', date: '2026-10-28' },
-            { col1: 'Science Lab Modernization', col2: '₹ 12,00,000 Allocated', col3: '₹ 11,45,000 Utilized', col4: '95.4% Spent', col5: '₹ 55,000 Surplus', col6: 'PO Processed', status: 'Completed', date: '2026-10-22' }
-        ],
+        sampleData: [],
         columns: ['Financial Head', 'Target Budget', 'Total Realized', 'Collection %', 'Variance / Dues', 'Finance Notes', 'Status', 'Date']
     },
     logistics: {
@@ -84,11 +70,7 @@ const ROLE_REPORT_SUITES = {
             { id: 'store-stock', name: 'Stores Inventory Valuation & Movement', desc: 'Fast-moving stationery items, stockouts, and replenishment triggers' },
             { id: 'visitor-traffic', name: 'Campus Gate Passes & Visitor Footfall', desc: 'Parent check-ins, delivery vehicles, and security gate clearances' }
         ],
-        sampleData: [
-            { col1: 'Route 01 - North Sector', col2: 'Bus TN-58-A-1024', col3: '42 Students', col4: '14.2 km/Ltr', col5: 'Fitness Exp: Dec 2027', col6: 'Driver: K. Selvam', status: 'Active', date: '2026-10-30' },
-            { col1: 'Route 04 - IT Expressway', col2: 'Bus TN-58-B-3389', col3: '38 Students', col4: '13.8 km/Ltr', col5: 'Fitness Exp: Jan 2028', col6: 'Driver: R. Munusamy', status: 'Active', date: '2026-10-30' },
-            { col1: 'Stationery Main Depot', col2: 'SKU Inventory: 248 Items', col3: '₹ 4,85,000 Valuation', col4: '12 Low Stock Items', col5: 'PO Placed for Paper Reams', col6: 'Store Mgr Verified', status: 'Completed', date: '2026-10-29' }
-        ],
+        sampleData: [],
         columns: ['Operational Asset', 'Identity / Registration', 'Capacity / Count', 'Operational Metric', 'Compliance Status', 'Officer Incharge', 'State', 'Date']
     },
     audit: {
@@ -97,11 +79,7 @@ const ROLE_REPORT_SUITES = {
             { id: 'audit-findings', name: 'Internal Audit Finding Closure & ATR Matrix', desc: 'High/Medium/Low observations, corrective actions taken, and overdue items' },
             { id: 'compliance-index', name: 'Departmental Compliance Scorecard', desc: 'Overall quality index, statutory compliance scores, and process audits' }
         ],
-        sampleData: [
-            { col1: 'Academics & Examination Cell', col2: 'Process Audit 2026', col3: '96.2% Index', col4: '2 Observations', col5: '2 Rectified (ATR Closed)', col6: 'Full Compliance', status: 'Completed', date: '2026-10-27' },
-            { col1: 'Finance & Accounts', col2: 'Statutory Audit 2026', col3: '98.5% Index', col4: '0 Observations', col5: '0 Pending', col6: 'Certified', status: 'Completed', date: '2026-10-26' },
-            { col1: 'Transport & Safety Logistics', col2: 'Safety Process Audit', col3: '94.0% Index', col4: '3 Observations', col5: '3 Rectified (First Aid Replenished)', col6: 'Verified by Auditor', status: 'Completed', date: '2026-10-24' }
-        ],
+        sampleData: [],
         columns: ['Auditee Department', 'Audit Scope', 'Compliance Index', 'Obs Count', 'Corrective Action (ATR)', 'Auditor Recommendation', 'Status', 'Date']
     }
 }
@@ -267,6 +245,11 @@ export default function UniversalReportsAnalyticsWorkspace({ roleOverride = null
 
     return (
         <div className="space-y-6 font-inter pb-8">
+            <IntegrationNotice
+                state="failed"
+                title="Reports require live API data"
+                description="Sample report rows are disabled. Connect authenticated reporting APIs to populate institutional analytics."
+            />
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                 <div className="flex items-center gap-3.5">

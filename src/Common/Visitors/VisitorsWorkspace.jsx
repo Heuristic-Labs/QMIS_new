@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
 import {
+    VISITOR_LOG_STORAGE_KEY,
     getVisitorLogs,
     registerVisitorCheckIn,
     recordVisitorCheckOut,
@@ -20,6 +21,7 @@ import {
     getAuthorizedStaffDirectory,
     ID_PROOF_TYPES,
 } from '../GatePassSecurity/gatePassSecurityData'
+import { hydrateCampusKey } from '../../services/campusJsonStore'
 
 export default function VisitorsWorkspace({ roleOverride = null }) {
     const { role: authRole, name: authName } = useAuth()
@@ -42,6 +44,14 @@ export default function VisitorsWorkspace({ roleOverride = null }) {
         setNotification(msg)
         setTimeout(() => setNotification(''), 4500)
     }
+
+    useEffect(() => {
+        let cancelled = false
+        hydrateCampusKey(VISITOR_LOG_STORAGE_KEY).finally(() => {
+            if (!cancelled) setRefreshKey((k) => k + 1)
+        })
+        return () => { cancelled = true }
+    }, [])
 
     // Live sync event listener
     useEffect(() => {

@@ -365,8 +365,8 @@ const Dashboard = () => {
     return (
         <section className='space-y-6'>
             <IntegrationNotice
-                state={snap?.source === 'api' ? 'live' : 'demo'}
-                title={snap?.source === 'api' ? 'Live campus command snapshot (PostgreSQL)' : 'Local browser snapshot'}
+                state={snap?.source === 'api' ? 'live' : 'failed'}
+                title={snap?.source === 'api' ? 'Live campus command snapshot (PostgreSQL)' : 'Dashboard requires live API sign-in'}
                 description={
                     snap?.source === 'api'
                         ? `Aggregated directly from Finance, Students, HR, Approvals, Audit Findings, Transport and Inventory APIs · as of ${snap?.asOf || 'today'}.`

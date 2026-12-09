@@ -206,14 +206,7 @@ export const superAdminSidebarLinks = [
             { icon: ClipboardCheck, title: "Approval Actions", to: "/super-admin/activity-logs/approval-actions" },
             { icon: ShieldCheck, title: "Audit Logs", to: "/super-admin/activity-logs/audit-logs" },
             { icon: AlertTriangle, title: "Failed Logins", to: "/super-admin/activity-logs/failed-logins" },
-            { icon: History, title: "Demo Activity", to: "/super-admin/activity-logs/demo-activity" },
         ],
-    },
-    {
-        id: 19,
-        title: "Re-entry Approvals",
-        to: "/super-admin/reentry",
-        icon: ClipboardCheck,
     },
     {
         id: 20,

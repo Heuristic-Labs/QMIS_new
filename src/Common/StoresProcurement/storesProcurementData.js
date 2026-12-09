@@ -12,6 +12,12 @@
 
 import { recordAuditLog, dispatchNotification } from '../AuditAndNotifications/centralAuditEngine.js'
 import { addAnnouncement } from '../Announcement/announcementData.js'
+import {
+    getCampusMemory,
+    hydrateCampusKey,
+    saveCampusJson,
+    usesCampusApiForKey,
+} from '../../services/campusJsonStore.js'
 
 export const INVENTORY_STORAGE_KEY = 'schoolerp-inventory-catalog-v1'
 export const REQUISITIONS_STORAGE_KEY = 'schoolerp-material-requisitions-v1'
@@ -375,191 +381,78 @@ export const INITIAL_STOCK_ISSUES = [
     }
 ]
 
-// Storage Accessors
-export const getInventoryCatalog = () => {
+// Storage Accessors — fail-closed: never auto-write INITIAL_* into storage
+const readCampusList = (key, memory) => {
+    if (usesCampusApiForKey(key)) {
+        const mem = getCampusMemory(key)
+        if (mem != null) return mem
+        hydrateCampusKey(key)
+        return []
+    }
     try {
         if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(INVENTORY_STORAGE_KEY)
+            const raw = localStorage.getItem(key)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
+                if (Array.isArray(parsed)) return parsed
             }
         }
     } catch {
         /* ignore */
     }
-    if (_memoryInventory && Array.isArray(_memoryInventory) && _memoryInventory.length > 0) {
-        return _memoryInventory
-    }
-    _memoryInventory = [...INITIAL_PRODUCTS]
-    saveInventoryCatalog(_memoryInventory)
-    return _memoryInventory
+    if (memory != null && Array.isArray(memory)) return memory
+    return []
 }
+
+const writeCampusList = (key, value, assignMemory) => {
+    assignMemory(value)
+    if (usesCampusApiForKey(key)) {
+        saveCampusJson(key, value)
+        return
+    }
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(key, JSON.stringify(value))
+        }
+    } catch {
+        /* ignore */
+    }
+}
+
+export const getInventoryCatalog = () => readCampusList(INVENTORY_STORAGE_KEY, _memoryInventory)
 
 export const saveInventoryCatalog = (catalog) => {
-    _memoryInventory = catalog
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(catalog))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(INVENTORY_STORAGE_KEY, catalog, (v) => { _memoryInventory = v })
 }
 
-export const getMaterialRequisitions = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(REQUISITIONS_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
-            }
-        }
-    } catch {
-        /* ignore */
-    }
-    if (_memoryRequisitions && Array.isArray(_memoryRequisitions) && _memoryRequisitions.length > 0) {
-        return _memoryRequisitions
-    }
-    _memoryRequisitions = [...INITIAL_REQUISITIONS]
-    saveMaterialRequisitions(_memoryRequisitions)
-    return _memoryRequisitions
-}
+export const getMaterialRequisitions = () => readCampusList(REQUISITIONS_STORAGE_KEY, _memoryRequisitions)
 
 export const saveMaterialRequisitions = (reqs) => {
-    _memoryRequisitions = reqs
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(REQUISITIONS_STORAGE_KEY, JSON.stringify(reqs))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(REQUISITIONS_STORAGE_KEY, reqs, (v) => { _memoryRequisitions = v })
 }
 
-export const getPurchaseOrders = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(PO_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
-            }
-        }
-    } catch {
-        /* ignore */
-    }
-    if (_memoryPOs && Array.isArray(_memoryPOs) && _memoryPOs.length > 0) {
-        return _memoryPOs
-    }
-    _memoryPOs = [...INITIAL_POS]
-    savePurchaseOrders(_memoryPOs)
-    return _memoryPOs
-}
+export const getPurchaseOrders = () => readCampusList(PO_STORAGE_KEY, _memoryPOs)
 
 export const savePurchaseOrders = (pos) => {
-    _memoryPOs = pos
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(PO_STORAGE_KEY, JSON.stringify(pos))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(PO_STORAGE_KEY, pos, (v) => { _memoryPOs = v })
 }
 
-export const getGoodsReceiptNotes = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(GRN_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
-            }
-        }
-    } catch {
-        /* ignore */
-    }
-    if (_memoryGRNs && Array.isArray(_memoryGRNs) && _memoryGRNs.length > 0) {
-        return _memoryGRNs
-    }
-    _memoryGRNs = [...INITIAL_GRNS]
-    saveGoodsReceiptNotes(_memoryGRNs)
-    return _memoryGRNs
-}
+export const getGoodsReceiptNotes = () => readCampusList(GRN_STORAGE_KEY, _memoryGRNs)
 
 export const saveGoodsReceiptNotes = (grns) => {
-    _memoryGRNs = grns
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(GRN_STORAGE_KEY, JSON.stringify(grns))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(GRN_STORAGE_KEY, grns, (v) => { _memoryGRNs = v })
 }
 
-export const getStockIssues = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(STOCK_ISSUE_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
-            }
-        }
-    } catch {
-        /* ignore */
-    }
-    if (_memoryStockIssues && Array.isArray(_memoryStockIssues) && _memoryStockIssues.length > 0) {
-        return _memoryStockIssues
-    }
-    _memoryStockIssues = [...INITIAL_STOCK_ISSUES]
-    saveStockIssues(_memoryStockIssues)
-    return _memoryStockIssues
-}
+export const getStockIssues = () => readCampusList(STOCK_ISSUE_STORAGE_KEY, _memoryStockIssues)
 
 export const saveStockIssues = (issues) => {
-    _memoryStockIssues = issues
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(STOCK_ISSUE_STORAGE_KEY, JSON.stringify(issues))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(STOCK_ISSUE_STORAGE_KEY, issues, (v) => { _memoryStockIssues = v })
 }
 
-export const getVendors = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(VENDORS_STORAGE_KEY)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
-            }
-        }
-    } catch {
-        /* ignore */
-    }
-    if (_memoryVendors && Array.isArray(_memoryVendors) && _memoryVendors.length > 0) {
-        return _memoryVendors
-    }
-    _memoryVendors = [...INITIAL_VENDORS]
-    saveVendors(_memoryVendors)
-    return _memoryVendors
-}
+export const getVendors = () => readCampusList(VENDORS_STORAGE_KEY, _memoryVendors)
 
 export const saveVendors = (vendors) => {
-    _memoryVendors = vendors
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(VENDORS_STORAGE_KEY, JSON.stringify(vendors))
-        }
-    } catch {
-        /* ignore */
-    }
+    writeCampusList(VENDORS_STORAGE_KEY, vendors, (v) => { _memoryVendors = v })
 }
 
 // Transactional Workflows
