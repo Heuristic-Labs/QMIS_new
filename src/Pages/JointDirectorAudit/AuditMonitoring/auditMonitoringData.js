@@ -133,15 +133,19 @@ export const getAuditMonitoringById = (id) =>
 
 export const AUDIT_MONITORING_STORAGE_KEY = 'schoolerp-jd-audit-monitoring-v1'
 export function getAuditMonitoring() {
-    return ensureCampusSeed('schoolerp-jd-audit-monitoring-v1', DEFAULT_AUDIT_MONITORING)
+    if (usesCampusApiForKey(AUDIT_MONITORING_STORAGE_KEY)) {
+        return ensureCampusSeed(AUDIT_MONITORING_STORAGE_KEY, [])
+    }
+    return ensureCampusSeed(AUDIT_MONITORING_STORAGE_KEY, DEFAULT_AUDIT_MONITORING)
 }
 export function saveAuditMonitoring(rows) {
-    return saveCampusJson('schoolerp-jd-audit-monitoring-v1', rows)
+    return saveCampusJson(AUDIT_MONITORING_STORAGE_KEY, rows)
 }
 export function hydrateAuditMonitoringFromApi() {
-    if (!usesCampusApiForKey('schoolerp-jd-audit-monitoring-v1')) return Promise.resolve(false)
-    return hydrateCampusKey('schoolerp-jd-audit-monitoring-v1', DEFAULT_AUDIT_MONITORING)
+    if (!usesCampusApiForKey(AUDIT_MONITORING_STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(AUDIT_MONITORING_STORAGE_KEY, [])
 }
+export const usesApiStore = () => usesCampusApiForKey(AUDIT_MONITORING_STORAGE_KEY)
 export const AUDIT_MONITORING = DEFAULT_AUDIT_MONITORING
 
 export const statusBadgeColor = {

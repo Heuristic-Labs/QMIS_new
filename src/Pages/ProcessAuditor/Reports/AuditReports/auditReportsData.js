@@ -249,6 +249,7 @@ export const getAuditReports = () => {
     } catch {
         /* ignore */
     }
+    if (usesCampusApiForKey(STORAGE_KEY)) return []
     saveAuditReports(DEFAULT_AUDIT_REPORTS)
     return DEFAULT_AUDIT_REPORTS
 }

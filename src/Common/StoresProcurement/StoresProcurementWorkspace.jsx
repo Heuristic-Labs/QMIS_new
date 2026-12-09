@@ -107,21 +107,6 @@ export default function StoresProcurementWorkspace({ defaultTab = 'overview', ro
         setTimeout(() => setActionMessage(''), 4000)
     }
 
-    useEffect(() => {
-        let cancelled = false
-        Promise.all([
-            hydrateCampusKey(INVENTORY_STORAGE_KEY),
-            hydrateCampusKey(REQUISITIONS_STORAGE_KEY),
-            hydrateCampusKey(PO_STORAGE_KEY),
-            hydrateCampusKey(GRN_STORAGE_KEY),
-            hydrateCampusKey(STOCK_ISSUE_STORAGE_KEY),
-            hydrateCampusKey(VENDORS_STORAGE_KEY),
-        ]).finally(() => {
-            if (!cancelled) setRefreshKey((k) => k + 1)
-        })
-        return () => { cancelled = true }
-    }, [])
-
     // Live Queries
     const catalog = useMemo(() => {
         void refreshKey

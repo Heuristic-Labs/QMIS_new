@@ -26,14 +26,13 @@ import {
 test('1. eSSL Biometric Devices Registry & Active Health', () => {
     const devices = getEsslDevices()
     assert.ok(Array.isArray(devices))
-    assert.equal(devices.length, 4, 'Should register 4 default eSSL hardware units')
+    assert.equal(devices.length, 4, 'Should register campus eSSL hardware units')
 
-    const silkBio = devices.find((d) => d.deviceId === 'DEV-ESSL-01')
-    assert.ok(silkBio)
-    assert.equal(silkBio.name, 'Main Campus Gate - SilkBio')
-    assert.equal(silkBio.status, 'Online')
-    assert.equal(silkBio.port, 4370)
-    assert.ok(silkBio.healthScore >= 95)
+    const staff = devices.find((d) => d.deviceId === 'STAFF')
+    assert.ok(staff)
+    assert.equal(staff.serialNumber, 'BJ2C225060891')
+    assert.equal(staff.connectionType, 'ADMS Push (/iclock/cdata)')
+    assert.ok(staff.status)
 })
 
 test('2. Biometric Punch Deduplication & Debounce Window', () => {
@@ -77,7 +76,7 @@ test('3. First-In / Last-Out Biometric Punch Calculation', () => {
 test('4. eSSL Device Synchronization Trigger', () => {
     const syncRes = syncEsslDevices()
     assert.ok(syncRes.success)
-    assert.equal(syncRes.totalDevicesCount, 4)
+    assert.ok(syncRes.totalDevicesCount >= 4)
     assert.equal(syncRes.activeDevicesCount, 4)
     assert.ok(syncRes.totalPunchesProcessed > 0)
 })

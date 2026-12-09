@@ -57,7 +57,7 @@ const notify = () => {
     window.dispatchEvent(new Event(TICKETS_UPDATED_EVENT))
 }
 
-/** Department ticketing SoT only — never inject SUPPORT_TICKETS demo rows. */
+function seedTickets() {
 export function getTickets() {
     if (usesCampusApiForKey(IT_TICKETS_KEY)) {
         const mem = getCampusMemory(IT_TICKETS_KEY)
@@ -65,6 +65,13 @@ export function getTickets() {
         return list.map(normalizeTicket)
     }
     const rows = ensureSeed(IT_TICKETS_KEY, [])
+    }))
+}
+
+const seedForApi = () => (usesCampusApiForKey(IT_TICKETS_KEY) ? [] : seedTickets())
+
+export function getTickets() {
+    const rows = ensureSeed(IT_TICKETS_KEY, seedForApi())
     return Array.isArray(rows) ? rows.map(normalizeTicket) : []
 }
 

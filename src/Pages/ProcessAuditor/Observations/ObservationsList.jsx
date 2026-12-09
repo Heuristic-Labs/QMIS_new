@@ -5,8 +5,11 @@ import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download, EllipsisIcon, Plus } from 'lucide-react'
 import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import {
     getObservations,
+    hydrateFromApi,
+    usesApiStore,
     DEPARTMENTS,
     PRIORITIES,
     CATEGORIES,
@@ -26,9 +29,26 @@ const ObservationsList = ({ variant = 'open' }) => {
     const [fromDate, setFromDate] = useState(new Date())
     const [toDate, setToDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
+    const [apiNotice, setApiNotice] = useState(usesApiStore() ? 'connected' : 'demo')
 
     useEffect(() => {
-        setRecords(getObservations().filter((item) => statusFilter.includes(item.status)))
+        let cancelled = false
+        const refresh = () => {
+            if (!cancelled) {
+                setRecords(getObservations().filter((item) => statusFilter.includes(item.status)))
+            }
+        }
+        if (usesApiStore()) {
+            setApiNotice('connected')
+            hydrateFromApi()
+                .then((ok) => {
+                    if (!cancelled) setApiNotice(ok ? 'connected' : 'failed')
+                })
+                .finally(refresh)
+        } else {
+            refresh()
+        }
+        return () => { cancelled = true }
     }, [location.pathname, statusFilter])
 
     const title = variant === 'open' ? 'Open Observations' : 'Closed Observations'
@@ -39,6 +59,18 @@ const ObservationsList = ({ variant = 'open' }) => {
     return (
         <section>
             <div className='bg-white rounded-2xl shadow-md p-4'>
+                <IntegrationNotice
+                    state={apiNotice}
+                    title={apiNotice === 'failed' ? 'Campus audit API unavailable' : 'Process observations'}
+                    description={
+                        apiNotice === 'failed'
+                            ? 'Could not load observations from the server. Showing empty list (no demo seed).'
+                            : apiNotice === 'connected'
+                              ? 'Loaded from campus audit collection process-observations.'
+                              : 'Local browser store (API auth off).'
+                    }
+                    className='mb-4'
+                />
                 <div className='flex flex-wrap items-center justify-between gap-4 mb-4'>
                     <p className='text-sm text-[#667085]'>{description}</p>
                     {variant === 'open' && (

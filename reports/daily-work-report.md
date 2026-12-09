@@ -8,6 +8,15 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 9 December 2026 — Audit API-only (start; biometric paused)
+
+- Biometric ADMS held temporary; switched to Audit gaps.
+- Process + Quality Observations: `campusJsonStore` SoT; API mode fail-closed empty (no `DEFAULT_OBSERVATIONS` seed); list hydrate + IntegrationNotice.
+- JD Audit Monitoring: removed wrong key `schoolerp_audit_monitoring_v1`; list uses `getAuditMonitoring` / `hydrateAuditMonitoringFromApi` / `schoolerp-jd-audit-monitoring-v1`.
+- Process + Quality RCA + Audit Reports getters: never seed DEFAULT fixtures when campus audit API is on.
+
+---
+
 ## 9 December 2026 — Operations roles API-only (JD→Driver)
 
 - JD / JDA dashboards: live KPIs via `liveDashboardLoader` (zeros / empty + IntegrationNotice); removed hardcoded 248/22/14 and static pending lists.

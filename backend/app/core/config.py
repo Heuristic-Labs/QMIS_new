@@ -124,6 +124,16 @@ class Settings(BaseSettings):
     whatsapp_template_result: str = ""
     # RFID / eSSL punch import — off until school confirms.
     rfid_import_enabled: bool = False
+    # Live ADMS (iClock) listener for eSSL X990 push. Also accepted when rfid_import_enabled is on.
+    essl_adms_enabled: bool = False
+    # Optional Comm Key check on device handshake (leave blank to skip).
+    essl_comm_key: str = ""
+    # Comma-separated device serials; blank = use known campus machines from ask sheet.
+    essl_allowed_serials: str = ""
+    # Optional campus UUID override for punch storage (default QMIS-MDU).
+    essl_campus_id: str = ""
+    # Morning / afternoon split for rolled-up day rows (HH:MM, campus local).
+    essl_fn_cutoff: str = "12:00"
     # Background loop converting stored biometric punches into attendance (services.attendance_sync).
     # Off by default; the run-now endpoint POST /api/v1/attendance/sync works either way.
     attendance_auto_sync_enabled: bool = False

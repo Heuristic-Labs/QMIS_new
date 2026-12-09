@@ -110,9 +110,9 @@ export default function BiometricAttendancePage({ canOverride = false }) {
                     title={api ? 'Campus biometric punches' : 'Local biometric store'}
                     description={
                         api
-                            ? `Source: ops collection “biometric-attendance” (${BIOMETRIC_KEY}). Last refresh: ${
+                            ? `Live path: devices push to /iclock/cdata (ADMS) or Admin uploads CSV via /api/v1/essl/import-csv. Rows land in “biometric-attendance”. Last refresh: ${
                                 lastSync ? new Date(lastSync).toLocaleString() : 'Not refreshed yet'
-                            }. Device import is separate; Admin/HR convert punches into attendance.`
+                            }. Admin/HR: Convert punches → attendance.`
                             : 'API mode is off. Showing local rows only.'
                     }
                     className='mt-3'

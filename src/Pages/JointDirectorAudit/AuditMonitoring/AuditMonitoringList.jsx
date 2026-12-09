@@ -6,28 +6,21 @@ import { Calendar, ChevronLeft, ChevronRight, EllipsisIcon, Download, Plus, X } 
 import { toast } from 'react-toastify'
 import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import {
-    AUDIT_MONITORING,
     DEPARTMENTS,
     MONITORING_STATUSES,
     statusBadgeColor,
     progressBarColor,
+    getAuditMonitoring,
+    saveAuditMonitoring,
+    hydrateAuditMonitoringFromApi,
+    usesApiStore,
 } from './auditMonitoringData'
 
-const STORAGE_KEY = 'schoolerp_audit_monitoring_v1'
-
-const loadInitialMonitoring = () => {
-    try {
-        const stored = localStorage.getItem(STORAGE_KEY)
-        if (stored) return JSON.parse(stored)
-    } catch {
-        /* fallback to default */
-    }
-    return AUDIT_MONITORING
-}
-
 const AuditMonitoringList = () => {
-    const [monitoringData, setMonitoringData] = useState(loadInitialMonitoring)
+    const [monitoringData, setMonitoringData] = useState(() => getAuditMonitoring())
+    const [apiNotice, setApiNotice] = useState(usesApiStore() ? 'connected' : 'demo')
     const [search, setSearch] = useState('')
     const [selectedDept, setSelectedDept] = useState('')
     const [selectedStatus, setSelectedStatus] = useState('')
@@ -35,7 +28,6 @@ const AuditMonitoringList = () => {
     const [toDate, setToDate] = useState(null)
     const [exportModal, setExportModal] = useState(false)
     const [showAddModal, setShowAddModal] = useState(false)
-
     const [newLog, setNewLog] = useState({
         title: '',
         department: DEPARTMENTS[0] || 'Operations',
@@ -49,13 +41,25 @@ const AuditMonitoringList = () => {
         auditorComments: '',
     })
 
+    useEffect(() => {
+        let cancelled = false
+        if (usesApiStore()) {
+            hydrateAuditMonitoringFromApi()
+                .then((ok) => {
+                    if (!cancelled) {
+                        setApiNotice(ok ? 'connected' : 'failed')
+                        setMonitoringData(getAuditMonitoring())
+                    }
+                })
+        } else {
+            setMonitoringData(getAuditMonitoring())
+        }
+        return () => { cancelled = true }
+    }, [])
+
     const saveMonitoring = (updated) => {
         setMonitoringData(updated)
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
-        } catch {
-            /* ignore storage issues */
-        }
+        saveAuditMonitoring(updated)
     }
 
     const filteredRecords = useMemo(() => {
@@ -125,6 +129,18 @@ const AuditMonitoringList = () => {
     return (
         <section>
             <div className='bg-white rounded-2xl shadow-md p-4'>
+                <IntegrationNotice
+                    state={apiNotice}
+                    title={apiNotice === 'failed' ? 'Campus audit API unavailable' : 'JD audit monitoring'}
+                    description={
+                        apiNotice === 'failed'
+                            ? 'Could not load monitoring from the server. Showing empty list (no demo seed).'
+                            : apiNotice === 'connected'
+                              ? 'Loaded from campus audit collection audit-monitoring (schoolerp-jd-audit-monitoring-v1).'
+                              : 'Local browser store (API auth off).'
+                    }
+                    className='mb-4'
+                />
                 <p className='text-sm text-[#667085] mb-4'>
                     Central hub for tracking audit execution — monitor progress, findings, and pending actions across active audits.
                 </p>

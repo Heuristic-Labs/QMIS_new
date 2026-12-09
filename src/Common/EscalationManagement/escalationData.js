@@ -299,7 +299,7 @@ export const getAllEscalations = () => {
             const stored = localStorage.getItem(UNIFIED_STORAGE_KEY)
             if (stored !== null) {
                 const parsed = JSON.parse(stored)
-                if (Array.isArray(parsed)) {
+                if (Array.isArray(parsed) && parsed.length > 0) {
                     return parsed.map(normalizeEscalation)
                 }
             }
@@ -307,8 +307,9 @@ export const getAllEscalations = () => {
     } catch {
         /* ignore */
     }
-    // Fail-closed: never write INITIAL_ESCALATIONS into storage.
-    return []
+
+    saveAllEscalations(INITIAL_ESCALATIONS)
+    return INITIAL_ESCALATIONS.map(normalizeEscalation)
 }
 
 /** @deprecated Use getSentEscalations / getReceivedEscalations — kept for compatibility */

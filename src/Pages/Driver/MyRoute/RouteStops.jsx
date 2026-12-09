@@ -39,13 +39,6 @@ const RouteStops = () => {
 
     return (
         <section className='space-y-6'>
-            {apiMode && (
-                <IntegrationNotice
-                    state='failed'
-                    title='Driver route stops unavailable'
-                    description='No live route-stop feed is connected. Surampatti demo stops are not shown under API-only mode.'
-                />
-            )}
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex flex-col md:flex-row md:items-end md:justify-between gap-4'>
                     <button

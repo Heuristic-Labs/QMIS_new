@@ -326,10 +326,11 @@ export const saveRcaRecords = (records) => {
 export const getRcaRecords = () => {
     try {
         const stored = loadCampusJson(STORAGE_KEY, null)
-    if (stored) return stored
+        if (stored) return stored
     } catch {
         /* ignore */
     }
+    if (usesCampusApiForKey(STORAGE_KEY)) return []
     saveRcaRecords(DEFAULT_RCA_RECORDS)
     return DEFAULT_RCA_RECORDS
 }

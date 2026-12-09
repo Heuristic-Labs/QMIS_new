@@ -1,4 +1,10 @@
 import { DEPARTMENTS } from '../AuditManagement/MyAudits/myAuditsData'
+import {
+    hydrateCampusKey,
+    loadCampusJson,
+    saveCampusJson,
+    usesCampusApiForKey,
+} from '../../../services/campusJsonStore'
 
 export { DEPARTMENTS }
 
@@ -285,20 +291,27 @@ const DEFAULT_OBSERVATIONS = [
     }),
 ]
 
-export const saveObservations = (records) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records))
-}
+export const saveObservations = (records) => saveCampusJson(STORAGE_KEY, records)
 
 export const getObservations = () => {
     try {
-        const stored = localStorage.getItem(STORAGE_KEY)
-        if (stored) return JSON.parse(stored)
+        const stored = loadCampusJson(STORAGE_KEY, null)
+        if (Array.isArray(stored)) return stored
     } catch {
         /* ignore */
     }
+    if (usesCampusApiForKey(STORAGE_KEY)) return []
     saveObservations(DEFAULT_OBSERVATIONS)
     return DEFAULT_OBSERVATIONS
 }
+
+/** API mode: load server collection (never auto-push DEFAULT fixtures). */
+export const hydrateFromApi = (seed = []) => {
+    if (!usesCampusApiForKey(STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(STORAGE_KEY, seed)
+}
+
+export const usesApiStore = () => usesCampusApiForKey(STORAGE_KEY)
 
 export const getObservationById = (id) =>
     getObservations().find((item) => item.id === id || item.observationId === id) ?? null
