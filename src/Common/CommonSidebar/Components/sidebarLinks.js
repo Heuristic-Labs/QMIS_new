@@ -1208,7 +1208,7 @@ export const canteenManagerSidebarLinks = [
     {
         id: 7,
         title: "Announcement",
-        to: "/canteen-manager/broadcast",
+        to: "/canteen-manager/announcement",
         icon: Rss,
     },
     {
@@ -1289,7 +1289,7 @@ export const itSupportManagerSidebarLinks = [
     {
         id: 6,
         title: "Announcement",
-        to: "/it-support-manager/broadcast",
+        to: "/it-support-manager/announcement",
         icon: Rss,
     },
     {
@@ -1376,7 +1376,7 @@ export const stationeryStoreManagerSidebarLinks = [
     {
         id: 6,
         title: "Announcement",
-        to: "/stationery-store-manager/broadcast",
+        to: "/stationery-store-manager/announcement",
         icon: Rss,
     },
     {
@@ -1487,7 +1487,7 @@ export const housekeepingManagerSidebarLinks = [
     {
         id: 6,
         title: "Announcement",
-        to: "/housekeeping-manager/broadcast",
+        to: "/housekeeping-manager/announcement",
         icon: Rss,
     },
     {
@@ -2120,7 +2120,7 @@ export const jointDirectorSidebarLinks = [
     {
         id: 8,
         title: "Announcement",
-        to: "/joint-director/broadcast",
+        to: "/joint-director/announcement",
         icon: Rss,
     },
     {
@@ -2252,7 +2252,7 @@ export const jointDirectorAssistantSidebarLinks = [
     {
         id: 8,
         title: "Announcement",
-        to: "/joint-director-assistant/broadcast",
+        to: "/joint-director-assistant/announcement",
         icon: Rss,
     },
     {
@@ -2429,7 +2429,7 @@ export const jointDirectorAuditSidebarLinks = [
     {
         id: 13,
         title: "Announcement",
-        to: "/joint-director-audit/broadcast",
+        to: "/joint-director-audit/announcement",
         icon: Rss,
     },
     {
@@ -2888,6 +2888,18 @@ export const driverSidebarLinks = [
         title: "Attendance History",
         to: "/driver/attendance-management/attendance-history",
         icon: History,
+    },
+    {
+        id: "att-leave",
+        title: "Attendance & Leave Management",
+        to: "/driver/attendance-and-leave",
+        icon: CalendarCheck,
+    },
+    {
+        id: "leave-request",
+        title: "Leave Request",
+        to: "/driver/leave-request",
+        icon: ClipboardList,
     },
     {
         id: 5,

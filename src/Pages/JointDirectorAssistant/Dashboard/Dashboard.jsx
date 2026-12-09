@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import ReactECharts from 'echarts-for-react'
 import {
     Users,
@@ -16,20 +16,16 @@ import {
     Sparkles,
     Ticket,
 } from 'lucide-react'
+import { IntegrationNotice } from '../../../Common/ui'
+import { isApiAuthEnabled } from '../../../services/apiClient'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { REQUESTS_STORAGE_KEY } from '../../JointDirector/RequestApprovals/requestApprovalData'
 import {
-    KPI_CARDS,
-    DEPARTMENT_SUMMARIES,
-    PENDING_APPROVALS,
-    CRITICAL_ALERTS,
-    RECENT_ESCALATIONS,
-    priorityBadgeColor,
-    OPERATIONS_TREND,
-    APPROVALS_BY_DEPARTMENT,
-    ESCALATIONS_BY_PRIORITY,
-    ALERTS_BY_DEPARTMENT,
-    DEPARTMENT_WORKLOAD,
-    CHART_COLORS,
-} from './dashboardData'
+    emptyJdDashboardView,
+    loadLiveJdDashboard,
+} from '../../JointDirector/Dashboard/liveDashboardLoader'
+import { ROLES } from '../../../constants/roles'
+import { priorityBadgeColor, CHART_COLORS } from './dashboardData'
 
 const KPI_ICONS = {
     'Total Employees': Users,
@@ -67,8 +63,45 @@ const Widget = ({ title, children }) => (
 
 const thClass = 'px-2 py-3 text-[#0C1E5B] font-medium uppercase text-xs'
 const tdClass = 'px-2 py-3 text-[#667085] text-sm'
+const emptyRow = (cols, label = 'No live records') => (
+    <tr>
+        <td colSpan={cols} className='px-2 py-6 text-center text-[#667085]'>{label}</td>
+    </tr>
+)
 
 const Dashboard = () => {
+    const opsLive = usesCampusApiForKey(REQUESTS_STORAGE_KEY)
+    const apiMode = opsLive || isApiAuthEnabled()
+    const [snap, setSnap] = useState(() => emptyJdDashboardView())
+    const [hydrating, setHydrating] = useState(true)
+    const [loadFailed, setLoadFailed] = useState(false)
+
+    useEffect(() => {
+        let cancelled = false
+        setHydrating(true)
+        setLoadFailed(false)
+        loadLiveJdDashboard(ROLES.JOINT_DIRECTOR_ASSISTANT)
+            .then((data) => {
+                if (cancelled) return
+                setSnap(data || emptyJdDashboardView())
+            })
+            .catch(() => {
+                if (cancelled) return
+                setSnap(emptyJdDashboardView())
+                setLoadFailed(true)
+            })
+            .finally(() => {
+                if (!cancelled) setHydrating(false)
+            })
+        return () => { cancelled = true }
+    }, [])
+
+    const trend = snap.operationsTrend || { labels: [], approvals: [], escalations: [], tasks: [] }
+    const approvalsByDept = snap.approvalsByDepartment || []
+    const escalationsByPriority = snap.escalationsByPriority || []
+    const alertsByDept = snap.alertsByDepartment || []
+    const workload = snap.departmentWorkload || []
+
     const operationsTrendOption = useMemo(() => ({
         tooltip: { trigger: 'axis' },
         legend: {
@@ -79,7 +112,7 @@ const Dashboard = () => {
         grid: { left: 48, right: 24, top: 24, bottom: 48 },
         xAxis: {
             type: 'category',
-            data: OPERATIONS_TREND.labels,
+            data: trend.labels,
             axisLine: { lineStyle: { color: '#E0E0E0' } },
             axisLabel: { color: '#667085', fontSize: 11 },
         },
@@ -93,7 +126,7 @@ const Dashboard = () => {
                 name: 'Pending Approvals',
                 type: 'line',
                 smooth: true,
-                data: OPERATIONS_TREND.approvals,
+                data: trend.approvals,
                 areaStyle: { color: 'rgba(81, 93, 239, 0.1)' },
                 lineStyle: { color: CHART_COLORS.primary, width: 2 },
                 itemStyle: { color: CHART_COLORS.primary },
@@ -104,7 +137,7 @@ const Dashboard = () => {
                 name: 'Escalations',
                 type: 'line',
                 smooth: true,
-                data: OPERATIONS_TREND.escalations,
+                data: trend.escalations,
                 lineStyle: { color: CHART_COLORS.danger, width: 2 },
                 itemStyle: { color: CHART_COLORS.danger },
                 symbol: 'circle',
@@ -114,14 +147,14 @@ const Dashboard = () => {
                 name: 'Tasks',
                 type: 'line',
                 smooth: true,
-                data: OPERATIONS_TREND.tasks,
+                data: trend.tasks,
                 lineStyle: { color: CHART_COLORS.success, width: 2 },
                 itemStyle: { color: CHART_COLORS.success },
                 symbol: 'circle',
                 symbolSize: 6,
             },
         ],
-    }), [])
+    }), [trend])
 
     const escalationsPieOption = useMemo(() => ({
         tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
@@ -138,14 +171,14 @@ const Dashboard = () => {
             avoidLabelOverlap: true,
             itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
             label: { show: false },
-            data: ESCALATIONS_BY_PRIORITY.filter((item) => item.value > 0).map((item, index) => ({
+            data: escalationsByPriority.filter((item) => item.value > 0).map((item, index) => ({
                 ...item,
                 itemStyle: {
                     color: [CHART_COLORS.danger, CHART_COLORS.warning, CHART_COLORS.info, CHART_COLORS.palette[5]][index],
                 },
             })),
         }],
-    }), [])
+    }), [escalationsByPriority])
 
     const approvalsBarOption = useMemo(() => ({
         tooltip: {
@@ -159,7 +192,7 @@ const Dashboard = () => {
         grid: { left: 16, right: 16, top: 16, bottom: 48 },
         xAxis: {
             type: 'category',
-            data: APPROVALS_BY_DEPARTMENT.map((d) => d.department),
+            data: approvalsByDept.map((d) => d.department),
             axisLabel: { color: '#667085', fontSize: 10, rotate: 20 },
             axisLine: { lineStyle: { color: '#E0E0E0' } },
         },
@@ -174,14 +207,14 @@ const Dashboard = () => {
         },
         series: [{
             type: 'bar',
-            data: APPROVALS_BY_DEPARTMENT.map((d) => d.amount),
+            data: approvalsByDept.map((d) => d.amount),
             barWidth: 28,
             itemStyle: {
                 color: CHART_COLORS.primary,
                 borderRadius: [4, 4, 0, 0],
             },
         }],
-    }), [])
+    }), [approvalsByDept])
 
     const alertsBarOption = useMemo(() => ({
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -193,18 +226,18 @@ const Dashboard = () => {
         },
         yAxis: {
             type: 'category',
-            data: ALERTS_BY_DEPARTMENT.map((d) => d.department).reverse(),
+            data: alertsByDept.map((d) => d.department).reverse(),
             axisLabel: { color: '#667085', fontSize: 11 },
             axisLine: { show: false },
             axisTick: { show: false },
         },
         series: [{
             type: 'bar',
-            data: ALERTS_BY_DEPARTMENT.map((d) => d.count).reverse(),
+            data: alertsByDept.map((d) => d.count).reverse(),
             barWidth: 14,
             itemStyle: { color: CHART_COLORS.danger, borderRadius: [0, 4, 4, 0] },
         }],
-    }), [])
+    }), [alertsByDept])
 
     const departmentWorkloadOption = useMemo(() => ({
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -216,7 +249,7 @@ const Dashboard = () => {
         grid: { left: 48, right: 16, top: 24, bottom: 48 },
         xAxis: {
             type: 'category',
-            data: DEPARTMENT_WORKLOAD.map((d) => d.department),
+            data: workload.map((d) => d.department),
             axisLabel: { color: '#667085', fontSize: 10, rotate: 15 },
             axisLine: { lineStyle: { color: '#E0E0E0' } },
         },
@@ -230,28 +263,50 @@ const Dashboard = () => {
                 name: 'Pending Tasks',
                 type: 'bar',
                 stack: 'total',
-                data: DEPARTMENT_WORKLOAD.map((d) => d.pendingTasks),
+                data: workload.map((d) => d.pendingTasks),
                 itemStyle: { color: CHART_COLORS.primary },
             },
             {
                 name: 'Open Tickets',
                 type: 'bar',
                 stack: 'total',
-                data: DEPARTMENT_WORKLOAD.map((d) => d.openTickets),
+                data: workload.map((d) => d.openTickets),
                 itemStyle: { color: CHART_COLORS.info },
             },
             {
                 name: 'Low Stock',
                 type: 'bar',
                 stack: 'total',
-                data: DEPARTMENT_WORKLOAD.map((d) => d.lowStock),
+                data: workload.map((d) => d.lowStock),
                 itemStyle: { color: CHART_COLORS.warning },
             },
         ],
-    }), [])
+    }), [workload])
+
+    const noticeState = !opsLive && apiMode
+        ? 'failed'
+        : hydrating
+            ? 'syncing'
+            : loadFailed
+                ? 'failed'
+                : opsLive
+                    ? 'connected'
+                    : 'failed'
 
     return (
         <section className='space-y-6'>
+            {apiMode && (
+                <IntegrationNotice
+                    state={noticeState}
+                    title={opsLive
+                        ? (hydrating ? 'Loading operations collections' : 'Connected to operations collections')
+                        : 'Operations API unavailable'}
+                    description={opsLive
+                        ? 'Assistant dashboard KPIs recompute from the same hydrated operations collections as Joint Director. Empty collections show zeros.'
+                        : 'Sign in with ops API access to load live coordination KPIs. Demo staffing and pending lists are not shown.'}
+                />
+            )}
+
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex items-center gap-3'>
                     <div className='p-2.5 rounded-xl bg-[#515DEF]/10 text-[#515DEF]'>
@@ -265,7 +320,7 @@ const Dashboard = () => {
             </div>
 
             <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-4'>
-                {KPI_CARDS.map((card) => {
+                {(snap.kpiCards || []).map((card) => {
                     const Icon = KPI_ICONS[card.label] ?? ClipboardList
                     return (
                         <div key={card.label} className='bg-white rounded-2xl shadow-md p-4'>
@@ -296,7 +351,7 @@ const Dashboard = () => {
             <div>
                 <h3 className='text-base font-semibold text-[#1E1E1E] mb-4'>Department Summary</h3>
                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4'>
-                    {DEPARTMENT_SUMMARIES.map((dept) => {
+                    {(snap.departmentSummaries || []).map((dept) => {
                         const Icon = DEPT_ICONS[dept.department] ?? Building2
                         return (
                             <div key={dept.department} className='bg-white rounded-2xl shadow-md p-4'>
@@ -345,14 +400,16 @@ const Dashboard = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {PENDING_APPROVALS.map((row) => (
-                                <tr key={row.requestId} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
-                                    <td className={`${tdClass} font-medium text-[#1E1E1E]`}>{row.requestId}</td>
-                                    <td className={tdClass}>{row.department}</td>
-                                    <td className={tdClass}>{row.type}</td>
-                                    <td className={`${tdClass} whitespace-nowrap`}>{row.amount}</td>
-                                </tr>
-                            ))}
+                            {(snap.pendingApprovals || []).length === 0
+                                ? emptyRow(4)
+                                : snap.pendingApprovals.map((row) => (
+                                    <tr key={row.requestId} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
+                                        <td className={`${tdClass} font-medium text-[#1E1E1E]`}>{row.requestId}</td>
+                                        <td className={tdClass}>{row.department}</td>
+                                        <td className={tdClass}>{row.type}</td>
+                                        <td className={`${tdClass} whitespace-nowrap`}>{row.amount}</td>
+                                    </tr>
+                                ))}
                         </tbody>
                     </table>
                 </Widget>
@@ -367,17 +424,19 @@ const Dashboard = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {RECENT_ESCALATIONS.map((row) => (
-                                <tr key={row.escalationId} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
-                                    <td className={`${tdClass} font-medium text-[#1E1E1E]`}>{row.escalationId}</td>
-                                    <td className={tdClass}>{row.department}</td>
-                                    <td className={tdClass}>
-                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${priorityBadgeColor[row.priority]}`}>
-                                            {row.priority}
-                                        </span>
-                                    </td>
-                                </tr>
-                            ))}
+                            {(snap.recentEscalations || []).length === 0
+                                ? emptyRow(3)
+                                : snap.recentEscalations.map((row) => (
+                                    <tr key={row.escalationId} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
+                                        <td className={`${tdClass} font-medium text-[#1E1E1E]`}>{row.escalationId}</td>
+                                        <td className={tdClass}>{row.department}</td>
+                                        <td className={tdClass}>
+                                            <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${priorityBadgeColor[row.priority] || ''}`}>
+                                                {row.priority}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
                         </tbody>
                     </table>
                 </Widget>
@@ -392,12 +451,14 @@ const Dashboard = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {CRITICAL_ALERTS.map((row) => (
-                            <tr key={`${row.department}-${row.alert}`} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
-                                <td className={`${tdClass} font-medium text-[#1E1E1E] whitespace-nowrap`}>{row.department}</td>
-                                <td className={`${tdClass} text-[#FF5722]`}>{row.alert}</td>
-                            </tr>
-                        ))}
+                        {(snap.criticalAlerts || []).length === 0
+                            ? emptyRow(2)
+                            : snap.criticalAlerts.map((row) => (
+                                <tr key={`${row.department}-${row.alert}`} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
+                                    <td className={`${tdClass} font-medium text-[#1E1E1E] whitespace-nowrap`}>{row.department}</td>
+                                    <td className={`${tdClass} text-[#FF5722]`}>{row.alert}</td>
+                                </tr>
+                            ))}
                     </tbody>
                 </table>
             </Widget>

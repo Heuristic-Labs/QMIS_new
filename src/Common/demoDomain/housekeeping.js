@@ -5,6 +5,7 @@ export const DUTY_KEY = 'schoolerp-housekeeping-duty-v1'
 export const SCHEDULE_KEY = 'schoolerp-housekeeping-schedules-v1'
 export const SOM_KEY = 'schoolerp-housekeeping-som-v1'
 export const RO_KEY = 'schoolerp-housekeeping-ro-testing-v1'
+/** LOST_SEED retired — HK Lost & Found uses live LostFoundRegister (`/ops/lost-found`). */
 export const LOST_KEY = 'schoolerp-housekeeping-lost-found-v1'
 
 export const DUTY_SEED = [
@@ -70,10 +71,6 @@ export const RO_SEED = [
         remarks: 'Sanitization of storage tanks completed.',
         recordedBy: 'Muthukumar (Senior Sanitarian)'
     }
-]
-
-export const LOST_SEED = [
-    { id: 'LF-2026-0001', date: '2026-09-18', item: 'Water bottle', foundLocation: 'Playground', reportedBy: 'Lakshmi P.', description: 'Blue steel bottle', claimStatus: 'Unclaimed', claimedBy: '', claimedDate: '', remarks: '' },
 ]
 
 export function getDuties() {

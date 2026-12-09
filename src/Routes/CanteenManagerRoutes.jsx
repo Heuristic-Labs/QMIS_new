@@ -34,9 +34,9 @@ const CanteenManagerRoutes = () => {
             <Route path="/canteen-manager/requests-approvals/add-request" element={<AddRequest />} />
             <Route path="/canteen-manager/requests-approvals/view-request/:id" element={<ViewRequest />} />
             <Route path="/canteen-manager/reports" element={<Reports />} />
-            <Route path="/canteen-manager/broadcast" element={<AnnouncementList />} />
-            <Route path="/canteen-manager/broadcast/add-broadcast" element={<AddAnnouncement />} />
-            <Route path="/canteen-manager/broadcast/view-broadcast/:id" element={<ViewAnnouncement />} />
+            <Route path="/canteen-manager/broadcast" element={<Navigate to="/canteen-manager/announcement" replace />} />
+            <Route path="/canteen-manager/broadcast/add-broadcast" element={<Navigate to="/canteen-manager/announcement/add" replace />} />
+            <Route path="/canteen-manager/broadcast/view-broadcast/:id" element={<Navigate to="/canteen-manager/announcement" replace />} />
 
             {/* Universal Task Management */}
             {TaskManagementRoutes({ basePath: '/canteen-manager' })}

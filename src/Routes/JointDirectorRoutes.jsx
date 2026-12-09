@@ -44,10 +44,10 @@ const JointDirectorRoutes = () => {
             <Route path="/joint-director/public-relations" element={<PROManagement />} />
             <Route path="/joint-director/campus-maintenance" element={<CampusMaintenance />} />
             <Route path="/joint-director/operations-capabilities" element={<PlannedOperationsCapabilities />} />
-            <Route path="/joint-director/broadcast" element={<AnnouncementList />} />
-            <Route path="/joint-director/broadcast/add-broadcast" element={<AddAnnouncement />} />
-            <Route path="/joint-director/broadcast/view-broadcast/:id" element={<ViewAnnouncement />} />
-                        <Route path="/joint-director/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
+            <Route path="/joint-director/broadcast" element={<Navigate to="/joint-director/announcement" replace />} />
+            <Route path="/joint-director/broadcast/add-broadcast" element={<Navigate to="/joint-director/announcement/add" replace />} />
+            <Route path="/joint-director/broadcast/view-broadcast/:id" element={<Navigate to="/joint-director/announcement" replace />} />
+            <Route path="/joint-director/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             {EnterpriseOperationsRoutes({ basePath: '/joint-director', role: 'jointdirector' })}
             <Route path="*" element={<Navigate to="/joint-director/dashboard" replace />} />
         </ReactRoutes>

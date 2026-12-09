@@ -36,8 +36,8 @@ const StationeryStoreManagerRoutes = () => {
             <Route path="/stationery-store-manager/requests-approvals/view-request/:id" element={<ViewRequest />} />
             <Route path="/stationery-store-manager/stock-operations" element={<StoresProcurementWorkspace defaultTab="overview" roleOverride="stationery-store-manager" />} />
             <Route path="/stationery-store-manager/reports" element={<StoresProcurementWorkspace defaultTab="reports" roleOverride="stationery-store-manager" />} />
-            <Route path="/stationery-store-manager/broadcast" element={<AnnouncementList />} />
-            <Route path="/stationery-store-manager/broadcast/view-broadcast/:id" element={<ViewAnnouncement />} />
+            <Route path="/stationery-store-manager/broadcast" element={<Navigate to="/stationery-store-manager/announcement" replace />} />
+            <Route path="/stationery-store-manager/broadcast/view-broadcast/:id" element={<Navigate to="/stationery-store-manager/announcement" replace />} />
             <Route path="/stationery-store-manager/requirements" element={<StoresProcurementWorkspace defaultTab="requirements" roleOverride="stationery-store-manager" />} />
             <Route path="/stationery-store-manager/stock-issue" element={<StoresProcurementWorkspace defaultTab="requisitions" roleOverride="stationery-store-manager" />} />
             <Route path="/stationery-store-manager/critical-alerts" element={<StoresProcurementWorkspace defaultTab="requirements" roleOverride="stationery-store-manager" />} />

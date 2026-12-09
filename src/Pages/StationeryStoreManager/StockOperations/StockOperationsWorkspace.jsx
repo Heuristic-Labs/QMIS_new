@@ -14,8 +14,10 @@ import {
     Truck,
     Shield
 } from 'lucide-react'
-import { INVENTORY_ITEMS } from '../Inventory/inventoryData'
-import { DataTable } from '../../../Common/ui'
+import { DataTable, IntegrationNotice } from '../../../Common/ui'
+import { isApiAuthEnabled } from '../../../services/apiClient'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { INVENTORY_ITEMS_STORAGE_KEY } from '../Inventory/inventoryData'
 
 const TABS = [
     { id: 'inward', label: 'Stock Inward (GRN)', icon: ArrowDownToLine },
@@ -25,56 +27,49 @@ const TABS = [
     { id: 'damaged', label: 'Damaged & Returns Register', icon: AlertTriangle },
 ]
 
-const INITIAL_INWARDS = [
-    { id: 'GRN-2026-088', poNumber: 'PO-2026-004', vendor: 'PaperPro Supplies', item: 'A4 Paper Ream (500 sheets)', qty: 50, batchNo: 'BAT-2026-R88', date: '30 Oct 2026', bin: 'Rack A, Shelf 2', receivedBy: 'Meena Kapoor' },
-    { id: 'GRN-2026-087', poNumber: 'PO-2026-002', vendor: 'PrintTech Solutions', item: 'HP 803 Black Ink Cartridge', qty: 20, batchNo: 'BAT-2026-HP803', date: '28 Oct 2026', bin: 'Rack C, Shelf 1', receivedBy: 'Meena Kapoor' },
-    { id: 'GRN-2026-086', poNumber: 'PO-2026-001', vendor: 'Classmate Wholesale', item: 'Spiral Notebook (200 pgs)', qty: 500, batchNo: 'BAT-2026-NB1', date: '24 Oct 2026', bin: 'Rack B, Bin 4', receivedBy: 'Meena Kapoor' },
-]
-
-const INITIAL_ISSUES = [
-    { id: 'ISS-2026-112', requestNo: 'REQ-STR-2026-008', department: 'Senior Secondary', issuedTo: 'R. Srinivasan', item: 'A4 Paper Reams', qty: 10, date: 'Today, 10:15 AM', status: 'Dispatched' },
-    { id: 'ISS-2026-111', requestNo: 'REQ-STR-2026-006', department: 'Admin Office', issuedTo: 'K. Meenakshi', item: 'HP 803 Ink Cartridge', qty: 2, date: 'Yesterday, 03:20 PM', status: 'Dispatched' },
-    { id: 'ISS-2026-110', requestNo: 'REQ-STR-2026-004', department: 'Examination Cell', issuedTo: 'Dr. Ramanathan', item: 'Whiteboard Markers (Blue & Black)', qty: 30, date: '28 Oct 2026', status: 'Dispatched' },
-]
-
-const INITIAL_GATEPASSES = [
-    { id: 'GP-2026-034', type: 'Returnable', item: 'Overhead Projector (Epson EB-X06)', purpose: 'Vendor Factory Optical Repair', carrier: 'BlueDart Courier (AWB #88921)', destination: 'PrintTech Center, Madurai', expectedReturn: '05 Nov 2026', status: 'Outside Campus' },
-    { id: 'GP-2026-033', type: 'Non-Returnable', item: 'Old Answer Scripts (Recycling)', purpose: 'Authorized Paper Shredding Vendor', carrier: 'GreenEarth Recyclers (TN-58-B-4412)', destination: 'EcoMills, Madurai', expectedReturn: 'N/A', status: 'Cleared Gate' },
-]
-
 const StockOperationsWorkspace = () => {
+    const invLive = usesCampusApiForKey(INVENTORY_ITEMS_STORAGE_KEY)
+    const apiMode = invLive || isApiAuthEnabled()
     const [activeTab, setActiveTab] = useState('inward')
-    const [inwards, setInwards] = useState(INITIAL_INWARDS)
-    const [issues, setIssues] = useState(INITIAL_ISSUES)
-    const [gatePasses, setGatePasses] = useState(INITIAL_GATEPASSES)
+    const [inwards, setInwards] = useState([])
+    const [issues, setIssues] = useState([])
+    const [gatePasses, setGatePasses] = useState([])
     const [actionMessage, setActionMessage] = useState(null)
 
-    // Form states for adding inward
     const [newInward, setNewInward] = useState({
-        poNumber: 'PO-2026-009',
-        vendor: 'PaperPro Supplies',
-        item: 'A4 Paper Ream (500 sheets)',
-        qty: 40,
-        batchNo: `BAT-2026-${Math.floor(100 + Math.random() * 900)}`,
-        bin: 'Rack A, Shelf 2',
+        poNumber: '',
+        vendor: '',
+        item: '',
+        qty: 1,
+        batchNo: '',
+        bin: '',
     })
 
     const handleAddInward = (e) => {
         e.preventDefault()
         const grn = {
-            id: `GRN-2026-${Math.floor(100 + Math.random() * 900)}`,
+            id: `GRN-${Date.now()}`,
             ...newInward,
-            date: 'Today',
-            receivedBy: 'Meena Kapoor',
+            date: new Date().toLocaleDateString('en-GB'),
+            receivedBy: '—',
         }
         setInwards([grn, ...inwards])
-        setActionMessage(`Goods Receipt Note ${grn.id} recorded and inventory stock balance increased by ${newInward.qty} units.`)
+        setActionMessage(`Goods Receipt Note ${grn.id} recorded locally. Persist through inventory API when available.`)
         setTimeout(() => setActionMessage(null), 3000)
     }
 
     return (
         <div className='space-y-6 pb-8 font-inter'>
-            {/* Header */}
+            {apiMode && (
+                <IntegrationNotice
+                    state={invLive ? 'connected' : 'failed'}
+                    title={invLive ? 'Stock operations fail-closed' : 'Stock ledger API unavailable'}
+                    description={invLive
+                        ? 'GRN / issue / gate-pass ledgers start empty — dual INITIAL_INWARDS demo rows are not loaded. Inventory SKUs come from the hydrated stationery collection.'
+                        : 'Sign in with ops API access. Demo PaperPro / GRN dual ledgers are not shown under API-only mode.'}
+                />
+            )}
+
             <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4'>
                 <div>
                     <h1 className='text-2xl font-bold tracking-tight text-slate-900'>

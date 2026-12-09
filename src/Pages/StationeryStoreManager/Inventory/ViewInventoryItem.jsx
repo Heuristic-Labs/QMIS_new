@@ -1,37 +1,34 @@
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import OperationsInventoryDetail from '../../../Common/operations/OperationsInventoryDetail'
-import { getInventoryItemById } from './inventoryData'
-import { getInventoryCatalog } from '../../../Common/StoresProcurement/storesProcurementData'
+import { IntegrationNotice } from '../../../Common/ui'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import {
+    getInventoryItemById,
+    hydrateInventoryItemsFromApi,
+    INVENTORY_ITEMS_STORAGE_KEY,
+} from './inventoryData'
 
 const ViewInventoryItem = () => {
     const { id } = useParams()
-    let source = getInventoryItemById(id)
-    if (!source) {
-        try {
-            const catalog = getInventoryCatalog()
-            const found = catalog.find((c) => c.itemCode === id || c.id === id)
-            if (found) {
-                source = {
-                    itemId: found.itemCode || found.id,
-                    itemName: found.itemName,
-                    itemCode: found.itemCode || found.id,
-                    category: found.category,
-                    description: found.description || found.itemName,
-                    availableQuantity: found.currentStock ?? found.quantity,
-                    reorderLevel: found.minimumStock ?? 10,
-                    unit: found.unitOfMeasure || 'Pieces',
-                    unitCost: `₹${found.unitPrice || 0}`,
-                    stockValue: `₹${(found.currentStock || 0) * (found.unitPrice || 0)}`,
-                    supplier: found.supplierName || 'Empanelled Vendor',
-                    supplierContact: '+91 98401 23456',
-                    purchaseDate: new Date().toLocaleDateString('en-GB'),
-                    invoiceNumber: 'INV-CAT-DIRECT',
-                }
-            }
-        } catch (e) {
-            console.warn('Error resolving inventory catalog fallback:', e)
+    const apiLive = usesCampusApiForKey(INVENTORY_ITEMS_STORAGE_KEY)
+    const [source, setSource] = useState(null)
+    const [hydrating, setHydrating] = useState(apiLive)
+
+    useEffect(() => {
+        let cancelled = false
+        const resolve = () => {
+            if (cancelled) return
+            setSource(getInventoryItemById(id) || null)
+            setHydrating(false)
         }
-    }
+        if (apiLive) {
+            hydrateInventoryItemsFromApi().finally(resolve)
+        } else {
+            resolve()
+        }
+        return () => { cancelled = true }
+    }, [id, apiLive])
 
     const item = source && {
         id: source.itemId,
@@ -50,7 +47,18 @@ const ViewInventoryItem = () => {
         invoiceNumber: source.invoiceNumber,
     }
 
-    return <OperationsInventoryDetail item={item} backPath='/stationery-store-manager/inventory' itemLabel='Item' showCost />
+    return (
+        <section className='space-y-4'>
+            {apiLive && (
+                <IntegrationNotice
+                    state={hydrating ? 'syncing' : (item ? 'connected' : 'failed')}
+                    title={hydrating ? 'Loading inventory item' : (item ? 'Connected to stationery inventory' : 'Item not found')}
+                    description='Detail view uses hydrated inventory only. Catalog fallback with invented supplier contacts is disabled.'
+                />
+            )}
+            <OperationsInventoryDetail item={item} backPath='/stationery-store-manager/inventory' itemLabel='Item' showCost />
+        </section>
+    )
 }
 
 export default ViewInventoryItem

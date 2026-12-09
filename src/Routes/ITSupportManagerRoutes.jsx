@@ -39,9 +39,9 @@ const ITSupportManagerRoutes = () => {
             <Route path="/it-support-manager/requests-approvals/add-request" element={<AddRequest />} />
             <Route path="/it-support-manager/requests-approvals/view-request/:id" element={<ViewRequest />} />
             <Route path="/it-support-manager/reports" element={<Reports />} />
-            <Route path="/it-support-manager/broadcast" element={<AnnouncementList />} />
-            <Route path="/it-support-manager/broadcast/view-broadcast/:id" element={<ViewAnnouncement />} />
-            <Route path="/it-support-manager/broadcast/add-broadcast" element={<AddAnnouncement />} />
+            <Route path="/it-support-manager/broadcast" element={<Navigate to="/it-support-manager/announcement" replace />} />
+            <Route path="/it-support-manager/broadcast/view-broadcast/:id" element={<Navigate to="/it-support-manager/announcement" replace />} />
+            <Route path="/it-support-manager/broadcast/add-broadcast" element={<Navigate to="/it-support-manager/announcement/add" replace />} />
 
             {/* Universal Task Management */}
             {TaskManagementRoutes({ basePath: '/it-support-manager' })}

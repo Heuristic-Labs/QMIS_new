@@ -44,10 +44,10 @@ const JointDirectorAssistantRoutes = () => {
             <Route path="/joint-director-assistant/public-relations" element={<PROManagement />} />
             <Route path="/joint-director-assistant/campus-maintenance" element={<CampusMaintenance />} />
             <Route path="/joint-director-assistant/operations-capabilities" element={<PlannedOperationsCapabilities />} />
-            <Route path="/joint-director-assistant/broadcast" element={<AnnouncementList />} />
-            <Route path="/joint-director-assistant/broadcast/add-broadcast" element={<AddAnnouncement />} />
-            <Route path="/joint-director-assistant/broadcast/view-broadcast/:id" element={<ViewAnnouncement />} />
-                        <Route path="/joint-director-assistant/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
+            <Route path="/joint-director-assistant/broadcast" element={<Navigate to="/joint-director-assistant/announcement" replace />} />
+            <Route path="/joint-director-assistant/broadcast/add-broadcast" element={<Navigate to="/joint-director-assistant/announcement/add" replace />} />
+            <Route path="/joint-director-assistant/broadcast/view-broadcast/:id" element={<Navigate to="/joint-director-assistant/announcement" replace />} />
+            <Route path="/joint-director-assistant/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             {EnterpriseOperationsRoutes({ basePath: '/joint-director-assistant', role: 'jointdirectorassistant' })}
             <Route path="*" element={<Navigate to="/joint-director-assistant/dashboard" replace />} />
         </ReactRoutes>

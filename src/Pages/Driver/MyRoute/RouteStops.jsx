@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
+import { IntegrationNotice } from '../../../Common/ui'
+import { isApiAuthEnabled } from '../../../services/apiClient'
 import {
     CLASS_OPTIONS,
     DAY_OPTIONS,
@@ -13,10 +15,11 @@ const thClass = 'px-2 py-3.5 text-[#0C1E5B] font-medium uppercase'
 const tdClass = 'px-2 py-4 text-[#667085]'
 
 const RouteStops = () => {
+    const apiMode = isApiAuthEnabled()
     const [search, setSearch] = useState('')
-    const [className, setClassName] = useState('12th')
-    const [section, setSection] = useState('A')
-    const [day, setDay] = useState('Monday')
+    const [className, setClassName] = useState('')
+    const [section, setSection] = useState('')
+    const [day, setDay] = useState('')
     const [exportModal, setExportModal] = useState(false)
 
     const filteredStops = useMemo(() => filterRouteStops({
@@ -36,6 +39,13 @@ const RouteStops = () => {
 
     return (
         <section className='space-y-6'>
+            {apiMode && (
+                <IntegrationNotice
+                    state='failed'
+                    title='Driver route stops unavailable'
+                    description='No live route-stop feed is connected. Surampatti demo stops are not shown under API-only mode.'
+                />
+            )}
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex flex-col md:flex-row md:items-end md:justify-between gap-4'>
                     <button

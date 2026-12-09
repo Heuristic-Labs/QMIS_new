@@ -27,7 +27,7 @@ const OrderInfo = () => {
     const [specialInstructions, setSpecialInstructions] = useState('')
     const [orderType, setOrderType] = useState('Counter')
     const [paymentMethod, setPaymentMethod] = useState('Cash')
-    const [paymentStatus, setPaymentStatus] = useState('Paid')
+    const [paymentStatus, setPaymentStatus] = useState('Pending')
     const [orderStatus, setOrderStatus] = useState('Preparing')
     const [expectedReadyTime, setExpectedReadyTime] = useState(new Date())
 

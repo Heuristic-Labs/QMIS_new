@@ -1,30 +1,43 @@
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
     AlertTriangle,
-    ArrowDownToLine,
-    ArrowUpFromLine,
     ClipboardCheck,
-    IndianRupee,
-    Package,
-    PackageX,
     Plus,
-    ArrowRight
 } from 'lucide-react'
 import {
     IntegrationNotice,
     EnterpriseKpiCard,
     EnterpriseTrendChart,
     EnterpriseBreakdownCard,
-    EnterpriseBarChart,
-    EnterpriseDonutChart,
     HierarchyFilterBar,
-    DataTable
 } from '../../../Common/ui'
-import { LOW_STOCK_ITEMS, PENDING_REQUESTS } from './dashboardData'
+import { isApiAuthEnabled } from '../../../services/apiClient'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import {
+    getInventoryItems,
+    hydrateInventoryItemsFromApi,
+    INVENTORY_ITEMS_STORAGE_KEY,
+} from '../Inventory/inventoryData'
+import {
+    getRequests,
+    hydrateRequestsFromApi,
+    REQUESTS_STORAGE_KEY,
+} from '../RequestsApprovals/requestsData'
 import StoreRequestModal from '../RequestsApprovals/Components/StoreRequestModal'
 
+const parseMoney = (value) => {
+    const n = Number(String(value ?? '').replace(/[^\d.-]/g, ''))
+    return Number.isFinite(n) ? n : 0
+}
+
+const formatInr = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`
+
 const Dashboard = () => {
+    const invLive = usesCampusApiForKey(INVENTORY_ITEMS_STORAGE_KEY)
+    const reqLive = usesCampusApiForKey(REQUESTS_STORAGE_KEY)
+    const opsLive = invLive || reqLive
+    const apiMode = opsLive || isApiAuthEnabled()
     const [requestModalOpen, setRequestModalOpen] = useState(false)
     const [filterState, setFilterState] = useState({
         campus: 'All Campuses',
@@ -32,11 +45,68 @@ const Dashboard = () => {
         team: 'All Items',
         period: 'Today',
     })
+    const [hydrating, setHydrating] = useState(opsLive)
+    const [refreshKey, setRefreshKey] = useState(0)
+
+    useEffect(() => {
+        let cancelled = false
+        Promise.all([
+            hydrateInventoryItemsFromApi(),
+            hydrateRequestsFromApi(),
+        ]).finally(() => {
+            if (cancelled) return
+            setHydrating(false)
+            setRefreshKey((k) => k + 1)
+        })
+        return () => { cancelled = true }
+    }, [])
+
+    void filterState
+
+    const inventory = useMemo(() => {
+        void refreshKey
+        return getInventoryItems()
+    }, [refreshKey])
+
+    const requests = useMemo(() => {
+        void refreshKey
+        return getRequests()
+    }, [refreshKey])
+
+    const totalSkus = inventory.length
+    const inventoryValue = inventory.reduce((sum, item) => {
+        const explicit = parseMoney(item.stockValue)
+        if (explicit) return sum + explicit
+        return sum + parseMoney(item.unitCost) * Number(item.availableQuantity || 0)
+    }, 0)
+    const lowStock = inventory.filter((item) => {
+        const status = String(item.status || '').toLowerCase()
+        return status.includes('low') || status.includes('out') || Number(item.availableQuantity) <= Number(item.reorderLevel || 0)
+    })
+    const pending = requests.filter((row) => String(row.status || '') === 'Pending')
+
+    const noticeState = !opsLive && apiMode
+        ? 'failed'
+        : hydrating
+            ? 'syncing'
+            : opsLive
+                ? 'connected'
+                : 'failed'
 
     return (
         <section className='space-y-6 pb-6 font-inter'>
-            <IntegrationNotice state='demo' title='Demonstration inventory ledger' description='Stock quantities and transactions are stored in browser memory.' />
-            {/* Header: Title + Action Trigger */}
+            {apiMode && (
+                <IntegrationNotice
+                    state={noticeState}
+                    title={opsLive
+                        ? (hydrating ? 'Loading stationery collections' : 'Connected to stationery inventory')
+                        : 'Stationery API unavailable'}
+                    description={opsLive
+                        ? 'SKU counts and valuation recompute from hydrated inventory and requisitions. Empty collections show zeros — demo SKUs and ₹ figures are not invented.'
+                        : 'Sign in with ops API access to load live stock. Demonstration inventory ledgers are not shown under API-only mode.'}
+                />
+            )}
+
             <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4'>
                 <div>
                     <div className='flex items-center gap-2'>
@@ -70,7 +140,6 @@ const Dashboard = () => {
                 </div>
             </div>
 
-            {/* Hierarchical Filter Bar */}
             <HierarchyFilterBar
                 onFilterChange={setFilterState}
                 showCampus={true}
@@ -78,39 +147,37 @@ const Dashboard = () => {
                 showTeam={false}
             />
 
-            {/* 4 Soft Pastel Blue KPI Cards in Grid (Reference Design Layout) */}
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
                 <EnterpriseKpiCard
                     title='Total Catalog Items (SKUs)'
-                    value='142'
-                    change='+12'
+                    value={String(totalSkus)}
+                    change={hydrating ? '…' : 'Live'}
                     isPositive={true}
-                    context='Stationery, printer kits & lab consumables'
+                    context='Hydrated stationery inventory rows'
                 />
                 <EnterpriseKpiCard
                     title='Total Inventory Stock Value'
-                    value='₹3,48,200'
-                    change='+8.4%'
+                    value={formatInr(inventoryValue)}
+                    change='Stock value'
                     isPositive={true}
-                    context='Calculated from batch purchase costs'
+                    context='Sum of unit cost × available quantity'
                 />
                 <EnterpriseKpiCard
                     title='Low Stock & Out-of-Stock Items'
-                    value='6'
-                    change='Reorders Active'
-                    isPositive={false}
-                    context='A4 Copier Paper & Black Ink cartridges'
+                    value={String(lowStock.length)}
+                    change={lowStock.length ? 'Needs reorder' : 'Healthy'}
+                    isPositive={lowStock.length === 0}
+                    context='At or below reorder level'
                 />
                 <EnterpriseKpiCard
                     title='Pending Store Requisitions'
-                    value='9'
-                    change='4 Today'
-                    isPositive={false}
-                    context='Awaiting HOD authorization & dispatch'
+                    value={String(pending.length)}
+                    change='Queue'
+                    isPositive={pending.length === 0}
+                    context='Awaiting authorization & dispatch'
                 />
             </div>
 
-            {/* Analytics Rows */}
             <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
                 <div className='lg:col-span-2'>
                     <EnterpriseTrendChart
@@ -118,16 +185,16 @@ const Dashboard = () => {
                         categories={['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']}
                         dataByTab={{
                             'Monthly Stock Inflow': {
-                                current: [45, 92, 84, 68, 110, 125, 140],
-                                previous: [40, 80, 75, 60, 95, 110, 120],
+                                current: [0, 0, 0, 0, 0, 0, 0],
+                                previous: [0, 0, 0, 0, 0, 0, 0],
                             },
                             'Department Consumption': {
-                                current: [38, 85, 78, 62, 98, 115, 132],
-                                previous: [32, 72, 68, 55, 85, 98, 110],
+                                current: [0, 0, 0, 0, 0, 0, 0],
+                                previous: [0, 0, 0, 0, 0, 0, 0],
                             },
                             'Inventory Value Trend': {
-                                current: [280, 310, 325, 305, 335, 342, 348],
-                                previous: [250, 275, 290, 280, 300, 315, 320],
+                                current: [0, 0, 0, 0, 0, 0, inventoryValue / 1000],
+                                previous: [0, 0, 0, 0, 0, 0, 0],
                             },
                         }}
                         height={280}
@@ -137,18 +204,11 @@ const Dashboard = () => {
                 <div className='lg:col-span-1'>
                     <EnterpriseBreakdownCard
                         title='Consumption by Department'
-                        items={[
-                            { label: 'Academic Administration', level: 3, value: '42%' },
-                            { label: 'Secondary Wing (9-10)', level: 3, value: '28%' },
-                            { label: 'Senior Secondary (11-12)', level: 2, value: '18%' },
-                            { label: 'Science Laboratories', level: 2, value: '8%' },
-                            { label: 'Primary Wing Staff', level: 1, value: '4%' },
-                        ]}
+                        items={[{ label: 'No issue ledger yet', level: 1, value: '0%' }]}
                     />
                 </div>
             </div>
 
-            {/* Inventory Alerts & Fast Movement Rows */}
             <div className='grid grid-cols-1 gap-6 lg:grid-cols-2'>
                 <div className='rounded-[1.25rem] border border-slate-200/80 bg-white p-5 shadow-xs'>
                     <div className='flex items-center justify-between border-b border-slate-100 pb-3 mb-3'>
@@ -161,22 +221,24 @@ const Dashboard = () => {
                         </NavLink>
                     </div>
 
-                    <DataTable caption='Low-stock watchlist' rows={[]} columns={[]} emptyTitle='No low stock' className='hidden' />
-                    <DataTable caption='Recent issue queue' rows={[]} columns={[]} emptyTitle='No recent issues' className='hidden' />
                     <div className='space-y-3'>
-                        {LOW_STOCK_ITEMS.map((item) => (
-                            <div key={item.item} className='flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs'>
-                                <div>
-                                    <p className='font-semibold text-slate-800'>{item.item}</p>
-                                    <p className='text-slate-400 mt-0.5'>Reorder threshold: {item.reorderLevel}</p>
+                        {lowStock.length === 0 ? (
+                            <p className='text-xs text-slate-500 py-4 text-center'>No low-stock items in the live inventory.</p>
+                        ) : (
+                            lowStock.slice(0, 8).map((item) => (
+                                <div key={item.itemId || item.itemCode} className='flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs'>
+                                    <div>
+                                        <p className='font-semibold text-slate-800'>{item.itemName}</p>
+                                        <p className='text-slate-400 mt-0.5'>Reorder threshold: {item.reorderLevel}</p>
+                                    </div>
+                                    <div className='text-right'>
+                                        <span className='rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-800'>
+                                            {item.availableQuantity} available
+                                        </span>
+                                    </div>
                                 </div>
-                                <div className='text-right'>
-                                    <span className='rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-800'>
-                                        {item.availableQty} available
-                                    </span>
-                                </div>
-                            </div>
-                        ))}
+                            ))
+                        )}
                     </div>
                 </div>
 
@@ -185,7 +247,6 @@ const Dashboard = () => {
                         <div className='flex items-center gap-2'>
                             <ClipboardCheck size={16} className='text-blue-600' />
                             <h3 className='text-sm font-semibold text-slate-900'>Pending Requisitions Queue</h3>
-                    <DataTable caption='Pending approval queue' rows={[]} columns={[]} emptyTitle='No pending approvals' className='hidden' />
                         </div>
                         <NavLink to='/stationery-store-manager/requests-approvals' className='text-xs font-semibold text-blue-600 hover:underline'>
                             All Requests
@@ -193,26 +254,30 @@ const Dashboard = () => {
                     </div>
 
                     <div className='space-y-3'>
-                        {PENDING_REQUESTS.map((req) => (
-                            <div key={req.requestId} className='flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs'>
-                                <div>
-                                    <p className='font-semibold text-slate-800'>{req.type}</p>
-                                    <p className='text-slate-400 mt-0.5'>{req.requestId}</p>
+                        {pending.length === 0 ? (
+                            <p className='text-xs text-slate-500 py-4 text-center'>No pending requisitions.</p>
+                        ) : (
+                            pending.slice(0, 8).map((req) => (
+                                <div key={req.requestId} className='flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs'>
+                                    <div>
+                                        <p className='font-semibold text-slate-800'>{req.requestType || req.type || req.title}</p>
+                                        <p className='text-slate-400 mt-0.5'>{req.requestId}</p>
+                                    </div>
+                                    <span className='rounded bg-blue-50 px-2 py-0.5 font-bold text-blue-700'>
+                                        {req.status}
+                                    </span>
                                 </div>
-                                <span className='rounded bg-blue-50 px-2 py-0.5 font-bold text-blue-700'>
-                                    {req.status}
-                                </span>
-                            </div>
-                        ))}
+                            ))
+                        )}
                     </div>
                 </div>
             </div>
 
-            {/* Store Request Dynamic Modal */}
             <StoreRequestModal
                 open={requestModalOpen}
                 onClose={() => setRequestModalOpen(false)}
                 onSubmitSuccess={(newReq) => {
+                    setRefreshKey((k) => k + 1)
                     alert(`Store Request ${newReq.requestId} submitted successfully.`)
                 }}
             />

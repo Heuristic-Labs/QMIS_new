@@ -1,8 +1,10 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CircleCheck } from 'lucide-react'
 import { toast } from 'react-toastify'
-import { getTicketById, updateTicket } from '../../../Common/demoDomain/itTickets'
+import { getTicketById, hydrateTicketsFromApi, updateTicket, IT_TICKETS_KEY } from '../../../Common/demoDomain/itTickets'
+import { IntegrationNotice } from '../../../Common/ui'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
 import { STATUS_OPTIONS, priorityBadgeColor, statusBadgeColor } from './supportTicketsData'
 
 const Section = ({ title, children }) => (
@@ -25,7 +27,9 @@ const selectClass =
 const ViewSupportTicket = () => {
     const navigate = useNavigate()
     const { id } = useParams()
+    const apiLive = usesCampusApiForKey(IT_TICKETS_KEY)
     const [ticket, setTicket] = useState(() => getTicketById(id))
+    const [hydrating, setHydrating] = useState(apiLive)
     const [status, setStatus] = useState(ticket?.status ?? 'Open')
     const [remarks, setRemarks] = useState(ticket?.remarks ?? '')
     const [outsideService, setOutsideService] = useState(Boolean(ticket?.outsideService))
@@ -42,6 +46,35 @@ const ViewSupportTicket = () => {
     })
     const [saved, setSaved] = useState(false)
 
+    useEffect(() => {
+        let cancelled = false
+        const apply = (row) => {
+            if (cancelled) return
+            setTicket(row)
+            setStatus(row?.status ?? 'Open')
+            setRemarks(row?.remarks ?? '')
+            setOutsideService(Boolean(row?.outsideService))
+            setPrinterMaintenance(Boolean(row?.printerMaintenance))
+            setService({
+                asset: row?.serviceAsset || '',
+                vendor: row?.serviceVendor || '',
+                sentDate: row?.sentDate || '',
+                expectedReturn: row?.expectedReturn || '',
+                returnedDate: row?.returnedDate || '',
+                cost: row?.serviceCost || '',
+                serviceStatus: row?.serviceStatus || 'Sent',
+                serviceRemarks: row?.serviceRemarks || '',
+            })
+            setHydrating(false)
+        }
+        if (apiLive) {
+            hydrateTicketsFromApi().finally(() => apply(getTicketById(id)))
+        } else {
+            apply(getTicketById(id))
+        }
+        return () => { cancelled = true }
+    }, [id, apiLive])
+
     const handleUpdateStatus = () => {
         const next = updateTicket(id, { status, remarks, outsideService, printerMaintenance, ...service, serviceAsset: service.asset, serviceVendor: service.vendor, serviceCost: service.cost })
         setTicket(next)
@@ -51,6 +84,13 @@ const ViewSupportTicket = () => {
 
     return (
         <section className='space-y-6'>
+            {apiLive && (
+                <IntegrationNotice
+                    state={hydrating ? 'syncing' : (ticket ? 'connected' : 'failed')}
+                    title={hydrating ? 'Loading ticket' : (ticket ? 'Connected to department ticketing' : 'Ticket not in live inbox')}
+                    description='Detail view uses the department ticketing system of record only. SUPPORT_TICKETS demo seed is not used.'
+                />
+            )}
             <div className='flex flex-wrap items-center gap-3'>
                 <button type='button' onClick={() => navigate('/it-support-manager/support-tickets')} className='inline-flex items-center gap-2 text-sm text-[#515DEF] border border-[#515DEF] rounded-md px-4 py-2 hover:bg-[#515DEF] hover:text-white transition-colors cursor-pointer'>
                     <ArrowLeft size={18} />

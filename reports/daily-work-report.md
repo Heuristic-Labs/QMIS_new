@@ -8,6 +8,20 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 9 December 2026 — Operations roles API-only (JD→Driver)
+
+- JD / JDA dashboards: live KPIs via `liveDashboardLoader` (zeros / empty + IntegrationNotice); removed hardcoded 248/22/14 and static pending lists.
+- Stationery / Transport / IT / Driver dashboards: hydrate inventory/fleet/tickets/assets or fail-closed empty; no demo SKUs/₹, METRICS 12/8/3/4, Assets 6 / Under Service 1, or INITIAL_STOPS / fake GPS-fuel.
+- JD + JDA Request Approvals: `CampusApprovalsInbox` / `listApprovalsInboxApi`; `requestApprovalData` never seeds DEFAULT_REQUESTS.
+- Canteen Orders: empty seed + `getOrders()` post-hydrate in ViewOrder; create UI payment default Pending (not Paid).
+- IT SupportTickets: department ticketing SoT only; SUPPORT_TICKETS seed path retired; ViewSupportTicket hydrates live tickets.
+- Stationery StockOperations + ViewInventoryItem: no INITIAL_INWARDS dual ledger / invented catalog fallback; fail-closed notices.
+- HK: retired unused `LOST_SEED` (LostFoundRegister remains SoT).
+- Sidebar + routes: JointDirector*, Canteen, IT, Stationery, Housekeeping broadcast → `/announcement` (Transport pattern); Canteen QUICK_ACTIONS broadcast path fixed.
+- Driver sidebar: Attendance & Leave + Leave Request; RouteStops empty + notice (no Surampatti demo).
+
+---
+
 ## 9 December 2026 — Security (Gate Keeper / Manager) API-only
 
 - Duty: `assignDutyData` / `gateDutyData` / AssignDutyList / MyDuty — no `DEFAULT_GATEKEEPER_DUTIES` localStorage seed; hydrate `gate-duty-assignments`; empty until API.

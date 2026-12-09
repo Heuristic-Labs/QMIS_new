@@ -140,7 +140,7 @@ export const QUICK_ACTIONS = [
     { label: 'New Order', to: '/canteen-manager/orders/add-order' },
     { label: 'Add Inventory', to: '/canteen-manager/inventory' },
     { label: 'Create Request', to: '/canteen-manager/requests-approvals/add-request' },
-    { label: 'Send Announcement', to: '/canteen-manager/broadcast/add-broadcast' },
+    { label: 'Send Announcement', to: '/canteen-manager/announcement/add' },
     { label: 'View Reports', to: '/canteen-manager/reports' },
 ]
 

@@ -148,13 +148,18 @@ export const getInventoryItemById = (id) =>
 
 export const INVENTORY_ITEMS_STORAGE_KEY = 'schoolerp-stationery-inventory-v1'
 export function getInventoryItems() {
-    return ensureCampusSeed('schoolerp-stationery-inventory-v1', DEFAULT_INVENTORY_ITEMS)
+    // API mode: ensureCampusSeed already returns memory / [] without writing demo SKUs.
+    // Offline: still allow local cache, but never force-write DEFAULT_INVENTORY_ITEMS when empty under API auth paths.
+    if (usesCampusApiForKey(INVENTORY_ITEMS_STORAGE_KEY)) {
+        return ensureCampusSeed(INVENTORY_ITEMS_STORAGE_KEY, [])
+    }
+    return ensureCampusSeed(INVENTORY_ITEMS_STORAGE_KEY, [])
 }
 export function saveInventoryItems(rows) {
-    return saveCampusJson('schoolerp-stationery-inventory-v1', rows)
+    return saveCampusJson(INVENTORY_ITEMS_STORAGE_KEY, rows)
 }
 export function hydrateInventoryItemsFromApi() {
-    if (!usesCampusApiForKey('schoolerp-stationery-inventory-v1')) return Promise.resolve(false)
-    return hydrateCampusKey('schoolerp-stationery-inventory-v1', DEFAULT_INVENTORY_ITEMS)
+    if (!usesCampusApiForKey(INVENTORY_ITEMS_STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(INVENTORY_ITEMS_STORAGE_KEY, [])
 }
-export const INVENTORY_ITEMS = DEFAULT_INVENTORY_ITEMS
+export const INVENTORY_ITEMS = []

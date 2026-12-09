@@ -75,10 +75,10 @@ const JointDirectorAuditRoutes = () => {
             <Route path="/joint-director-audit/escalations" element={<Escalations />} />
             <Route path="/joint-director-audit/escalations/view-escalation/:id" element={<ViewEscalation />} />
             <Route path="/joint-director-audit/meetings-calendar" element={<MeetingsCalendar />} />
-            <Route path="/joint-director-audit/broadcast" element={<AnnouncementList />} />
-            <Route path="/joint-director-audit/broadcast/add-broadcast" element={<AddAnnouncement />} />
-            <Route path="/joint-director-audit/broadcast/view-broadcast/:id" element={<ViewAnnouncement />} />
-                        <Route path="/joint-director-audit/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
+            <Route path="/joint-director-audit/broadcast" element={<Navigate to="/joint-director-audit/announcement" replace />} />
+            <Route path="/joint-director-audit/broadcast/add-broadcast" element={<Navigate to="/joint-director-audit/announcement/add" replace />} />
+            <Route path="/joint-director-audit/broadcast/view-broadcast/:id" element={<Navigate to="/joint-director-audit/announcement" replace />} />
+            <Route path="/joint-director-audit/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             {EnterpriseOperationsRoutes({ basePath: '/joint-director-audit', role: 'jointdirectoraudit' })}
             <Route path="*" element={<Navigate to="/joint-director-audit/dashboard" replace />} />
         </ReactRoutes>

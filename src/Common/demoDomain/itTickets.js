@@ -17,8 +17,7 @@
  *   (IT / admins / owning department head; assignees must be members of the ticket's department).
  * Status: POST /ops/it-support-tickets/{id}/status { status, remarks? } (IT, owning department or assignee).
  */
-import { SUPPORT_TICKETS } from '../../Pages/ITSupportManager/SupportTickets/supportTicketsData'
-import { hydrateCampusKey, usesCampusApiForKey } from '../../services/campusJsonStore'
+import { getCampusMemory, hydrateCampusKey, usesCampusApiForKey } from '../../services/campusJsonStore'
 import {
     assignItTicketApi,
     listAssignedItTicketsApi,
@@ -58,24 +57,14 @@ const notify = () => {
     window.dispatchEvent(new Event(TICKETS_UPDATED_EVENT))
 }
 
-function seedTickets() {
-    return SUPPORT_TICKETS.map((ticket) => ({
-        ...ticket,
-        remarks: ticket.remarks || '',
-        assetId: ticket.assetId || '',
-        attachmentName: ticket.attachmentName || '',
-        history: [
-            { at: ticket.createdDate, event: 'Created', note: 'Ticket raised' },
-            ...(ticket.assignedTo ? [{ at: ticket.createdDate, event: 'Assigned', note: `Assigned to ${ticket.assignedTo}` }] : []),
-            ...(ticket.status === 'Closed' ? [{ at: ticket.createdDate, event: 'Closed', note: 'Closed in seed data' }] : []),
-        ],
-    }))
-}
-
-const seedForApi = () => (usesCampusApiForKey(IT_TICKETS_KEY) ? [] : seedTickets())
-
+/** Department ticketing SoT only — never inject SUPPORT_TICKETS demo rows. */
 export function getTickets() {
-    const rows = ensureSeed(IT_TICKETS_KEY, seedForApi())
+    if (usesCampusApiForKey(IT_TICKETS_KEY)) {
+        const mem = getCampusMemory(IT_TICKETS_KEY)
+        const list = Array.isArray(mem) ? mem : []
+        return list.map(normalizeTicket)
+    }
+    const rows = ensureSeed(IT_TICKETS_KEY, [])
     return Array.isArray(rows) ? rows.map(normalizeTicket) : []
 }
 

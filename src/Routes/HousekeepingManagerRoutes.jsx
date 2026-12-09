@@ -34,9 +34,9 @@ const HousekeepingManagerRoutes = () => {
             <Route path="/housekeeping-manager/requests-approvals/add-request" element={<AddRequest />} />
             <Route path="/housekeeping-manager/requests-approvals/view-request/:id" element={<ViewRequest />} />
             <Route path="/housekeeping-manager/reports" element={<Reports />} />
-            <Route path="/housekeeping-manager/broadcast" element={<AnnouncementList />} />
-            <Route path="/housekeeping-manager/broadcast/view-broadcast/:id" element={<ViewAnnouncement />} />
-            <Route path="/housekeeping-manager/broadcast/add-broadcast" element={<AddAnnouncement />} />
+            <Route path="/housekeeping-manager/broadcast" element={<Navigate to="/housekeeping-manager/announcement" replace />} />
+            <Route path="/housekeeping-manager/broadcast/view-broadcast/:id" element={<Navigate to="/housekeeping-manager/announcement" replace />} />
+            <Route path="/housekeeping-manager/broadcast/add-broadcast" element={<Navigate to="/housekeeping-manager/announcement/add" replace />} />
             <Route path="/housekeeping-manager/duty-allotment" element={<HousekeepingDutyPage />} />
             <Route path="/housekeeping-manager/schedules" element={<SimpleRegister title="Recurring schedules" description="Daily, weekly, and monthly schedules. Opening the app creates today's occurrence once." storageKey="schoolerp-housekeeping-schedules-v1" seed={SCHEDULE_SEED} idPrefix="SCH-2026-" columns={[{ key: 'name', label: 'Schedule' }, { key: 'frequency', label: 'Frequency' }, { key: 'area', label: 'Area' }, { key: 'staff', label: 'Staff' }, { key: 'status', label: 'Status' }]} fields={[{ key: 'name', label: 'Name', required: true }, { key: 'frequency', label: 'Frequency', type: 'select', options: ['DAILY', 'WEEKLY', 'MONTHLY'] }, { key: 'area', label: 'Area' }, { key: 'staff', label: 'Staff' }, { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Paused'] }]} />} />
             <Route path="/housekeeping-manager/star-of-the-month" element={<EnterpriseRecognitionPage view="som" defaultDomain="non_academic" />} />
