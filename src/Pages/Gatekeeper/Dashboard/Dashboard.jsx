@@ -4,39 +4,45 @@ import {
     ArrowRightLeft,
     Clock,
     AlertTriangle,
-    Shield,
     ShieldCheck,
-    CheckCircle2,
     Search,
     Printer,
     Eye,
     LogOut,
     LogIn,
     X,
-    Filter,
     QrCode,
-    Calendar,
-    Phone,
-    User,
-    Building2,
     RefreshCw
 } from 'lucide-react'
 import { toast } from 'react-toastify'
+import { useAuth } from '../../../context/AuthContext'
+import { IntegrationNotice } from '../../../Common/ui'
+import { hydrateCampusKey, usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { isApiAuthEnabled } from '../../../services/apiClient'
 import {
     getUnifiedGatekeeperKPIs,
-    getActiveVisitors,
     getVisitorLogs,
     getStudentGatePasses,
     recordVisitorCheckOut,
     recordStudentExit,
     recordStudentReturn,
-    statusBadgeColor,
-    CAMPUS_NAME
+    CAMPUS_NAME,
+    VISITOR_LOG_STORAGE_KEY,
+    STUDENT_GATE_PASS_STORAGE_KEY,
+    GATE_PASS_STORAGE_KEY,
 } from '../../../Common/GatePassSecurity/gatePassSecurityData'
 import { formatOutTimeForDisplay } from '../../FrontOffice/GatePass/gatePassData'
 
 export default function GatekeeperDashboard() {
+    const { name: authName } = useAuth()
+    const officerLabel = authName ? `${authName} (Gatekeeper)` : ''
+    const opsKeysLive =
+        usesCampusApiForKey(VISITOR_LOG_STORAGE_KEY)
+        || usesCampusApiForKey(STUDENT_GATE_PASS_STORAGE_KEY)
+        || usesCampusApiForKey(GATE_PASS_STORAGE_KEY)
+    const apiMode = opsKeysLive || isApiAuthEnabled()
     const [refreshKey, setRefreshKey] = useState(0)
+    const [hydrating, setHydrating] = useState(() => opsKeysLive)
     const [visitorSearch, setVisitorSearch] = useState('')
     const [studentSearch, setStudentSearch] = useState('')
     const [selectedVisitor, setSelectedVisitor] = useState(null)
@@ -46,6 +52,20 @@ export default function GatekeeperDashboard() {
     const [activeStudentFilter, setActiveStudentFilter] = useState('actionable') // 'actionable' or 'all'
 
     const refreshData = () => setRefreshKey((k) => k + 1)
+
+    useEffect(() => {
+        let cancelled = false
+        Promise.all([
+            hydrateCampusKey(VISITOR_LOG_STORAGE_KEY),
+            hydrateCampusKey(STUDENT_GATE_PASS_STORAGE_KEY),
+            hydrateCampusKey(GATE_PASS_STORAGE_KEY),
+        ]).finally(() => {
+            if (cancelled) return
+            setHydrating(false)
+            refreshData()
+        })
+        return () => { cancelled = true }
+    }, [])
 
     // Listen for live cross-tab/cross-role updates
     useEffect(() => {
@@ -120,8 +140,12 @@ export default function GatekeeperDashboard() {
     // Handlers
     const handleVisitorCheckout = (visitorId) => {
         try {
+            if (!officerLabel) {
+                toast.error('Signed-in officer name is required to record check-out.')
+                return
+            }
             setActionLoading(true)
-            const updated = recordVisitorCheckOut(visitorId, 'Ram Singh (Gatekeeper Main Gate)')
+            const updated = recordVisitorCheckOut(visitorId, officerLabel)
             toast.success(`Visitor ${updated.visitorName} successfully checked out. Badge surrendered.`)
             refreshData()
         } catch (err) {
@@ -133,8 +157,12 @@ export default function GatekeeperDashboard() {
 
     const handleRecordExit = (passId) => {
         try {
+            if (!officerLabel) {
+                toast.error('Signed-in officer name is required to record exit.')
+                return
+            }
             setActionLoading(true)
-            const pass = recordStudentExit(passId, 'Ram Singh (Gatekeeper Main Gate)')
+            const pass = recordStudentExit(passId, officerLabel)
             toast.success(`Student ${pass.studentName} exit recorded at Main Gate. Pass marked as Exit Recorded.`)
             refreshData()
             if (selectedStudentPass) setSelectedStudentPass(null)
@@ -147,8 +175,12 @@ export default function GatekeeperDashboard() {
 
     const handleRecordReturn = (passId) => {
         try {
+            if (!officerLabel) {
+                toast.error('Signed-in officer name is required to record return.')
+                return
+            }
             setActionLoading(true)
-            const pass = recordStudentReturn(passId, 'Ram Singh (Gatekeeper Main Gate)')
+            const pass = recordStudentReturn(passId, officerLabel)
             toast.success(`Student ${pass.studentName} safe return recorded. Movement completed.`)
             refreshData()
             if (selectedStudentPass) setSelectedStudentPass(null)
@@ -161,12 +193,23 @@ export default function GatekeeperDashboard() {
 
     return (
         <section className='space-y-6'>
+            {apiMode && (
+                <IntegrationNotice
+                    state={opsKeysLive ? (hydrating ? 'syncing' : 'connected') : 'failed'}
+                    title={opsKeysLive ? 'Connected to gate visitor / pass collections' : 'Gate ops API unavailable'}
+                    description={opsKeysLive
+                        ? 'Dashboard KPIs recompute from hydrated visitor, student, and material gate-pass collections.'
+                        : 'Sign in with ops API access to load live perimeter KPIs. Invented demo movements are not shown.'}
+                />
+            )}
             {/* Header Toolbar */}
             <div className='flex flex-col md:flex-row md:items-center justify-between gap-4'>
                 <div>
                     <h1 className='text-xl font-bold tracking-tight text-slate-900'>Gatekeeper Command Dashboard</h1>
                     <p className='text-xs text-slate-500'>
-                        Live campus perimeter terminal: verify visitor badges, scan student gate passes, and record entry/exit movements.
+                        Live campus perimeter terminal
+                        {authName ? ` · signed in as ${authName}` : ''}
+                        : verify visitor badges, scan student gate passes, and record entry/exit movements.
                     </p>
                 </div>
                 <div className='flex items-center gap-2'>

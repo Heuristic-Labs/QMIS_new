@@ -56,7 +56,9 @@ export default function AnnouncementListView({ roleKey }) {
 
     const announcements = useMemo(() => {
         void refreshNonce
-        if (api && status !== 'ready') return []
+        // Fail-closed: no browser demo announcement rows when announcements API is off.
+        if (!api) return []
+        if (status !== 'ready') return []
         return getAnnouncementsForRole(roleKey)
     }, [api, roleKey, refreshNonce, status])
 
@@ -234,7 +236,11 @@ export default function AnnouncementListView({ roleKey }) {
             />
 
             {!api && (
-                <IntegrationNotice state='demo' title='Browser-stored announcements' description='Publication, audience visibility, acknowledgement and replies are local to this browser. Delivery receipts and production notifications are not connected.' />
+                <IntegrationNotice
+                    state='failed'
+                    title='Announcements API unavailable'
+                    description='Sign in with announcements API access to load live broadcasts. Browser demo announcement lists are not shown under API-only mode.'
+                />
             )}
             {api && status === 'error' && (
                 <div role='alert' className='rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800'>

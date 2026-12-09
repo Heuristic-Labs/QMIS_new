@@ -6,6 +6,7 @@ import MyLeaveRequests from '../Pages/Gatekeeper/LeaveRequest/MyLeaveRequests'
 import AddLeaveRequest from '../Pages/Gatekeeper/LeaveRequest/AddLeaveRequest'
 import ViewMyLeaveRequest from '../Pages/Gatekeeper/LeaveRequest/ViewMyLeaveRequest'
 import GatePassSecurityWorkspace from '../Common/GatePassSecurity/GatePassSecurityWorkspace'
+import SecurityOpsRegisterWorkspace from '../Common/GatePassSecurity/SecurityOpsRegisterWorkspace'
 import VisitorsWorkspace from '../Common/Visitors/VisitorsWorkspace'
 import Dashboard from '../Pages/Gatekeeper/Dashboard/Dashboard'
 import HosteGatePass from '../Pages/Gatekeeper/HosteGatePass/HosteGatePass'
@@ -39,9 +40,9 @@ const GateKeeperRoutes = () => {
             <Route path="/gate-keeper/gate-pass-list" element={<GatePassSecurityWorkspace roleOverride="gatekeeper" />} />
             <Route path="/gate-keeper/security-workspace" element={<GatePassSecurityWorkspace roleOverride="gatekeeper" />} />
             <Route path="/gate-keeper/add-gate-pass" element={<GatePassSecurityWorkspace defaultTab="live-gate" roleOverride="gatekeeper" />} />
-            <Route path="/gate-keeper/registers" element={<GatePassSecurityWorkspace defaultTab="audit-logs" roleOverride="gatekeeper" />} />
-            <Route path="/gate-keeper/handover" element={<GatePassSecurityWorkspace defaultTab="returnable-tracker" roleOverride="gatekeeper" />} />
-            <Route path="/gate-keeper/vendors" element={<GatePassSecurityWorkspace defaultTab="visitors" roleOverride="gatekeeper" />} />
+            <Route path="/gate-keeper/registers" element={<SecurityOpsRegisterWorkspace mode="registers" />} />
+            <Route path="/gate-keeper/handover" element={<SecurityOpsRegisterWorkspace mode="handover" />} />
+            <Route path="/gate-keeper/vendors" element={<SecurityOpsRegisterWorkspace mode="vendors" />} />
 
             <Route path="/gate-keeper/broadcast-list" element={<AnnouncementList />} />
             <Route path="/gate-keeper/view-broadcast/:id" element={<ViewAnnouncement />} />

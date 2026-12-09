@@ -1,8 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Download, Plus } from 'lucide-react'
 import { ConfirmAction, DataTable, DataToolbar, Dialog, IntegrationNotice, StatusBadge } from '../ui'
-import { getIncidents, updateIncident } from '../demoDomain/securityIncidents'
+import {
+    getIncidents,
+    hydrateIncidentsFromApi,
+    incidentsApiAuthFailClosed,
+    incidentsUseCampusApi,
+    updateIncident,
+} from '../demoDomain/securityIncidents'
 import { deriveIncidentSla, getNextIncidentStatus } from './incidentState'
 
 const priorityRank = { Critical: 0, High: 1, Medium: 2, Low: 3 }
@@ -14,12 +20,30 @@ const formatTimestamp = (value) => {
 }
 
 const SecurityIncidentRegister = ({ managerMode = false, actor, createPath = '', viewPath }) => {
-    const [rows, setRows] = useState(() => getIncidents())
+    const apiMode = incidentsApiAuthFailClosed()
+    const campusApi = incidentsUseCampusApi()
+    const [rows, setRows] = useState(() => (apiMode ? [] : getIncidents()))
+    const [hydrating, setHydrating] = useState(() => campusApi)
     const [query, setQuery] = useState('')
     const [priorityFilter, setPriorityFilter] = useState('All')
     const [statusFilter, setStatusFilter] = useState('All')
     const [timeline, setTimeline] = useState(null)
     const [pendingAdvance, setPendingAdvance] = useState(null)
+
+    useEffect(() => {
+        let cancelled = false
+        if (!campusApi) {
+            setRows(getIncidents())
+            setHydrating(false)
+            return undefined
+        }
+        hydrateIncidentsFromApi().finally(() => {
+            if (cancelled) return
+            setRows(getIncidents())
+            setHydrating(false)
+        })
+        return () => { cancelled = true }
+    }, [campusApi])
 
     const visibleRows = useMemo(() => {
         const normalizedQuery = query.trim().toLowerCase()
@@ -85,12 +109,23 @@ const SecurityIncidentRegister = ({ managerMode = false, actor, createPath = '',
             <div className='rounded-2xl bg-white p-4 shadow-md sm:p-5'>
                 <h2 className='text-xl font-semibold text-[var(--erp-ink)]'>{managerMode ? 'Incident command queue' : 'Security incident register'}</h2>
                 <p className='mt-1 text-sm text-[var(--erp-slate)]'>{managerMode ? 'Review breached and high-priority incidents first, confirm ownership, and record each response stage.' : 'Report and track gate, visitor, material and campus-security incidents through the shared manager queue.'}</p>
-                <IntegrationNotice
-                    state='demo'
-                    className='mt-4'
-                    title='Incident workflow is browser-stored'
-                    description='Production must enforce role-based assignment, server timestamps, notification delivery, escalation policy, evidence retention and an append-only safety audit log.'
-                />
+                {apiMode ? (
+                    <IntegrationNotice
+                        state={campusApi ? (hydrating ? 'syncing' : 'connected') : 'failed'}
+                        className='mt-4'
+                        title={campusApi ? 'Connected to gate incidents' : 'Gate incidents API unavailable'}
+                        description={campusApi
+                            ? 'Incidents load from /ops/gate-incidents. Empty until the campus collection has rows.'
+                            : 'Sign in with ops API access to load live incidents. Browser demo seeds are not shown.'}
+                    />
+                ) : (
+                    <IntegrationNotice
+                        state='demo'
+                        className='mt-4'
+                        title='Incident workflow is browser-stored'
+                        description='Offline demo mode only. Production must enforce role-based assignment, server timestamps, notification delivery, escalation policy, evidence retention and an append-only safety audit log.'
+                    />
+                )}
             </div>
             <div className='overflow-hidden rounded-2xl bg-white shadow-md'>
                 <DataToolbar

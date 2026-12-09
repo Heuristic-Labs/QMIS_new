@@ -1,9 +1,11 @@
 /**
  * Gate duty SoT — Gate Keeper Manager assigns; Gate Keeper My Duty reads the same collection.
  * API: /api/v1/ops/gate-duty-assignments
+ * Fail-closed: never invent rows when campus/ops API auth is on.
  */
+import { isApiAuthEnabled } from '../../../services/apiClient'
 import {
-    ensureCampusSeed,
+    getCampusMemory,
     hydrateCampusKey,
     persistCampusJson,
     usesCampusApiForKey,
@@ -27,14 +29,51 @@ const DEMO_DUTIES = [
     },
 ]
 
-const seedFor = (demo) => (usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY) ? [] : demo)
+const readLocal = () => {
+    try {
+        if (typeof localStorage === 'undefined') return null
+        const raw = localStorage.getItem(GATE_DUTY_ASSIGNMENTS_KEY)
+        if (!raw) return null
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? parsed : null
+    } catch {
+        return null
+    }
+}
+
+const writeLocal = (rows) => {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(GATE_DUTY_ASSIGNMENTS_KEY, JSON.stringify(rows))
+        }
+    } catch {
+        /* ignore */
+    }
+}
 
 export function getGateDutyAssignments() {
-    return ensureCampusSeed(GATE_DUTY_ASSIGNMENTS_KEY, seedFor(DEMO_DUTIES))
+    if (usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY)) {
+        const mem = getCampusMemory(GATE_DUTY_ASSIGNMENTS_KEY)
+        if (mem != null) return mem
+        hydrateCampusKey(GATE_DUTY_ASSIGNMENTS_KEY, [])
+        return []
+    }
+    // API auth without ops collection — fail closed (no invented rows)
+    if (isApiAuthEnabled()) return []
+    const local = readLocal()
+    if (local) return local
+    return []
 }
 
 export function saveGateDutyAssignments(rows) {
-    return persistCampusJson(GATE_DUTY_ASSIGNMENTS_KEY, rows)
+    if (usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY)) {
+        return persistCampusJson(GATE_DUTY_ASSIGNMENTS_KEY, rows)
+    }
+    if (isApiAuthEnabled()) {
+        return Promise.resolve({ success: false, api: false, blocked: true })
+    }
+    writeLocal(rows)
+    return Promise.resolve({ success: true, api: false })
 }
 
 export function hydrateGateDutyAssignmentsFromApi() {
@@ -69,6 +108,14 @@ export function getMyGateDuties({ gateKeeperName = '', employeeId = '' } = {}) {
     return rows.filter((row) => {
         const rowName = String(row.gateKeeperName || '').trim().toLowerCase()
         const rowEmp = String(row.employeeId || '').trim().toLowerCase()
-        return (name && rowName === name) || (emp && rowEmp === emp) || (!name && !emp)
+        return (name && rowName === name) || (emp && rowEmp === emp)
     })
+}
+
+/** Offline-only seed helper — never called under API auth. */
+export function seedDemoDutiesIfOffline() {
+    if (isApiAuthEnabled() || usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY)) return []
+    if (readLocal()) return readLocal()
+    writeLocal(DEMO_DUTIES)
+    return structuredClone(DEMO_DUTIES)
 }

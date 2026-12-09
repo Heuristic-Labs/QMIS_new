@@ -1,5 +1,12 @@
-import { ensureSeed, saveJson } from './storage'
 import { getIncidentDueAt, getIncidentSlaHours } from '../operations/incidentState'
+import { isApiAuthEnabled } from '../../services/apiClient'
+import {
+    getCampusMemory,
+    hydrateCampusKey,
+    saveCampusJson,
+    usesCampusApiForKey,
+} from '../../services/campusJsonStore'
+import { ensureSeed, saveJson } from './storage'
 
 export const INCIDENT_KEY = 'schoolerp-security-incidents-v1'
 
@@ -45,11 +52,40 @@ const normalizeIncident = (incident) => {
     }
 }
 
-export const getIncidents = () => ensureSeed(INCIDENT_KEY, SEED).map(normalizeIncident)
+const apiIncidentsMode = () => usesCampusApiForKey(INCIDENT_KEY) || isApiAuthEnabled()
+
+export const hydrateIncidentsFromApi = () => {
+    if (!usesCampusApiForKey(INCIDENT_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(INCIDENT_KEY, [])
+}
+
+export const getIncidents = () => {
+    if (usesCampusApiForKey(INCIDENT_KEY)) {
+        const mem = getCampusMemory(INCIDENT_KEY)
+        if (mem != null) return mem.map(normalizeIncident)
+        hydrateCampusKey(INCIDENT_KEY, [])
+        return []
+    }
+    // API auth without ops — fail closed; never ensureSeed(SEED)
+    if (isApiAuthEnabled()) return []
+    return ensureSeed(INCIDENT_KEY, SEED).map(normalizeIncident)
+}
 
 export const getIncidentById = (id) => getIncidents().find((item) => item.id === id) ?? null
 
+const persistIncidents = (rows) => {
+    if (usesCampusApiForKey(INCIDENT_KEY)) {
+        saveCampusJson(INCIDENT_KEY, rows)
+        return
+    }
+    if (isApiAuthEnabled()) return
+    saveJson(INCIDENT_KEY, rows)
+}
+
 export const addIncident = (payload) => {
+    if (apiIncidentsMode() && !usesCampusApiForKey(INCIDENT_KEY)) {
+        throw new Error('Incident reporting requires the gate-incidents ops API.')
+    }
     const rows = getIncidents()
     const createdAt = incidentTimestamp(payload)
     const baseRecord = {
@@ -67,11 +103,14 @@ export const addIncident = (payload) => {
         createdAt,
     }
     const record = normalizeIncident(baseRecord)
-    saveJson(INCIDENT_KEY, [record, ...rows.filter((item) => item.id !== record.id)])
+    persistIncidents([record, ...rows.filter((item) => item.id !== record.id)])
     return record
 }
 
 export const updateIncident = (id, patch, actor = 'Gate Keeper Manager', note = 'Incident updated') => {
+    if (apiIncidentsMode() && !usesCampusApiForKey(INCIDENT_KEY)) {
+        return null
+    }
     const rows = getIncidents()
     let updated = null
     const next = rows.map((incident) => {
@@ -91,6 +130,9 @@ export const updateIncident = (id, patch, actor = 'Gate Keeper Manager', note = 
         })
         return updated
     })
-    if (updated) saveJson(INCIDENT_KEY, next)
+    if (updated) persistIncidents(next)
     return updated
 }
+
+export const incidentsUseCampusApi = () => usesCampusApiForKey(INCIDENT_KEY)
+export const incidentsApiAuthFailClosed = () => apiIncidentsMode()

@@ -36,7 +36,10 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import VisitorsWorkspace from '../Visitors/VisitorsWorkspace'
+import { IntegrationNotice } from '../ui'
 import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
+import { hydrateCampusKey, usesCampusApiForKey } from '../../services/campusJsonStore'
+import { isApiAuthEnabled } from '../../services/apiClient'
 import {
     getGatePasses,
     getVisitorLogs,
@@ -54,15 +57,37 @@ import {
     getAuthorizedStaffDirectory,
     getSecurityMovementAuditLogs,
     ID_PROOF_TYPES,
-    CAMPUS_NAME
+    CAMPUS_NAME,
+    VISITOR_LOG_STORAGE_KEY,
+    STUDENT_GATE_PASS_STORAGE_KEY,
+    GATE_PASS_STORAGE_KEY,
 } from './gatePassSecurityData'
 import { formatOutTimeForDisplay } from '../../Pages/FrontOffice/GatePass/gatePassData'
+
+const emptyPassForm = (officerName = '') => ({
+    passType: 'Material',
+    materialType: 'Returnable',
+    department: '',
+    responsiblePerson: officerName || '',
+    responsibleContact: '',
+    destination: '',
+    purpose: '',
+    vehicleNumber: '',
+    expectedReturnDate: '',
+    items: [{ itemCode: '', description: '', serialNo: '', qty: 1, uom: 'Units', condition: 'Good' }],
+})
 
 export default function GatePassSecurityWorkspace({ defaultTab = 'overview', roleOverride = null }) {
     const { role: authRole, email: authEmail, name: authName } = useAuth()
     const activeRole = roleOverride || authRole || 'gatekeeper'
     const cleanRole = String(activeRole || '').trim().toLowerCase().replace(/-/g, '')
     const roleLabel = getProfileLabel(activeRole)
+    const opsKeysLive =
+        usesCampusApiForKey(VISITOR_LOG_STORAGE_KEY)
+        || usesCampusApiForKey(STUDENT_GATE_PASS_STORAGE_KEY)
+        || usesCampusApiForKey(GATE_PASS_STORAGE_KEY)
+    const apiMode = opsKeysLive || isApiAuthEnabled()
+    const officerLabel = authName ? `${authName} (${roleLabel})` : ''
 
     // Role Capabilities
     const isSecurityStaff = ['gatekeeper', 'gatekeepermanager'].includes(cleanRole)
@@ -79,11 +104,26 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
     const [activeTab, setActiveTab] = useState(targetTab)
     const [actionMessage, setActionMessage] = useState('')
     const [refreshKey, setRefreshKey] = useState(0)
+    const [hydrating, setHydrating] = useState(() => opsKeysLive)
 
     const notify = (msg) => {
         setActionMessage(msg)
         setTimeout(() => setActionMessage(''), 4000)
     }
+
+    useEffect(() => {
+        let cancelled = false
+        Promise.all([
+            hydrateCampusKey(VISITOR_LOG_STORAGE_KEY),
+            hydrateCampusKey(STUDENT_GATE_PASS_STORAGE_KEY),
+            hydrateCampusKey(GATE_PASS_STORAGE_KEY),
+        ]).finally(() => {
+            if (cancelled) return
+            setHydrating(false)
+            setRefreshKey((k) => k + 1)
+        })
+        return () => { cancelled = true }
+    }, [])
 
     // Cross-tab and live sync listener
     useEffect(() => {
@@ -174,20 +214,7 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
     // MODAL & SELECTION STATES
     // ==========================================
     const [isCreatePassModalOpen, setIsCreatePassModalOpen] = useState(false)
-    const [passFormData, setPassFormData] = useState({
-        passType: 'Material',
-        materialType: 'Returnable',
-        department: 'Science Laboratory',
-        responsiblePerson: authName || 'Priya Menon',
-        responsibleContact: '+91 98765 43210',
-        destination: 'District Science Exhibition, Anna University',
-        purpose: 'Science Olympiad robotics demonstration',
-        vehicleNumber: '',
-        expectedReturnDate: '10-11-2026',
-        items: [
-            { itemCode: 'LAB-MIC-01', description: 'Olympus CX23 Compound Microscope', serialNo: 'OLY-MIC-4401', qty: 2, uom: 'Units', condition: 'Good' }
-        ]
-    })
+    const [passFormData, setPassFormData] = useState(() => emptyPassForm(authName || ''))
 
     // Minimal Visitor Check-in Form State (Section 3 requirement)
     const [isVisitorModalOpen, setIsVisitorModalOpen] = useState(false)
@@ -195,9 +222,9 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
         visitorName: '',
         phone: '',
         visitorOrganization: '',
-        personToMeet: staffDirectory[0]?.name || 'Dr. Ramanathan K',
-        department: staffDirectory[0]?.department || 'Academics & Teaching',
-        purpose: 'New Student Admission & Campus Tour',
+        personToMeet: staffDirectory[0]?.name || '',
+        department: staffDirectory[0]?.department || '',
+        purpose: '',
         idProofType: 'Aadhaar Card',
         idProofNumber: '',
         numberOfVisitors: 1,
@@ -221,9 +248,13 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
     const handleVisitorCheckinSubmit = (e) => {
         e.preventDefault()
         try {
+            if (!officerLabel) {
+                alert('Signed-in officer name is required to record visitor check-in.')
+                return
+            }
             const newRecord = registerVisitorCheckIn({
                 ...visitorFormData,
-                recordedBy: `${authName || 'Kavita Reddy'} (${roleLabel})`
+                recordedBy: officerLabel,
             })
             notify(`Visitor ${newRecord.visitorName} checked in! Badge ${newRecord.badgeNumber} generated.`)
             setIsVisitorModalOpen(false)
@@ -236,7 +267,11 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
 
     const handleVisitorCheckout = (visitorId) => {
         try {
-            const updated = recordVisitorCheckOut(visitorId, `${authName || 'Security Officer'} (${roleLabel})`)
+            if (!officerLabel) {
+                alert('Signed-in officer name is required to record visitor check-out.')
+                return
+            }
+            const updated = recordVisitorCheckOut(visitorId, officerLabel)
             notify(`Visitor ${updated.visitorName} checked out! Exit recorded.`)
             setRefreshKey((k) => k + 1)
         } catch (err) {
@@ -250,7 +285,7 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
             const result = approveStudentGatePass(
                 passId,
                 activeRole,
-                authName || (activeRole === 'principal' ? 'Dr. Ramanathan K' : 'Dr. Kavita Sharma'),
+                authName || '',
                 'Sanctioned by executive authority for campus exit.'
             )
             if (!result.success) {
@@ -271,7 +306,7 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
             const result = rejectStudentGatePass(
                 passId,
                 activeRole,
-                authName || (activeRole === 'principal' ? 'Dr. Ramanathan K' : 'Dr. Kavita Sharma'),
+                authName || '',
                 reason || 'Declined by executive authority.'
             )
             notify(`Gate pass request rejected.`)
@@ -283,7 +318,11 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
 
     const handleGatekeeperExit = (passId) => {
         try {
-            const pass = recordStudentExit(passId, `${authName || 'Ram Singh'} (Gatekeeper)`)
+            if (!officerLabel) {
+                alert('Signed-in officer name is required to record student exit.')
+                return
+            }
+            const pass = recordStudentExit(passId, officerLabel)
             notify(`Student ${pass.studentName} departure logged at gate. Status: Exit Recorded.`)
             setRefreshKey((k) => k + 1)
         } catch (err) {
@@ -293,7 +332,11 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
 
     const handleGatekeeperReturn = (passId) => {
         try {
-            const pass = recordStudentReturn(passId, `${authName || 'Ram Singh'} (Gatekeeper)`)
+            if (!officerLabel) {
+                alert('Signed-in officer name is required to record student return.')
+                return
+            }
+            const pass = recordStudentReturn(passId, officerLabel)
             notify(`Student ${pass.studentName} return verified. Pass closed.`)
             setRefreshKey((k) => k + 1)
         } catch (err) {
@@ -303,6 +346,15 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
 
     return (
         <div className='space-y-6 p-4 md:p-6 bg-slate-50/50 min-h-screen'>
+            {apiMode && (
+                <IntegrationNotice
+                    state={opsKeysLive ? (hydrating ? 'syncing' : 'connected') : 'failed'}
+                    title={opsKeysLive ? 'Connected to gate pass security collections' : 'Gate ops API unavailable'}
+                    description={opsKeysLive
+                        ? 'Visitor, student, and material pass keys hydrate from campus ops. Create-pass forms start empty.'
+                        : 'Sign in with ops API access to load live perimeter registers. Invented demo rows are not shown.'}
+                />
+            )}
             {/* Feedback Alert Toast */}
             {actionMessage && (
                 <div className='flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800 shadow-2xs'>
@@ -327,7 +379,9 @@ export default function GatePassSecurityWorkspace({ defaultTab = 'overview', rol
                             </span>
                         </div>
                         <p className='text-xs text-slate-500 mt-0.5'>
-                            Perimeter movement security: synchronized student passes, visitor register, and material clearances.
+                            Perimeter movement security
+                            {authName ? ` · officer ${authName}` : ''}
+                            : synchronized student passes, visitor register, and material clearances.
                         </p>
                     </div>
                 </div>

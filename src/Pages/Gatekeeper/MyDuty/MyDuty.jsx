@@ -1,38 +1,69 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { toast } from 'react-toastify'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
-import { DUTIES_STORAGE_KEY, loadDuties } from '../../GateKeeperManager/AssignDuty/assignDutyData'
+import { IntegrationNotice } from '../../../Common/ui'
+import { useAuth } from '../../../context/AuthContext'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { isApiAuthEnabled } from '../../../services/apiClient'
+import {
+    hydrateDutiesFromApi,
+    persistDuties,
+    loadDuties,
+} from '../../GateKeeperManager/AssignDuty/assignDutyData'
+import { GATE_DUTY_ASSIGNMENTS_KEY, getMyGateDuties } from '../../GateKeeperManager/AssignDuty/gateDutyData'
 
 const statusBadgeColor = {
     'Pending': 'bg-[#FF980033] text-[#FF9800]',
     'In Progress': 'bg-[#2196F333] text-[#2196F3]',
     'Completed': 'bg-[#4CAF5033] text-[#4CAF50]',
+    'Assigned': 'bg-[#2196F333] text-[#2196F3]',
 }
 
 const MyDuty = () => {
-    const [duties, setDuties] = useState(loadDuties)
+    const { name: authName } = useAuth()
+    const apiMode = usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY) || isApiAuthEnabled()
+    const [duties, setDuties] = useState(() => (apiMode ? [] : getMyGateDuties({ gateKeeperName: authName })))
+    const [hydrating, setHydrating] = useState(() => usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY))
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const [fromDate, setFromDate] = useState(null)
     const [toDate, setToDate] = useState(null)
     const [exportModal, setExportModal] = useState(false)
 
-    const handleStatusChange = (dutyId, newStatus) => {
-        const updated = duties.map((d) => {
+    const refresh = () => setDuties(getMyGateDuties({ gateKeeperName: authName }))
+
+    useEffect(() => {
+        let cancelled = false
+        if (!usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY)) {
+            refresh()
+            setHydrating(false)
+            return undefined
+        }
+        hydrateDutiesFromApi().finally(() => {
+            if (cancelled) return
+            refresh()
+            setHydrating(false)
+        })
+        return () => { cancelled = true }
+    }, [authName])
+
+    const handleStatusChange = async (dutyId, newStatus) => {
+        const all = loadDuties()
+        const updated = all.map((d) => {
             if (d.dutyId === dutyId || d.id === dutyId) {
                 return { ...d, status: newStatus }
             }
             return d
         })
-        setDuties(updated)
-        try {
-            localStorage.setItem(DUTIES_STORAGE_KEY, JSON.stringify(updated))
-        } catch {
-            /* ignore */
+        const result = await persistDuties(updated)
+        if (result?.blocked) {
+            toast.error('Duty updates require the gate-duty-assignments API.')
+            return
         }
+        refresh()
         toast.success(`Duty shift ${dutyId} status marked as "${newStatus}"`)
     }
 
@@ -41,9 +72,9 @@ const MyDuty = () => {
             if (search.trim()) {
                 const q = search.toLowerCase()
                 const match =
-                    item.dutyId.toLowerCase().includes(q) ||
-                    item.gateLocation.toLowerCase().includes(q) ||
-                    item.shift.toLowerCase().includes(q)
+                    String(item.dutyId || '').toLowerCase().includes(q) ||
+                    String(item.gateLocation || '').toLowerCase().includes(q) ||
+                    String(item.shift || '').toLowerCase().includes(q)
                 if (!match) return false
             }
             if (statusFilter && item.status !== statusFilter) return false
@@ -52,7 +83,16 @@ const MyDuty = () => {
     }, [duties, search, statusFilter])
 
     return (
-        <section>
+        <section className='space-y-4'>
+            {apiMode && (
+                <IntegrationNotice
+                    state={usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY) ? (hydrating ? 'syncing' : 'connected') : 'failed'}
+                    title={usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY) ? 'Connected to my duty assignments' : 'Gate duty API unavailable'}
+                    description={usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY)
+                        ? 'Your shifts load from the shared gate-duty-assignments collection.'
+                        : 'Sign in with ops API access to load assigned shifts. Demo duty rows are not shown.'}
+                />
+            )}
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex justify-between md:items-center sm:items-stretch md:flex-row sm:flex-col flex-col gap-y-4'>
                     <button
@@ -94,6 +134,7 @@ const MyDuty = () => {
                             <option value=''>All Statuses</option>
                             <option value='Pending'>Pending</option>
                             <option value='In Progress'>In Progress</option>
+                            <option value='Assigned'>Assigned</option>
                             <option value='Completed'>Completed</option>
                         </select>
                     </div>
@@ -173,41 +214,51 @@ const MyDuty = () => {
                         </thead>
 
                         <tbody>
-                            {filteredDuties.map((duty) => (
-                                <tr key={duty.id} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
-                                    <td className='px-2 py-4 rounded-s-lg font-mono font-medium text-indigo-600'>{duty.dutyId}</td>
-                                    <td className='px-2 py-4'>{duty.dutyDate}</td>
-                                    <td className='px-2 py-4 font-semibold text-slate-800'>{duty.shift}</td>
-                                    <td className='px-2 py-4'>{duty.gateLocation}</td>
-                                    <td className='px-2 py-4'>{duty.startTime}</td>
-                                    <td className='px-2 py-4'>{duty.endTime}</td>
-                                    <td className='px-2 py-4'>{duty.assignedBy}</td>
-                                    <td className='px-2 py-4 rounded-e-lg'>
-                                        <select
-                                            value={duty.status}
-                                            onChange={(e) => handleStatusChange(duty.dutyId, e.target.value)}
-                                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border border-slate-200 cursor-pointer outline-none transition ${statusBadgeColor[duty.status] || 'bg-slate-100 text-slate-700'}`}
-                                        >
-                                            <option value='Pending'>Pending</option>
-                                            <option value='In Progress'>In Progress</option>
-                                            <option value='Completed'>Completed</option>
-                                        </select>
-                                    </td>
-                                </tr>
-                            ))}
-                            {filteredDuties.length === 0 && (
+                            {hydrating ? (
                                 <tr>
                                     <td colSpan={8} className='text-center py-8 text-slate-400 text-sm'>
-                                        No duty shift records assigned.
+                                        Loading duty shifts…
                                     </td>
                                 </tr>
+                            ) : (
+                                <>
+                                    {filteredDuties.map((duty) => (
+                                        <tr key={duty.id || duty.dutyId} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
+                                            <td className='px-2 py-4 rounded-s-lg font-mono font-medium text-indigo-600'>{duty.dutyId}</td>
+                                            <td className='px-2 py-4'>{duty.dutyDate}</td>
+                                            <td className='px-2 py-4 font-semibold text-slate-800'>{duty.shift}</td>
+                                            <td className='px-2 py-4'>{duty.gateLocation}</td>
+                                            <td className='px-2 py-4'>{duty.startTime}</td>
+                                            <td className='px-2 py-4'>{duty.endTime}</td>
+                                            <td className='px-2 py-4'>{duty.assignedBy}</td>
+                                            <td className='px-2 py-4 rounded-e-lg'>
+                                                <select
+                                                    value={duty.status}
+                                                    onChange={(e) => handleStatusChange(duty.dutyId, e.target.value)}
+                                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border border-slate-200 cursor-pointer outline-none transition ${statusBadgeColor[duty.status] || 'bg-slate-100 text-slate-700'}`}
+                                                >
+                                                    <option value='Pending'>Pending</option>
+                                                    <option value='In Progress'>In Progress</option>
+                                                    <option value='Assigned'>Assigned</option>
+                                                    <option value='Completed'>Completed</option>
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {filteredDuties.length === 0 && (
+                                        <tr>
+                                            <td colSpan={8} className='text-center py-8 text-slate-400 text-sm'>
+                                                No duty shift records assigned.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </>
                             )}
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            {/* Pagination */}
             <div className='flex justify-between items-center px-4 mt-4'>
                 <p className='text-sm font-medium text-[#515DEF]'>Showing 1 to {filteredDuties.length} of {duties.length} entries</p>
 

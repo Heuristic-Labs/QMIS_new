@@ -1,8 +1,14 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { addIncident } from '../../../Common/demoDomain/securityIncidents'
+import { toast } from 'react-toastify'
+import {
+    addIncident,
+    incidentsApiAuthFailClosed,
+    incidentsUseCampusApi,
+} from '../../../Common/demoDomain/securityIncidents'
 import { IntegrationNotice } from '../../../Common/ui'
 import { getIncidentSlaHours } from '../../../Common/operations/incidentState'
+import { useAuth } from '../../../context/AuthContext'
 
 const inputClass = 'text-sm text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full'
 const today = () => {
@@ -13,24 +19,35 @@ const today = () => {
 
 const AddIncidents = () => {
     const navigate = useNavigate()
+    const { name: authName } = useAuth()
+    const apiMode = incidentsApiAuthFailClosed()
+    const campusApi = incidentsUseCampusApi()
     const [date, setDate] = useState(today)
     const [priority, setPriority] = useState('High')
 
     const save = (event) => {
         event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        const record = addIncident({
-            id: data.get('reportId'),
-            incidentType: data.get('incidentType'),
-            date,
-            time: data.get('time'),
-            location: data.get('location'),
-            description: data.get('description'),
-            reportTo: data.get('reportTo'),
-            priority,
-            reportedBy: 'CSO / Gate Keeper',
-        })
-        navigate(`/gate-keeper/incidents/${record.id}`)
+        if (apiMode && !campusApi) {
+            toast.error('Incident reporting requires the gate-incidents ops API.')
+            return
+        }
+        try {
+            const data = new FormData(event.currentTarget)
+            const record = addIncident({
+                id: data.get('reportId'),
+                incidentType: data.get('incidentType'),
+                date,
+                time: data.get('time'),
+                location: data.get('location'),
+                description: data.get('description'),
+                reportTo: data.get('reportTo'),
+                priority,
+                reportedBy: authName || 'Gate Keeper',
+            })
+            navigate(`/gate-keeper/incidents/${record.id}`)
+        } catch (err) {
+            toast.error(err?.message || 'Could not save incident.')
+        }
     }
 
     return (
@@ -38,7 +55,18 @@ const AddIncidents = () => {
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <h2 className='text-xl font-semibold text-black'>CSO / Gate Keeper — Add Incident</h2>
                 <p className='mt-1 text-sm text-[var(--erp-slate)]'>Record the event immediately. Critical and high-priority incidents enter the shortest manager response windows.</p>
-                <IntegrationNotice state='demo' className='mt-4' title='Notification delivery not connected' description='Submitting creates a shared browser-stored incident. Production must notify the assigned manager and safety escalation chain through the backend.' />
+                {apiMode ? (
+                    <IntegrationNotice
+                        state={campusApi ? 'connected' : 'failed'}
+                        className='mt-4'
+                        title={campusApi ? 'Connected to gate incidents' : 'Gate incidents API unavailable'}
+                        description={campusApi
+                            ? 'New reports write through /ops/gate-incidents.'
+                            : 'Cannot create incidents without ops API access. Browser demo seeds are not used.'}
+                    />
+                ) : (
+                    <IntegrationNotice state='demo' className='mt-4' title='Notification delivery not connected' description='Submitting creates a shared browser-stored incident. Production must notify the assigned manager and safety escalation chain through the backend.' />
+                )}
                 <div className='grid grid-cols-1 md:grid-cols-3 gap-6 mt-6'>
                     <label className='text-sm'>Report ID<input name='reportId' className={inputClass} placeholder='Leave blank to generate' /></label>
                     <label className='text-sm'>Incident Type<input name='incidentType' required className={inputClass} /></label>

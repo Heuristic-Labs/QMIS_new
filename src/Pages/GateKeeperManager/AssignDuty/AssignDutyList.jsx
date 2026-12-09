@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
@@ -8,7 +8,17 @@ import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
 import EditRequestModal from '../../../Common/CommonComponents/EditRequestModal'
 import DeleteRequestModal from '../../../Common/CommonComponents/DeleteRequestModal'
-import { DUTIES_STORAGE_KEY, DEFAULT_GATEKEEPER_DUTIES, loadDuties } from './assignDutyData'
+import { IntegrationNotice } from '../../../Common/ui'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { isApiAuthEnabled } from '../../../services/apiClient'
+import {
+    DUTIES_STORAGE_KEY,
+    DEFAULT_GATEKEEPER_DUTIES,
+    loadDuties,
+    hydrateDutiesFromApi,
+    persistDuties,
+} from './assignDutyData'
+import { GATE_DUTY_ASSIGNMENTS_KEY } from './gateDutyData'
 
 export { DUTIES_STORAGE_KEY, DEFAULT_GATEKEEPER_DUTIES, loadDuties }
 
@@ -16,10 +26,13 @@ const statusBadgeColor = {
     'Pending': 'bg-[#FF980033] text-[#FF9800]',
     'In Progress': 'bg-[#2196F333] text-[#2196F3]',
     'Completed': 'bg-[#4CAF5033] text-[#4CAF50]',
+    'Assigned': 'bg-[#2196F333] text-[#2196F3]',
 }
 
 const AssignDutyList = () => {
-    const [duties, setDuties] = useState(loadDuties)
+    const apiMode = usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY) || isApiAuthEnabled()
+    const [duties, setDuties] = useState(() => (apiMode ? [] : loadDuties()))
+    const [hydrating, setHydrating] = useState(() => usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY))
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const [fromDate, setFromDate] = useState(null)
@@ -28,7 +41,22 @@ const AssignDutyList = () => {
     const [editRequestModal, setEditRequestModal] = useState(false)
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
 
-    const handleStatusChange = (dutyId, newStatus) => {
+    useEffect(() => {
+        let cancelled = false
+        if (!usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY)) {
+            setDuties(loadDuties())
+            setHydrating(false)
+            return undefined
+        }
+        hydrateDutiesFromApi().finally(() => {
+            if (cancelled) return
+            setDuties(loadDuties())
+            setHydrating(false)
+        })
+        return () => { cancelled = true }
+    }, [])
+
+    const handleStatusChange = async (dutyId, newStatus) => {
         const updated = duties.map((d) => {
             if (d.dutyId === dutyId || d.id === dutyId) {
                 return { ...d, status: newStatus }
@@ -36,10 +64,11 @@ const AssignDutyList = () => {
             return d
         })
         setDuties(updated)
-        try {
-            localStorage.setItem(DUTIES_STORAGE_KEY, JSON.stringify(updated))
-        } catch {
-            /* ignore */
+        const result = await persistDuties(updated)
+        if (result?.blocked) {
+            toast.error('Duty updates require the gate-duty-assignments API.')
+            setDuties(loadDuties())
+            return
         }
         toast.success(`Duty shift ${dutyId} marked as "${newStatus}"`)
     }
@@ -49,10 +78,10 @@ const AssignDutyList = () => {
             if (search.trim()) {
                 const q = search.toLowerCase()
                 const match =
-                    item.dutyId.toLowerCase().includes(q) ||
-                    item.gateKeeperName.toLowerCase().includes(q) ||
-                    item.employeeId.toLowerCase().includes(q) ||
-                    item.gateLocation.toLowerCase().includes(q)
+                    String(item.dutyId || '').toLowerCase().includes(q) ||
+                    String(item.gateKeeperName || '').toLowerCase().includes(q) ||
+                    String(item.employeeId || '').toLowerCase().includes(q) ||
+                    String(item.gateLocation || '').toLowerCase().includes(q)
                 if (!match) return false
             }
             if (statusFilter && item.status !== statusFilter) return false
@@ -61,7 +90,16 @@ const AssignDutyList = () => {
     }, [duties, search, statusFilter])
 
     return (
-        <section>
+        <section className='space-y-4'>
+            {apiMode && (
+                <IntegrationNotice
+                    state={usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY) ? (hydrating ? 'syncing' : 'connected') : 'failed'}
+                    title={usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY) ? 'Connected to gate duty assignments' : 'Gate duty API unavailable'}
+                    description={usesCampusApiForKey(GATE_DUTY_ASSIGNMENTS_KEY)
+                        ? 'Shift assignments load from /ops/gate-duty-assignments. Empty until the campus collection has rows.'
+                        : 'Sign in with ops API access to load live duty assignments. Invented demo shifts are not shown.'}
+                />
+            )}
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex justify-between md:items-center sm:items-stretch md:flex-row sm:flex-col flex-col gap-y-4'>
                     <button
@@ -103,6 +141,7 @@ const AssignDutyList = () => {
                             <option value=''>All Statuses</option>
                             <option value='Pending'>Pending</option>
                             <option value='In Progress'>In Progress</option>
+                            <option value='Assigned'>Assigned</option>
                             <option value='Completed'>Completed</option>
                         </select>
                     </div>
@@ -185,58 +224,68 @@ const AssignDutyList = () => {
                         </thead>
 
                         <tbody>
-                            {filteredDuties.map((duty) => (
-                                <tr key={duty.id} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
-                                    <td className='px-2 py-4 rounded-s-lg font-mono font-medium text-indigo-600'>{duty.dutyId}</td>
-                                    <td className='px-2 py-4 font-semibold text-slate-800'>{duty.gateKeeperName}</td>
-                                    <td className='px-2 py-4'>{duty.employeeId}</td>
-                                    <td className='px-2 py-4'>{duty.gateLocation}</td>
-                                    <td className='px-2 py-4'>{duty.shift}</td>
-                                    <td className='px-2 py-4'>{duty.dutyDate}</td>
-                                    <td className='px-2 py-4'>{duty.startTime}</td>
-                                    <td className='px-2 py-4'>{duty.endTime}</td>
-                                    <td className='px-2 py-4'>{duty.assignedBy}</td>
-                                    <td className='px-2 py-4'>
-                                        <select
-                                            value={duty.status}
-                                            onChange={(e) => handleStatusChange(duty.dutyId, e.target.value)}
-                                            className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border border-slate-200 cursor-pointer outline-none transition ${statusBadgeColor[duty.status] || 'bg-slate-100 text-slate-700'}`}
-                                        >
-                                            <option value='Pending'>Pending</option>
-                                            <option value='In Progress'>In Progress</option>
-                                            <option value='Completed'>Completed</option>
-                                        </select>
-                                    </td>
-                                    <td className='px-2 py-4 text-center rounded-e-lg'>
-                                        <Dropdown
-                                            buttonContent={<EllipsisIcon size={16} className='text-black' />}
-                                        >
-                                            <button className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>
-                                                View
-                                            </button>
-                                            <button onClick={() => setEditRequestModal(true)} className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>
-                                                Edit
-                                            </button>
-                                            <button onClick={() => setDeleteRequestModal(true)} className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>
-                                                Delete
-                                            </button>
-                                        </Dropdown>
-                                    </td>
-                                </tr>
-                            ))}
-                            {filteredDuties.length === 0 && (
+                            {hydrating ? (
                                 <tr>
                                     <td colSpan={11} className='text-center py-8 text-slate-400 text-sm'>
-                                        No security shift assignments found matching filters.
+                                        Loading duty assignments…
                                     </td>
                                 </tr>
+                            ) : (
+                                <>
+                                    {filteredDuties.map((duty) => (
+                                        <tr key={duty.id || duty.dutyId} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
+                                            <td className='px-2 py-4 rounded-s-lg font-mono font-medium text-indigo-600'>{duty.dutyId}</td>
+                                            <td className='px-2 py-4 font-semibold text-slate-800'>{duty.gateKeeperName}</td>
+                                            <td className='px-2 py-4'>{duty.employeeId}</td>
+                                            <td className='px-2 py-4'>{duty.gateLocation}</td>
+                                            <td className='px-2 py-4'>{duty.shift}</td>
+                                            <td className='px-2 py-4'>{duty.dutyDate}</td>
+                                            <td className='px-2 py-4'>{duty.startTime}</td>
+                                            <td className='px-2 py-4'>{duty.endTime}</td>
+                                            <td className='px-2 py-4'>{duty.assignedBy}</td>
+                                            <td className='px-2 py-4'>
+                                                <select
+                                                    value={duty.status}
+                                                    onChange={(e) => handleStatusChange(duty.dutyId, e.target.value)}
+                                                    className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border border-slate-200 cursor-pointer outline-none transition ${statusBadgeColor[duty.status] || 'bg-slate-100 text-slate-700'}`}
+                                                >
+                                                    <option value='Pending'>Pending</option>
+                                                    <option value='In Progress'>In Progress</option>
+                                                    <option value='Assigned'>Assigned</option>
+                                                    <option value='Completed'>Completed</option>
+                                                </select>
+                                            </td>
+                                            <td className='px-2 py-4 text-center rounded-e-lg'>
+                                                <Dropdown
+                                                    buttonContent={<EllipsisIcon size={16} className='text-black' />}
+                                                >
+                                                    <button className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>
+                                                        View
+                                                    </button>
+                                                    <button onClick={() => setEditRequestModal(true)} className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>
+                                                        Edit
+                                                    </button>
+                                                    <button onClick={() => setDeleteRequestModal(true)} className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>
+                                                        Delete
+                                                    </button>
+                                                </Dropdown>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {filteredDuties.length === 0 && (
+                                        <tr>
+                                            <td colSpan={11} className='text-center py-8 text-slate-400 text-sm'>
+                                                No security shift assignments found matching filters.
+                                            </td>
+                                        </tr>
+                                    )}
+                                </>
                             )}
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            {/* Pagination */}
             <div className='flex justify-between items-center px-4 mt-4'>
                 <p className='text-sm font-medium text-[#515DEF]'>Showing 1 to {filteredDuties.length} of {duties.length} entries</p>
 

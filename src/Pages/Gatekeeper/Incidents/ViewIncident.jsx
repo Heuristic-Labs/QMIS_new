@@ -1,6 +1,11 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { NavLink, useParams } from 'react-router-dom'
-import { getIncidentById } from '../../../Common/demoDomain/securityIncidents'
+import {
+    getIncidentById,
+    hydrateIncidentsFromApi,
+    incidentsApiAuthFailClosed,
+    incidentsUseCampusApi,
+} from '../../../Common/demoDomain/securityIncidents'
 import { deriveIncidentSla } from '../../../Common/operations/incidentState'
 import { FeedbackState, IntegrationNotice, StatusBadge } from '../../../Common/ui'
 
@@ -11,8 +16,41 @@ const formatTimestamp = (value) => {
 
 const ViewIncident = () => {
     const { id } = useParams()
-    const incident = getIncidentById(id)
-    if (!incident) return <FeedbackState kind='empty' title='Incident not found' description='The incident may have been removed from browser storage or the link is invalid.' action={<NavLink className='text-[var(--erp-indigo)]' to='/gate-keeper/incidents'>Back to incidents</NavLink>} />
+    const apiMode = incidentsApiAuthFailClosed()
+    const campusApi = incidentsUseCampusApi()
+    const [incident, setIncident] = useState(() => (apiMode ? null : getIncidentById(id)))
+    const [ready, setReady] = useState(() => !campusApi)
+
+    useEffect(() => {
+        let cancelled = false
+        if (!campusApi) {
+            setIncident(getIncidentById(id))
+            setReady(true)
+            return undefined
+        }
+        hydrateIncidentsFromApi().finally(() => {
+            if (cancelled) return
+            setIncident(getIncidentById(id))
+            setReady(true)
+        })
+        return () => { cancelled = true }
+    }, [id, campusApi])
+
+    if (!ready) {
+        return <FeedbackState kind='empty' title='Loading incident…' description='Fetching the gate-incidents collection.' />
+    }
+    if (!incident) {
+        return (
+            <FeedbackState
+                kind='empty'
+                title='Incident not found'
+                description={apiMode
+                    ? 'No matching row in the gate-incidents collection, or the link is invalid.'
+                    : 'The incident may have been removed from browser storage or the link is invalid.'}
+                action={<NavLink className='text-[var(--erp-indigo)]' to='/gate-keeper/incidents'>Back to incidents</NavLink>}
+            />
+        )
+    }
     const slaState = deriveIncidentSla(incident)
     return (
         <section className='space-y-5'>
@@ -20,7 +58,18 @@ const ViewIncident = () => {
                 <NavLink to='/gate-keeper/incidents' className='text-sm font-semibold text-[var(--erp-indigo)]'>← Back to incidents</NavLink>
                 <div className='mt-4 flex flex-wrap items-center gap-2'><h2 className='mr-auto text-xl font-semibold text-[var(--erp-ink)]'>{incident.id} · {incident.incidentType}</h2><StatusBadge status={incident.priority} /><StatusBadge status={slaState} /><StatusBadge status={incident.status} /></div>
                 <p className='mt-2 text-sm text-[var(--erp-slate)]'>{incident.description}</p>
-                <IntegrationNotice state='demo' className='mt-4' title='Browser-stored safety record' description='This detail view is suitable for frontend workflow review, not authoritative legal, safety or compliance evidence.' />
+                {apiMode ? (
+                    <IntegrationNotice
+                        state={campusApi ? 'connected' : 'failed'}
+                        className='mt-4'
+                        title={campusApi ? 'Connected to gate incidents' : 'Gate incidents API unavailable'}
+                        description={campusApi
+                            ? 'Detail view reads from /ops/gate-incidents.'
+                            : 'Authoritative safety evidence requires ops API access.'}
+                    />
+                ) : (
+                    <IntegrationNotice state='demo' className='mt-4' title='Browser-stored safety record' description='This detail view is suitable for frontend workflow review, not authoritative legal, safety or compliance evidence.' />
+                )}
             </div>
             <div className='rounded-2xl bg-white p-4 shadow-md sm:p-5'>
                 <h3 className='font-semibold text-[var(--erp-ink)]'>Response context</h3>

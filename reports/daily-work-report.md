@@ -8,6 +8,20 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 9 December 2026 — Security (Gate Keeper / Manager) API-only
+
+- Duty: `assignDutyData` / `gateDutyData` / AssignDutyList / MyDuty — no `DEFAULT_GATEKEEPER_DUTIES` localStorage seed; hydrate `gate-duty-assignments`; empty until API.
+- Incidents: `securityIncidents` never `ensureSeed(SEED)` under API auth; hydrate `gate-incidents`; register/Add/View notices `failed`/`connected` (not demo claim under API).
+- Hostel Gate Pass (GK): removed hardcoded GP001/Arun Kumar; FO hostel-gate-passes hydrate or fail-closed empty.
+- Dashboards (GK + GKM) + `GatePassSecurityWorkspace`: hydrate visitor/student/material keys; recompute KPIs; auth officer name (no Ram Singh); fail-closed notice when ops off; create-pass demo defaults cleared.
+- `gatePassSecurityData`: officer args required; staff directory empty under API auth (no ENTERPRISE_EMPLOYEES seed).
+- Attendance fixtures: `gatekeepersAttendanceData` + myAttendance → `[]` in API mode.
+- Sidebar Inward/Outward, Handover, Vendors → wired to `gate-registers` / `gate-handover` / `gate-vendors` fail-closed hydrate.
+- Broadcast: AnnouncementListView fail-closed empty + `failed` notice when announcements API off.
+- Orphan GK `GatePassList` / `AddGatePass` quarantined (unrouted).
+
+---
+
 ## 9 December 2026 — Admin inventory follow-up (routes + exams)
 
 - Wired `/admin/front-office/add-admission`; Admin Communication/Calendar before EO so wrappers win.

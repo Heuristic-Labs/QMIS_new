@@ -10,6 +10,7 @@
 
 import { recordAuditLog, dispatchNotification, getAuditLogs } from '../AuditAndNotifications/centralAuditEngine.js'
 import { ENTERPRISE_EMPLOYEES } from '../AttendanceAndLeave/attendanceLeaveData.js'
+import { getAccessToken, isApiAuthEnabled } from '../../services/apiClient.js'
 import {
     getCampusMemory,
     hydrateCampusKey,
@@ -560,7 +561,9 @@ export const getStudentByDirectoryId = (studentId) => {
 // EMPLOYEE / STAFF DIRECTORY (For "Person to Meet" and auto-populating Department)
 // ============================================================================
 
+/** Person-to-meet directory. Under API auth: empty (no ENTERPRISE_EMPLOYEES seed). Offline demo keeps the fixture. */
 export const getAuthorizedStaffDirectory = () => {
+    if (isApiAuthEnabled() && Boolean(getAccessToken())) return []
     return ENTERPRISE_EMPLOYEES.map((emp) => ({
         id: emp.id,
         name: emp.name,
@@ -808,7 +811,10 @@ export const registerVisitorCheckIn = ({
     return newRecord
 }
 
-export const recordVisitorCheckOut = (visitorId, officerName = 'Ram Singh (Gatekeeper)', remarks = '') => {
+export const recordVisitorCheckOut = (visitorId, officerName, remarks = '') => {
+    if (!String(officerName || '').trim()) {
+        throw new Error('Security officer name is required to record visitor check-out.')
+    }
     const logs = getVisitorLogs()
     const targetIndex = logs.findIndex((v) => v.id === visitorId || v.badgeNumber === visitorId)
     if (targetIndex < 0) throw new Error('Visitor record not found.')
@@ -1277,10 +1283,13 @@ export const rejectStudentGatePass = (
  */
 export const recordStudentExit = (
     passId,
-    gatekeeperName = 'Ram Singh (Gatekeeper)',
+    gatekeeperName,
     actualDepartureTime = '',
     remarks = 'Student identity and accompanying guardian physically verified.'
 ) => {
+    if (!String(gatekeeperName || '').trim()) {
+        throw new Error('Gatekeeper name is required to record student exit.')
+    }
     const passes = getStudentGatePasses()
     const targetIndex = passes.findIndex((p) => p.id === passId || p.gatePassId === passId)
     if (targetIndex < 0) throw new Error('Gate pass not found.')
@@ -1330,10 +1339,13 @@ export const recordStudentExit = (
  */
 export const recordStudentReturn = (
     passId,
-    gatekeeperName = 'Ram Singh (Gatekeeper)',
+    gatekeeperName,
     actualReturnTime = '',
     remarks = 'Student safely returned to campus. Handed over to classroom supervisor.'
 ) => {
+    if (!String(gatekeeperName || '').trim()) {
+        throw new Error('Gatekeeper name is required to record student return.')
+    }
     const passes = getStudentGatePasses()
     const targetIndex = passes.findIndex((p) => p.id === passId || p.gatePassId === passId)
     if (targetIndex < 0) throw new Error('Gate pass not found.')
@@ -1664,10 +1676,13 @@ export const updateGatePassApproval = (passId, decision, approverName, approverR
 
 export const recordSecurityGateExit = ({
     passId,
-    officerName = 'Bhawani Singh',
+    officerName,
     vehicleRegistrationNo = '',
     inspectionRemarks = 'Physical items matched with gate pass items list.'
 }) => {
+    if (!String(officerName || '').trim()) {
+        throw new Error('Security officer name is required to record gate exit.')
+    }
     const passes = getGatePasses()
     const target = passes.find((p) => p.id === passId)
     if (!target) throw new Error('Gate Pass not found.')
@@ -1708,10 +1723,13 @@ export const recordSecurityGateExit = ({
 
 export const recordSecurityGateReturn = ({
     passId,
-    officerName = 'Bhawani Singh',
+    officerName,
     conditionOnReturn = 'All items returned in good working condition.',
     allReturned = true
 }) => {
+    if (!String(officerName || '').trim()) {
+        throw new Error('Security officer name is required to record gate return.')
+    }
     const passes = getGatePasses()
     const target = passes.find((p) => p.id === passId)
     if (!target) throw new Error('Gate Pass not found.')

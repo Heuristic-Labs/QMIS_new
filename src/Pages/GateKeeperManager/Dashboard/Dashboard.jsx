@@ -4,34 +4,51 @@ import {
     Users,
     ArrowRightLeft,
     Clock,
-    CheckCircle2,
-    Search,
-    Download,
-    Layers,
-    Filter,
-    FileText,
-    Calendar,
     Printer,
-    UserCheck,
-    Eye,
     RefreshCw
 } from 'lucide-react'
+import { useAuth } from '../../../context/AuthContext'
+import { IntegrationNotice } from '../../../Common/ui'
+import { hydrateCampusKey, usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { isApiAuthEnabled } from '../../../services/apiClient'
 import {
     getUnifiedGatekeeperKPIs,
     getVisitorLogs,
     getStudentGatePasses,
     getGatePasses,
     getSecurityMovementAuditLogs,
-    CAMPUS_NAME
+    VISITOR_LOG_STORAGE_KEY,
+    STUDENT_GATE_PASS_STORAGE_KEY,
+    GATE_PASS_STORAGE_KEY,
 } from '../../../Common/GatePassSecurity/gatePassSecurityData'
-import { formatOutTimeForDisplay } from '../../FrontOffice/GatePass/gatePassData'
 
 export default function GateKeeperManagerDashboard() {
+    const { name: authName } = useAuth()
+    const opsKeysLive =
+        usesCampusApiForKey(VISITOR_LOG_STORAGE_KEY)
+        || usesCampusApiForKey(STUDENT_GATE_PASS_STORAGE_KEY)
+        || usesCampusApiForKey(GATE_PASS_STORAGE_KEY)
+    const apiMode = opsKeysLive || isApiAuthEnabled()
     const [refreshKey, setRefreshKey] = useState(0)
+    const [hydrating, setHydrating] = useState(() => opsKeysLive)
     const [activeTab, setActiveTab] = useState('active-movements') // 'active-movements' | 'all-passes' | 'visitors' | 'audit-logs'
     const [search, setSearch] = useState('')
 
     const refresh = () => setRefreshKey((k) => k + 1)
+
+    useEffect(() => {
+        let cancelled = false
+        Promise.all([
+            hydrateCampusKey(VISITOR_LOG_STORAGE_KEY),
+            hydrateCampusKey(STUDENT_GATE_PASS_STORAGE_KEY),
+            hydrateCampusKey(GATE_PASS_STORAGE_KEY),
+        ]).finally(() => {
+            if (cancelled) return
+            setHydrating(false)
+            refresh()
+        })
+        return () => { cancelled = true }
+    }, [])
 
     useEffect(() => {
         const handleSync = () => refresh()
@@ -81,6 +98,15 @@ export default function GateKeeperManagerDashboard() {
 
     return (
         <section className='space-y-6'>
+            {apiMode && (
+                <IntegrationNotice
+                    state={opsKeysLive ? (hydrating ? 'syncing' : 'connected') : 'failed'}
+                    title={opsKeysLive ? 'Connected to gate visitor / pass collections' : 'Gate ops API unavailable'}
+                    description={opsKeysLive
+                        ? 'Manager KPIs recompute from hydrated visitor, student, and material gate-pass collections.'
+                        : 'Sign in with ops API access to load live perimeter telemetry. Invented demo movements are not shown.'}
+                />
+            )}
             {/* Header */}
             <div className='flex flex-col md:flex-row md:items-center justify-between gap-4'>
                 <div>
@@ -88,7 +114,9 @@ export default function GateKeeperManagerDashboard() {
                         Gatekeeper Manager Operations &amp; Audit Desk
                     </h1>
                     <p className='text-xs text-slate-500'>
-                        Central security oversight: live perimeter telemetry, executive approval compliance, and immutable movement logs.
+                        Central security oversight
+                        {authName ? ` · signed in as ${authName}` : ''}
+                        : live perimeter telemetry, executive approval compliance, and immutable movement logs.
                     </p>
                 </div>
                 <div className='flex items-center gap-2'>
