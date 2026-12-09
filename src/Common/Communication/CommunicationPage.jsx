@@ -64,8 +64,8 @@ const CommunicationPage = ({ roleKey }) => {
                     })))
                     return
                 }
-                const data = getConversationsForRole(roleKey, currentUser.id)
-                setConversations(data)
+                // Fail-closed: no browser demo inbox when messaging API is off.
+                setConversations([])
             } catch {
                 setError('Failed to load conversations. Please try again.')
                 toast.error('Failed to load conversations')
@@ -320,9 +320,9 @@ const CommunicationPage = ({ roleKey }) => {
         <div className='space-y-4'>
             {!liveChat && (
                 <IntegrationNotice
-                    state='demo'
-                    title='Browser-only conversations'
-                    description='Messages and delivery/read transitions are simulated locally. No message, attachment or notification is sent to another user.'
+                    state='failed'
+                    title='Messaging requires live API sign-in'
+                    description='Conversations are not loaded from a browser demo inbox. Sign in with API auth to use Communication.'
                 />
             )}
             <div className="overflow-hidden rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white">

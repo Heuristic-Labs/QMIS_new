@@ -86,21 +86,24 @@ export const DEFAULT_EXAM_DETAILS = [
 ]
 
 export const getStoredExamDetails = () => {
+    // Fail-closed: never inject DEFAULT_EXAM_DETAILS. Live list uses /api/v1/exams.
+    if (apiCatalogMode()) return []
     try {
         if (typeof localStorage !== 'undefined') {
             const raw = localStorage.getItem(STORAGE_KEY)
             if (raw) {
                 const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed
+                if (Array.isArray(parsed)) return parsed
             }
         }
     } catch {
         /* ignore */
     }
-    return DEFAULT_EXAM_DETAILS
+    return []
 }
 
 export const saveStoredExamDetails = (records) => {
+    if (apiCatalogMode()) return
     try {
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(records))

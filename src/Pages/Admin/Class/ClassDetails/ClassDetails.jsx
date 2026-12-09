@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { CalendarDays, Download, EllipsisIcon, Plus } from 'lucide-react'
@@ -46,19 +46,30 @@ const ClassDetails = () => {
     const [editRequestModal, setEditRequestModal] = useState(false)
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
     const [search, setSearch] = useState('')
-    const [records, setRecords] = useState(() => getClassDetails())
+    const [records, setRecords] = useState([])
     const [pendingDeleteId, setPendingDeleteId] = useState(null)
     const [yearId, setYearId] = useState('')
     const [showInactive, setShowInactive] = useState(false)
     const [editing, setEditing] = useState(null)
     const [confirm, setConfirm] = useState(null)
     const [busy, setBusy] = useState(false)
-    // API mode: classes, sections and years come from the server. Local mode: the browser catalog.
+    // API mode: classes, sections and years come from the server. Local catalog only when API auth is off.
     const directory = useClassDirectory(yearId, showInactive)
     const apiMode = directory.apiMode
     const sourceRecords = apiMode ? directory.records : records
 
-    const refresh = () => setRecords(getClassDetails())
+    const refresh = () => {
+        if (apiMode) return
+        setRecords(getClassDetails())
+    }
+
+    useEffect(() => {
+        if (apiMode) {
+            setRecords([])
+            return
+        }
+        setRecords(getClassDetails())
+    }, [apiMode])
 
     // API mode shows a class's active sections, plus the deactivated ones when asked.
     const shownSections = (record) => (

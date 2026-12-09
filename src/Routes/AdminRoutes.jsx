@@ -7,6 +7,7 @@ import CoordinatorGradeBands from '../Pages/Principal/CoordinatorGradeBands/Coor
 import { PlacementRoutes } from './placementRoutes'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
 import AdmissionList from '../Pages/Admin/FrontOffice/AdminssionList/AdminssionList'
+import AddAdmission from '../Pages/Admin/FrontOffice/AdminssionList/AddAdmission'
 import AdmissionEnquiry from '../Pages/Admin/FrontOffice/AdmissionEnquiry/AdmissionEnquiry'
 import ViewAdmissionEnquiry from '../Pages/Admin/FrontOffice/AdmissionEnquiry/ViewAdmissionEnquiry'
 import ViewAdmission from '../Pages/Admin/FrontOffice/AdminssionList/ViewAdmission'
@@ -98,6 +99,8 @@ const AdminRoutes = () => {
             {/* Front Office */}
             <Route path="/admin/front-office/admission-list" element={<AdmissionList />} />
             <Route path="/admin/front-office/admission-list/view/:id" element={<ViewAdmission />} />
+            <Route path="/admin/front-office/add-admission" element={<AddAdmission />} />
+            <Route path="/admin/front-office/add-admission/:id" element={<AddAdmission />} />
             <Route path="/admin/front-office/admission-enquiry" element={<AdmissionEnquiry />} />
             <Route path="/admin/front-office/admission-enquiry/view/:id" element={<ViewAdmissionEnquiry />} />
             <Route path="/admin/front-office/view-admission-enquiry/:id" element={<ViewAdmissionEnquiry />} />
@@ -229,8 +232,13 @@ const AdminRoutes = () => {
             {/* Task Management */}
             {TaskManagementRoutes({ basePath: '/admin' })}
 
-            {/* Enterprise Functional Operations (Stores, Gate Pass, File Room, Ticketing, Monitoring, Lost & Found) */}
-            {EnterpriseOperationsRoutes({ basePath: '/admin', role: 'admin' })}
+            {/* Communication + calendar before EO so Admin wrappers win over EO duplicates */}
+            <Route path='/admin/communication' element={<Navigate to='/admin/communication/inbox' replace />} />
+            <Route path='/admin/communication/inbox' element={<CommunicationInbox />} />
+            <Route path='/admin/communication/inbox/:conversationId' element={<CommunicationInbox />} />
+            <Route path='/admin/communication/direct-messages' element={<RedirectLegacyDirectMessages inboxBase='/admin/communication/inbox' />} />
+            <Route path='/admin/communication/direct-messages/:conversationId' element={<RedirectLegacyDirectMessages inboxBase='/admin/communication/inbox' />} />
+            <Route path='/admin/academic-calendar' element={<AcademicCalendar />} />
 
             {/* Leave Request */}
             <Route path='/admin/leave-request/my-requests' element={<MyLeaveRequests />} />
@@ -239,20 +247,13 @@ const AdminRoutes = () => {
             <Route path='/admin/leave-request/received' element={<ReceivedLeaveRequests />} />
             <Route path='/admin/leave-request/received/view/:id' element={<ViewReceivedLeaveRequest />} />
 
-            {/* Academic Calendar */}
-            <Route path='/admin/academic-calendar' element={<AcademicCalendar />} />
-
-            {/* Communication */}
-            <Route path='/admin/communication' element={<Navigate to='/admin/communication/inbox' replace />} />
-            <Route path='/admin/communication/inbox' element={<CommunicationInbox />} />
-            <Route path='/admin/communication/inbox/:conversationId' element={<CommunicationInbox />} />
-            <Route path='/admin/communication/direct-messages' element={<RedirectLegacyDirectMessages inboxBase='/admin/communication/inbox' />} />
-            <Route path='/admin/communication/direct-messages/:conversationId' element={<RedirectLegacyDirectMessages inboxBase='/admin/communication/inbox' />} />
-
             {/* Escalation Management */}
             <Route path='/admin/escalation-management' element={<EscalationList />} />
             <Route path='/admin/escalation-management/add-escalation' element={<AddEscalation />} />
             <Route path='/admin/escalation-management/view/:id' element={<ViewEscalation />} />
+
+            {/* Enterprise Functional Operations (Stores, Gate Pass, File Room, Ticketing, Monitoring, Lost & Found) */}
+            {EnterpriseOperationsRoutes({ basePath: '/admin', role: 'admin' })}
 
             {/* RBAC */}
             <Route path='/admin/rbac/user-creation' element={<UserCreationPage />} />

@@ -8,6 +8,14 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 9 December 2026 — Admin inventory follow-up (routes + exams)
+
+- Wired `/admin/front-office/add-admission`; Admin Communication/Calendar before EO so wrappers win.
+- Exam details no longer return DEFAULT seed; Class Details starts empty (API directory when signed in).
+- Communication notice fail-closed (no browser-demo inbox claim).
+
+---
+
 ## 9 December 2026 — Admin API-only (no demo data)
 
 - TC requests: never auto-write `SEED_REQUESTS` to sessionStorage; Admin approval list/view fail-closed when TC API off (no seed bootstrap / no offline approve-reject).
