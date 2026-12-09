@@ -120,10 +120,10 @@ const SecurityIncidentRegister = ({ managerMode = false, actor, createPath = '',
                     />
                 ) : (
                     <IntegrationNotice
-                        state='demo'
+                        state='failed'
                         className='mt-4'
-                        title='Incident workflow is browser-stored'
-                        description='Offline demo mode only. Production must enforce role-based assignment, server timestamps, notification delivery, escalation policy, evidence retention and an append-only safety audit log.'
+                        title='Incident register requires live API sign-in'
+                        description='Browser demo incident seeds are not shown. Sign in with ops API access to use the gate-incidents collection.'
                     />
                 )}
             </div>
