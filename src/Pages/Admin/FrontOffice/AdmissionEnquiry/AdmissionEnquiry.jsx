@@ -5,6 +5,7 @@ import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, EllipsisIcon, ChevronLeft, ChevronRight, Plus, Download } from 'lucide-react'
 import Dropdown from '../../../../Common/CommonComponents/Dropdown'
+import { IntegrationNotice } from '../../../../Common/ui'
 import { isApiAdmissionsEnabled } from '../../../../services/apiClient'
 import ExportModal from './Components/ExportModal'
 import {
@@ -26,6 +27,7 @@ const AdmissionEnquiry = () => {
     const { pathname } = useLocation()
     const routeBase = getEnquiryRouteBase(pathname)
     const isAdminView = isAdminFrontOfficePath(pathname)
+    const serverBacked = isApiAdmissionsEnabled()
     const [fromDate, setFromDate] = useState(null)
     const [toDate, setToDate] = useState(null)
     const [exportModal, setExportModal] = useState(false)
@@ -35,12 +37,20 @@ const AdmissionEnquiry = () => {
     const [records, setRecords] = useState([])
 
     const refresh = () => {
+        if (!serverBacked) {
+            setRecords([])
+            return
+        }
         getAllAdmissionEnquiries().then((rows) => {
             setRecords(Array.isArray(rows) ? rows : [])
         })
     }
 
     useEffect(() => {
+        if (!serverBacked) {
+            setRecords([])
+            return undefined
+        }
         let cancelled = false
         getAllAdmissionEnquiries().then((rows) => {
             if (!cancelled) setRecords(Array.isArray(rows) ? rows : [])
@@ -48,7 +58,7 @@ const AdmissionEnquiry = () => {
         return () => {
             cancelled = true
         }
-    }, [])
+    }, [serverBacked])
 
     const filteredRecords = useMemo(
         () => filterAdmissionEnquiries(records, { search, status }),
@@ -102,6 +112,15 @@ const AdmissionEnquiry = () => {
 
     return (
         <section>
+            {!serverBacked ? (
+                <div className='mb-6'>
+                    <IntegrationNotice
+                        state='failed'
+                        title='Admission enquiries require live API'
+                        description='No browser-stored enquiry records are shown. Sign in with a campus session to load enquiries from the server.'
+                    />
+                </div>
+            ) : null}
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex justify-between md:items-center sm:items-stretch md:flex-row sm:flex-col flex-col gap-y-4'>
                     <button
@@ -172,7 +191,7 @@ const AdmissionEnquiry = () => {
                 <div className='flex justify-between items-center sm:flex-row flex-col gap-y-2 mb-4'>
                     <h2 className='text-xl font-medium text-black'>Admission Enquiry List</h2>
                     <div className='flex gap-x-2'>
-                        {!isAdminView && (
+                        {!isAdminView && serverBacked ? (
                             <NavLink
                                 to={`${routeBase}/add`}
                                 className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'
@@ -180,7 +199,7 @@ const AdmissionEnquiry = () => {
                                 <Plus size={16} />
                                 Add Admission Enquiry
                             </NavLink>
-                        )}
+                        ) : null}
                         <button
                             type='button'
                             onClick={() => setExportModal(true)}
@@ -194,9 +213,13 @@ const AdmissionEnquiry = () => {
 
                 {filteredRecords.length === 0 ? (
                     <div className='py-16 text-center'>
-                        <h3 className='text-lg font-semibold text-[#0C1E5B]'>No admission enquiries yet</h3>
+                        <h3 className='text-lg font-semibold text-[#0C1E5B]'>
+                            {serverBacked ? 'No admission enquiries yet' : 'Enquiries unavailable offline'}
+                        </h3>
                         <p className='text-sm text-[#667085] mt-2 max-w-md mx-auto'>
-                            Create an enquiry to start tracking admission leads.
+                            {serverBacked
+                                ? 'Create an enquiry to start tracking admission leads.'
+                                : 'Connect the admissions API to load enquiry records.'}
                         </p>
                     </div>
                 ) : (

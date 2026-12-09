@@ -87,16 +87,6 @@ export const DEFAULT_ENQUIRY_FORM = {
     status: 'Active',
 }
 
-const formatDate = (date) => {
-    if (!date) return ''
-    const value = date instanceof Date ? date : new Date(date)
-    if (Number.isNaN(value.getTime())) return ''
-    const day = String(value.getDate()).padStart(2, '0')
-    const month = String(value.getMonth() + 1).padStart(2, '0')
-    const year = value.getFullYear()
-    return `${day}-${month}-${year}`
-}
-
 const parseStoredDate = (value) => {
     if (!value) return null
     if (value instanceof Date) return value
@@ -111,33 +101,25 @@ const parseStoredDate = (value) => {
     return new Date(year, month - 1, day)
 }
 
-const loadEnquiries = () => {
+const clearStaleEnquiryStorage = () => {
     try {
-        const stored = localStorage.getItem(STORAGE_KEY)
-        if (stored) {
-            const parsed = JSON.parse(stored)
-            return Array.isArray(parsed) ? parsed : []
-        }
+        if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEY)
     } catch {
         /* ignore */
     }
-    return []
-}
-
-const saveEnquiries = (records) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records))
 }
 
 export const getAllAdmissionEnquiries = async () => {
     if (apiAdmissionsEnabled()) {
         try {
+            clearStaleEnquiryStorage()
             return await listEnquiriesApi()
         } catch (error) {
             console.error(error)
             return []
         }
     }
-    return loadEnquiries()
+    return []
 }
 
 export const getAdmissionEnquiryById = async (id) => {
@@ -148,16 +130,7 @@ export const getAdmissionEnquiryById = async (id) => {
             return null
         }
     }
-    return loadEnquiries().find((item) => item.id === id) ?? null
-}
-
-export const generateEnquiryId = () => {
-    const records = loadEnquiries()
-    const max = records.reduce((acc, item) => {
-        const numeric = Number(String(item.id).replace(/\D/g, ''))
-        return Number.isNaN(numeric) ? acc : Math.max(acc, numeric)
-    }, 0)
-    return `AE-${String(max + 1).padStart(4, '0')}`
+    return null
 }
 
 /** Required on every save (the backend enforces the same three). `id` is the form control to focus. */
@@ -177,146 +150,75 @@ const missingEnquiryResult = (missing) => ({
 })
 
 export const createAdmissionEnquiry = async (payload) => {
-    const name = String(payload.name || '').trim()
-    const mobileNumber = String(payload.mobileNumber || '').trim()
-
     const missing = getMissingEnquiryFields(payload)
     if (missing.length) return missingEnquiryResult(missing)
 
-    if (apiAdmissionsEnabled()) {
-        try {
-            const record = await createEnquiryApi(payload)
-            return { success: true, record }
-        } catch (error) {
-            return { success: false, message: error.message || 'Failed to save enquiry.' }
-        }
+    if (!apiAdmissionsEnabled()) {
+        return { success: false, message: 'Admission enquiries require a live API session.' }
     }
-
-    const records = loadEnquiries()
-    const record = {
-        id: generateEnquiryId(),
-        name,
-        mobileNumber,
-        email: String(payload.email || '').trim(),
-        gender: payload.gender || '',
-        address: String(payload.address || '').trim(),
-        description: String(payload.description || '').trim(),
-        note: String(payload.note || '').trim(),
-        enquiryDate: formatDate(payload.enquiryDate || new Date()),
-        nextFollowUpDate: formatDate(payload.nextFollowUpDate),
-        assignedTo: String(payload.assignedTo || '').trim(),
-        reference: payload.reference || '',
-        source: payload.source || '',
-        className: payload.className || '',
-        numberOfChild: String(payload.numberOfChild || '').trim(),
-        city: String(payload.city || '').trim(),
-        state: String(payload.state || '').trim(),
-        profileImage: payload.profileImage || '',
-        status: STATUS_OPTIONS.includes(payload.status) ? payload.status : 'Active',
-        createdAt: new Date().toISOString(),
+    try {
+        const record = await createEnquiryApi(payload)
+        return { success: true, record }
+    } catch (error) {
+        return { success: false, message: error.message || 'Failed to save enquiry.' }
     }
-
-    saveEnquiries([record, ...records])
-    return { success: true, record }
 }
 
 export const updateAdmissionEnquiry = async (id, payload) => {
-    const name = String(payload.name || '').trim()
-    const mobileNumber = String(payload.mobileNumber || '').trim()
-
     const missing = getMissingEnquiryFields(payload)
     if (missing.length) return missingEnquiryResult(missing)
 
-    if (apiAdmissionsEnabled()) {
-        try {
-            const record = await updateEnquiryApi(id, payload)
-            return { success: true, record }
-        } catch (error) {
-            return { success: false, message: error.message || 'Failed to update enquiry.' }
-        }
+    if (!apiAdmissionsEnabled()) {
+        return { success: false, message: 'Admission enquiries require a live API session.' }
     }
-
-    const records = loadEnquiries()
-    const index = records.findIndex((item) => String(item.id) === String(id))
-    if (index < 0) return { success: false, message: 'Enquiry not found.' }
-
-    records[index] = {
-        ...records[index],
-        name,
-        mobileNumber,
-        email: String(payload.email || '').trim(),
-        gender: payload.gender || '',
-        address: String(payload.address || '').trim(),
-        description: String(payload.description || '').trim(),
-        note: String(payload.note || '').trim(),
-        enquiryDate: formatDate(payload.enquiryDate || new Date()),
-        nextFollowUpDate: formatDate(payload.nextFollowUpDate),
-        assignedTo: String(payload.assignedTo || '').trim(),
-        reference: payload.reference || '',
-        source: payload.source || '',
-        className: payload.className || '',
-        numberOfChild: String(payload.numberOfChild || '').trim(),
-        city: String(payload.city || '').trim(),
-        state: String(payload.state || '').trim(),
-        profileImage: payload.profileImage || '',
-        status: STATUS_OPTIONS.includes(payload.status) ? payload.status : records[index].status,
-        updatedAt: new Date().toISOString(),
+    try {
+        const record = await updateEnquiryApi(id, payload)
+        return { success: true, record }
+    } catch (error) {
+        return { success: false, message: error.message || 'Failed to update enquiry.' }
     }
-
-    saveEnquiries(records)
-    return { success: true, record: records[index] }
 }
 
 export const updateAdmissionEnquiryStatus = async (id, status) => {
     if (!STATUS_OPTIONS.includes(status)) {
         return { success: false, message: 'Invalid status.' }
     }
-    if (apiAdmissionsEnabled()) {
-        try {
-            const current = await getEnquiryApi(id)
-            const record = await updateEnquiryApi(id, { ...current, status })
-            return { success: true, record }
-        } catch (error) {
-            return { success: false, message: error.message || 'Failed to update status.' }
-        }
+    if (!apiAdmissionsEnabled()) {
+        return { success: false, message: 'Admission enquiries require a live API session.' }
     }
-    const records = loadEnquiries()
-    const index = records.findIndex((item) => String(item.id) === String(id))
-    if (index < 0) return { success: false, message: 'Enquiry not found.' }
-
-    records[index] = { ...records[index], status }
-    saveEnquiries(records)
-    return { success: true, record: records[index] }
+    try {
+        const current = await getEnquiryApi(id)
+        const record = await updateEnquiryApi(id, { ...current, status })
+        return { success: true, record }
+    } catch (error) {
+        return { success: false, message: error.message || 'Failed to update status.' }
+    }
 }
 
 export const convertEnquiryToAdmission = async (id) => {
-    if (apiAdmissionsEnabled()) {
-        try {
-            const admission = await convertEnquiryApi(id)
-            return { success: true, admission }
-        } catch (error) {
-            return { success: false, message: error.message || 'Convert failed.' }
-        }
+    if (!apiAdmissionsEnabled()) {
+        return { success: false, message: 'Admission enquiries require a live API session.' }
     }
-    const statusResult = await updateAdmissionEnquiryStatus(id, 'Success')
-    if (!statusResult.success) return statusResult
-    return { success: true, admission: null, enquiry: statusResult.record }
+    try {
+        const admission = await convertEnquiryApi(id)
+        return { success: true, admission }
+    } catch (error) {
+        return { success: false, message: error.message || 'Convert failed.' }
+    }
 }
 
 export const deleteAdmissionEnquiry = async (id) => {
-    if (apiAdmissionsEnabled()) {
-        // Backend has no hard-delete yet — soft-close as In Active
-        try {
-            const current = await getEnquiryApi(id)
-            await updateEnquiryApi(id, { ...current, status: 'In Active' })
-            return { success: true }
-        } catch (error) {
-            return { success: false, message: error.message || 'Failed to delete enquiry.' }
-        }
+    if (!apiAdmissionsEnabled()) {
+        return { success: false, message: 'Admission enquiries require a live API session.' }
     }
-    const records = loadEnquiries().filter((item) => String(item.id) !== String(id))
-    saveEnquiries(records)
-    return { success: true }
+    // Backend has no hard-delete yet — soft-close as In Active
+    try {
+        const current = await getEnquiryApi(id)
+        await updateEnquiryApi(id, { ...current, status: 'In Active' })
+        return { success: true }
+    } catch (error) {
+        return { success: false, message: error.message || 'Failed to delete enquiry.' }
+    }
 }
 
 export const filterAdmissionEnquiries = (records, { search = '', status = '' } = {}) => {

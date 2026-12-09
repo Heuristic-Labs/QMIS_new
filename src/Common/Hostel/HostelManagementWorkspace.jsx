@@ -112,21 +112,22 @@ const HostelManagementWorkspace = ({ roleOverride }) => {
         loadHostelData()
     }, [refreshKey])
 
-    // Occupancy KPI Calculations
+    // Occupancy KPI Calculations — never invent capacity (no fake 60/120 beds).
     const occupancyStats = useMemo(() => {
-        const totalBeds = blocks.reduce((acc, b) => acc + (b.totalBeds || 0), 0) || 120
+        const totalBeds = blocks.reduce((acc, b) => acc + (Number(b.totalBeds) || 0), 0)
         const activeResidents = enrolments.filter((e) => e.status === 'Active')
         const occupiedBeds = activeResidents.length
-        const availableBeds = Math.max(0, totalBeds - occupiedBeds)
+        const availableBeds = totalBeds > 0 ? Math.max(0, totalBeds - occupiedBeds) : 0
         const rate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0
 
         return {
-            totalBlocks: blocks.length || 2,
-            totalRooms: rooms.length || 40,
+            totalBlocks: blocks.length,
+            totalRooms: rooms.length,
             totalBeds,
             occupiedBeds,
             availableBeds,
-            rate
+            rate,
+            hasCapacity: totalBeds > 0,
         }
     }, [blocks, rooms, enrolments])
 
@@ -304,8 +305,14 @@ const HostelManagementWorkspace = ({ roleOverride }) => {
                     </div>
                     <div>
                         <span className='text-xs font-semibold text-slate-500 uppercase block'>Total Capacity</span>
-                        <span className='text-2xl font-bold text-slate-900'>{occupancyStats.totalBeds} Beds</span>
-                        <span className='text-xs text-slate-400 block mt-0.5'>{occupancyStats.totalRooms} Registered Rooms</span>
+                        <span className='text-2xl font-bold text-slate-900'>
+                            {occupancyStats.hasCapacity ? `${occupancyStats.totalBeds} Beds` : '—'}
+                        </span>
+                        <span className='text-xs text-slate-400 block mt-0.5'>
+                            {occupancyStats.totalRooms > 0
+                                ? `${occupancyStats.totalRooms} Registered Rooms`
+                                : 'Capacity not reported'}
+                        </span>
                     </div>
                 </div>
 
@@ -326,8 +333,12 @@ const HostelManagementWorkspace = ({ roleOverride }) => {
                     </div>
                     <div>
                         <span className='text-xs font-semibold text-slate-500 uppercase block'>Available Beds</span>
-                        <span className='text-2xl font-bold text-emerald-600'>{occupancyStats.availableBeds} Vacant</span>
-                        <span className='text-xs text-slate-400 block mt-0.5'>Ready for Allocation</span>
+                        <span className='text-2xl font-bold text-emerald-600'>
+                            {occupancyStats.hasCapacity ? `${occupancyStats.availableBeds} Vacant` : '—'}
+                        </span>
+                        <span className='text-xs text-slate-400 block mt-0.5'>
+                            {occupancyStats.hasCapacity ? 'Ready for Allocation' : 'Requires reported capacity'}
+                        </span>
                     </div>
                 </div>
 
@@ -387,8 +398,9 @@ const HostelManagementWorkspace = ({ roleOverride }) => {
                             {blocks.map((blk) => {
                                 const blkEnrolments = enrolments.filter((e) => e.hostelBlockId === blk.id && e.status === 'Active')
                                 const occupied = blkEnrolments.length
-                                const capacity = blk.totalBeds || 60
-                                const pct = Math.round((occupied / capacity) * 100)
+                                const capacity = Number(blk.totalBeds) || 0
+                                const hasCapacity = capacity > 0
+                                const pct = hasCapacity ? Math.round((occupied / capacity) * 100) : 0
 
                                 return (
                                     <div key={blk.id} className='p-6 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 transition-all'>
@@ -404,18 +416,24 @@ const HostelManagementWorkspace = ({ roleOverride }) => {
 
                                         <div className='space-y-2 mb-4'>
                                             <div className='flex justify-between text-xs font-semibold text-slate-600'>
-                                                <span>Occupancy: {occupied} / {capacity} Beds</span>
-                                                <span>{pct}% Full</span>
+                                                <span>
+                                                    {hasCapacity
+                                                        ? `Occupancy: ${occupied} / ${capacity} Beds`
+                                                        : `Occupied: ${occupied} boarders`}
+                                                </span>
+                                                <span>{hasCapacity ? `${pct}% Full` : 'Capacity n/a'}</span>
                                             </div>
-                                            <div className='w-full h-2.5 bg-slate-200 rounded-full overflow-hidden'>
-                                                <div className='h-full bg-[#515DEF] rounded-full' style={{ width: `${Math.min(100, pct)}%` }}></div>
-                                            </div>
+                                            {hasCapacity ? (
+                                                <div className='w-full h-2.5 bg-slate-200 rounded-full overflow-hidden'>
+                                                    <div className='h-full bg-[#515DEF] rounded-full' style={{ width: `${Math.min(100, pct)}%` }}></div>
+                                                </div>
+                                            ) : null}
                                         </div>
 
                                         <div className='grid grid-cols-3 gap-3 text-center'>
                                             <div className='p-2.5 bg-white rounded-xl border border-slate-200'>
                                                 <span className='text-xs text-slate-400 block uppercase'>Rooms</span>
-                                                <span className='text-base font-bold text-slate-800'>{blk.totalRooms || 20}</span>
+                                                <span className='text-base font-bold text-slate-800'>{blk.totalRooms || '—'}</span>
                                             </div>
                                             <div className='p-2.5 bg-white rounded-xl border border-slate-200'>
                                                 <span className='text-xs text-slate-400 block uppercase'>Occupied</span>
@@ -423,7 +441,9 @@ const HostelManagementWorkspace = ({ roleOverride }) => {
                                             </div>
                                             <div className='p-2.5 bg-white rounded-xl border border-slate-200'>
                                                 <span className='text-xs text-slate-400 block uppercase'>Available</span>
-                                                <span className='text-base font-bold text-emerald-600'>{Math.max(0, capacity - occupied)}</span>
+                                                <span className='text-base font-bold text-emerald-600'>
+                                                    {hasCapacity ? Math.max(0, capacity - occupied) : '—'}
+                                                </span>
                                             </div>
                                         </div>
 

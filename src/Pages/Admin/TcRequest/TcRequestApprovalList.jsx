@@ -7,9 +7,9 @@ import ListPagination from '../../../Common/CommonComponents/ListPagination'
 import { useListPagination } from '../../../Common/useListPagination'
 import { emptyListMessage } from '../../../Common/listPagination'
 import { filterListRows } from '../../../Common/listFiltering'
+import { IntegrationNotice } from '../../../Common/ui'
 import {
     TC_STATUSES,
-    getAllTcRequests,
     hydrateTcRequestsFromApi,
     statusBadgeColor,
 } from '../../../Common/TcRequest/tcRequestData'
@@ -17,7 +17,8 @@ import { canUseTcApi } from '../../../services/tcApi'
 
 const TcRequestApprovalList = ({ basePath = '/admin/tc-request-approval' }) => {
     const location = useLocation()
-    const [requests, setRequests] = useState(() => (canUseTcApi() ? [] : getAllTcRequests()))
+    const apiMode = canUseTcApi()
+    const [requests, setRequests] = useState([])
     const [statusFilter, setStatusFilter] = useState('')
     const [search, setSearch] = useState('')
     const [exportModal, setExportModal] = useState(false)
@@ -25,7 +26,7 @@ const TcRequestApprovalList = ({ basePath = '/admin/tc-request-approval' }) => {
     const [loadError, setLoadError] = useState('')
 
     useEffect(() => {
-        if (!canUseTcApi()) return undefined
+        if (!apiMode) return undefined
         let active = true
         hydrateTcRequestsFromApi()
             .then((rows) => {
@@ -40,7 +41,7 @@ const TcRequestApprovalList = ({ basePath = '/admin/tc-request-approval' }) => {
         return () => {
             active = false
         }
-    }, [location.key])
+    }, [apiMode, location.key])
 
     const pendingCount = useMemo(
         () => requests.filter((request) => request.status === 'Pending Super Admin Approval').length,
@@ -66,6 +67,14 @@ const TcRequestApprovalList = ({ basePath = '/admin/tc-request-approval' }) => {
                 </p>
                 {loadError ? <p className='text-sm text-[#B42318] mt-2'>{loadError}</p> : null}
             </div>
+
+            {!apiMode ? (
+                <IntegrationNotice
+                    state='failed'
+                    title='TC approval requires live API'
+                    description='No demo or browser seed TC requests are shown. Sign in with a campus Admin session to load pending approvals from the server.'
+                />
+            ) : null}
 
             {pendingCount > 0 ? (
                 <button

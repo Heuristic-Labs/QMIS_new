@@ -22,7 +22,7 @@ const ViewStudentDocuments = ({ paths = ADMIN_STUDENT_DOCUMENT_PATHS } = {}) => 
     const record = records.find((item) => String(item.id) === String(id))
 
     if (status === 'loading') return <p className='text-[#667085]'>Loading student documents…</p>
-    if (status === 'error') return <p className='text-[#667085]'>{error}</p>
+    if (status === 'error' || status === 'unavailable') return <p className='text-[#667085]'>{error || 'Documents unavailable offline.'}</p>
 
     if (!record) {
         return (

@@ -186,8 +186,8 @@ const StudentDocuments = ({ paths = ADMIN_STUDENT_DOCUMENT_PATHS } = {}) => {
                                     >
                                         {loadStatus === 'loading'
                                             ? 'Loading student documents…'
-                                            : loadStatus === 'error'
-                                              ? loadError
+                                            : loadStatus === 'error' || loadStatus === 'unavailable'
+                                              ? loadError || 'Documents unavailable offline.'
                                               : emptyListMessage(records.length)}
                                     </td>
                                 </tr>

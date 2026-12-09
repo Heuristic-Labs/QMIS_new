@@ -1,39 +1,34 @@
 import React, { useMemo, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download, EllipsisIcon } from 'lucide-react'
 import mo_user from '../../../../assets/images/no-profile.png'
 import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
-import { DEPARTMENTS, EMPLOYEES_LIST, ROUTE_BASE } from './employeeDatabaseData'
+import { IntegrationNotice } from '../../../../Common/ui'
+import { ROUTE_BASE } from './employeeDatabaseData'
 import { useEmployeeDirectory } from './useEmployeeDirectory'
 
 const SOURCE_LABEL = { hr: 'HR record', rbac: 'User Creation' }
 
 const EmployeesList = () => {
-    const location = useLocation()
     const directory = useEmployeeDirectory()
     const [fromDate, setFromDate] = useState(new Date())
     const [toDate, setToDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
     const [search, setSearch] = useState('')
     const [departmentFilter, setDepartmentFilter] = useState('')
-    // Local mode re-reads the browser store on every navigation to this screen (location.key).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    const localEmployees = useMemo(() => [...EMPLOYEES_LIST], [location.key])
 
     const apiMode = directory.apiMode
+    // Fail-closed: never fall back to EMPLOYEES_LIST seed when API is off.
     const employees = useMemo(
-        () => (apiMode ? directory.records.map((record) => record.row) : localEmployees),
-        [apiMode, directory.records, localEmployees],
+        () => (apiMode ? directory.records.map((record) => record.row) : []),
+        [apiMode, directory.records],
     )
-    // HR and User Creation name departments differently, so API mode offers what is actually there.
     const departmentOptions = useMemo(
-        () => (apiMode
-            ? [...new Set(employees.map((employee) => employee.department).filter((value) => value && value !== '—'))].sort()
-            : DEPARTMENTS),
-        [apiMode, employees],
+        () => [...new Set(employees.map((employee) => employee.department).filter((value) => value && value !== '—'))].sort(),
+        [employees],
     )
     const loading = apiMode && directory.status === 'loading'
     const failed = apiMode && directory.status === 'error'
@@ -50,6 +45,15 @@ const EmployeesList = () => {
 
     return (
         <section>
+            {!apiMode ? (
+                <div className='mb-6'>
+                    <IntegrationNotice
+                        state='failed'
+                        title='Employee directory requires live API'
+                        description='No EMPLOYEES_LIST seed is shown. Sign in with a campus Admin session to load HR and User Creation records.'
+                    />
+                </div>
+            ) : null}
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex justify-between md:items-center sm:items-stretch md:flex-row sm:flex-col flex-col gap-y-4'>
                     <button type='button' onClick={() => { setSearch(''); setDepartmentFilter('') }} className='bg-[#515DEF] text-white uppercase text-sm px-6 py-2 border border-[#515DEF] rounded-lg hover:opacity-90 transition-all duration-200 cursor-pointer'>Clear Filters</button>
@@ -95,7 +99,7 @@ const EmployeesList = () => {
                         <p className='text-sm text-[#667085] mt-1'>
                             {apiMode
                                 ? 'Employee records come from HR. Staff logins created through User Creation are included.'
-                                : 'Employees created through User Creation appear here automatically.'}
+                                : 'Employee records require a live API session.'}
                         </p>
                     </div>
                     <button type='button' onClick={() => setExportModal(true)} className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'>
@@ -145,7 +149,11 @@ const EmployeesList = () => {
                             ) : filteredEmployees.length === 0 ? (
                                 <tr>
                                     <td colSpan={15} className='px-2 py-8 text-center text-[#667085]'>
-                                        {employees.length === 0 && apiMode ? 'No employees have been added yet.' : 'No employees found.'}
+                                        {!apiMode
+                                            ? 'Employee directory unavailable offline.'
+                                            : employees.length === 0
+                                                ? 'No employees have been added yet.'
+                                                : 'No employees found.'}
                                     </td>
                                 </tr>
                             ) : (

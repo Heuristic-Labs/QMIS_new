@@ -24,181 +24,7 @@ export const mdApprovalBadgeColor = {
     Rejected: 'bg-[#FF000033] text-[#FF0000]',
 }
 
-const DEFAULT_ACTIVITIES = [
-    {
-        id: 'ACT-SPT-001',
-        type: 'sports',
-        eventName: 'APAR SPORTS ACADEMY 3rd DISTRICT LEVEL OPEN & CHILDRENs CHESS TOURNAMENT',
-        eventType: 'Chess Tournament',
-        className: 'All Students',
-        eventDate: '15-08-2025',
-        startTime: '09:00 AM',
-        endTime: '05:00 PM',
-        venue: 'APAR Sports Academy Indoor Hall',
-        coordinator: '',
-        coach: 'APAR Sports Academy',
-        description: 'District level open and children chess tournament.',
-        submittedBy: 'Admin',
-        approvalStatus: 'Approved',
-        mdApprovalStatus: MD_APPROVAL_STATUS.APPROVED,
-        isFeeApplicable: false,
-        feeAmount: 0,
-        feeCategory: 'None',
-        participants: [
-            { studentId: 'STU-001', studentName: 'Kabir Singh', className: '10-A', attended: true, result: 'Winner', award: 'Gold Trophy' },
-            { studentId: 'STU-002', studentName: 'Meera Nair', className: '11-B', attended: true, result: 'Runner Up', award: 'Silver Medal' },
-            { studentId: 'STU-003', studentName: 'Ananya Iyer', className: '9-C', attended: true, result: 'Third Place', award: 'Bronze Medal' },
-        ],
-        approvalHistory: [
-            { id: 'H1', tierNumber: 1, tierName: 'Front Office Verification', status: 'Approved', actor: 'PRM Officer', actorRole: 'prm', remarks: 'Event logistics and venue booking cleared.', decidedAt: '2025-08-02T10:00:00.000Z' },
-            { id: 'H2', tierNumber: 2, tierName: 'Principal Endorsement', status: 'Approved', actor: 'Dr. Ramanathan (Principal)', actorRole: 'principal', remarks: 'Approved for inter-school sports schedule.', decidedAt: '2025-08-03T11:30:00.000Z' },
-            { id: 'H3', tierNumber: 3, tierName: 'Director Sanction', status: 'Approved', actor: 'Director of Academics', actorRole: 'director', remarks: 'Final sanction granted.', decidedAt: '2025-08-04T15:00:00.000Z' },
-        ],
-        submittedDate: '01-08-2025',
-        participantCount: 64,
-        players: [
-            { id: 'PLY-001', rank: 1, name: 'Kabir Singh', category: 'Open', className: 'Class 10 - A', school: 'APAR Sports Academy', rating: '1325', score: '5.5/6', tieBreak: '24.0', result: 'Winner' },
-            { id: 'PLY-002', rank: 2, name: 'Meera Nair', category: 'Open', className: 'Class 11 - B', school: 'APAR Sports Academy', rating: '1262', score: '5/6', tieBreak: '22.5', result: 'Runner Up' },
-            { id: 'PLY-003', rank: 3, name: 'Ananya Iyer', category: 'Under 15', className: 'Class 9 - C', school: 'APAR Sports Academy', rating: '1210', score: '4.5/6', tieBreak: '21.0', result: 'Third Place' },
-            { id: 'PLY-004', rank: 4, name: 'Vivaan Rao', category: 'Under 13', className: 'Class 7 - A', school: 'APAR Sports Academy', rating: '1188', score: '4/6', tieBreak: '19.5', result: 'Completed' },
-            { id: 'PLY-005', rank: 5, name: 'Diya Patel', category: 'Under 11', className: 'Class 5 - B', school: 'APAR Sports Academy', rating: '1024', score: '3.5/6', tieBreak: '18.0', result: 'Completed' },
-            { id: 'PLY-006', rank: 6, name: 'Aarav Sharma', category: 'Under 09', className: 'Class 3 - A', school: 'APAR Sports Academy', rating: 'Unrated', score: '3/6', tieBreak: '16.5', result: 'Completed' },
-        ],
-    },
-    {
-        id: 'ACT-CUL-001',
-        type: 'cultural',
-        eventName: 'Annual Classical Music & Dance Symphony 2025',
-        eventType: 'Music & Dance Festival',
-        className: 'Grades 6 to 12',
-        eventDate: '22-09-2025',
-        startTime: '10:00 AM',
-        endTime: '04:00 PM',
-        venue: 'Main Auditorium, Cultural Block',
-        coordinator: 'Sunita Rao',
-        coach: '',
-        description: 'Inter-house classical Carnatic and Hindustani music performance, choir showcase, and folk dance exposition.',
-        submittedBy: 'Admin',
-        mdApprovalStatus: MD_APPROVAL_STATUS.APPROVED,
-        submittedDate: '10-09-2025',
-        participantCount: 142,
-    },
-    {
-        id: 'ACT-CUL-002',
-        type: 'cultural',
-        eventName: 'Inter-School Sanskrit Drama & One-Act Play',
-        eventType: 'Theatre & Drama',
-        className: 'Grades 9 to 12',
-        eventDate: '14-10-2025',
-        startTime: '02:00 PM',
-        endTime: '06:00 PM',
-        venue: 'Open Air Amphitheatre',
-        coordinator: 'Meenakshi Sundaram',
-        coach: '',
-        description: 'Dramatic staging of classical drama with student-directed acoustic orchestra and stage design.',
-        submittedBy: 'Teacher',
-        mdApprovalStatus: MD_APPROVAL_STATUS.PENDING,
-        submittedDate: '28-09-2025',
-        participantCount: 65,
-    },
-    {
-        id: 'ACT-SPT-002',
-        type: 'sports',
-        eventName: 'State Invitational Athletics & Track Meet 2025',
-        eventType: 'Track & Field',
-        className: 'Grades 5 to 12',
-        eventDate: '05-10-2025',
-        startTime: '08:00 AM',
-        endTime: '04:30 PM',
-        venue: 'Main Sports Complex & Synthetic 400m Track',
-        coordinator: '',
-        coach: 'Coach Vikram Singh',
-        description: 'Inter-school championship featuring 100m, 200m, 400m sprint, 4x100m relay, long jump, and shot put finals.',
-        submittedBy: 'Sports HOD',
-        mdApprovalStatus: MD_APPROVAL_STATUS.APPROVED,
-        submittedDate: '15-09-2025',
-        participantCount: 220,
-    },
-    {
-        id: 'ACT-CMP-001',
-        type: 'competition',
-        eventName: 'National Science & Cyber Olympiad (State Chapter)',
-        eventType: 'Science Olympiad',
-        className: 'Grades 8 to 11',
-        eventDate: '18-09-2025',
-        startTime: '09:30 AM',
-        endTime: '12:30 PM',
-        venue: 'Computer Lab 1 & 2, Tech Block',
-        coordinator: 'Dr. Ramesh Nathan',
-        coach: '',
-        description: 'State-wide competitive coding, logic theoretical puzzles, and experimental physics problem solving.',
-        submittedBy: 'Admin',
-        mdApprovalStatus: MD_APPROVAL_STATUS.APPROVED,
-        submittedDate: '01-09-2025',
-        participantCount: 88,
-    },
-    {
-        id: 'ACT-CMP-002',
-        type: 'competition',
-        eventName: 'State Inter-School Mathematics Olympiad & Quiz',
-        eventType: 'Mathematics Olympiad',
-        className: 'Grades 9 & 10',
-        eventDate: '28-10-2025',
-        startTime: '10:00 AM',
-        endTime: '01:00 PM',
-        venue: 'Senior Wing Seminar Hall',
-        coordinator: 'Priya Menon',
-        coach: '',
-        description: 'Advanced calculus, combinatorics, and geometry tournament with rolling trophy for the top school team.',
-        submittedBy: 'Teacher',
-        mdApprovalStatus: MD_APPROVAL_STATUS.PENDING,
-        submittedDate: '25-09-2025',
-        participantCount: 45,
-    },
-    {
-        id: 'ACT-ACD-001',
-        type: 'academic',
-        eventName: 'Model United Nations (MUN) 2025 General Assembly',
-        eventType: 'Debate & Diplomacy',
-        className: 'Grades 9 to 12',
-        eventDate: '12-11-2025',
-        startTime: '09:00 AM',
-        endTime: '05:00 PM',
-        venue: 'Conference Hall A & B',
-        coordinator: 'Kavita Menon',
-        coach: '',
-        description: 'Simulation of UN committees debating global climate finance, diplomatic treaties, and AI ethics in education.',
-        submittedBy: 'Coordinator',
-        mdApprovalStatus: MD_APPROVAL_STATUS.APPROVED,
-        submittedDate: '20-09-2025',
-        participantCount: 110,
-    },
-    {
-        id: 'ACT-ADM-001',
-        type: 'administrative',
-        eventName: 'Annual Day Gala & Student Excellence Convocation',
-        eventType: 'Annual Convocation',
-        className: 'All Students & Faculty',
-        eventDate: '20-12-2025',
-        startTime: '04:00 PM',
-        endTime: '08:30 PM',
-        venue: 'Main Campus Open Grounds',
-        coordinator: 'Principal Office',
-        coach: '',
-        description: 'Flagship institutional celebration, annual awards distribution, Star of the Year recognition, and patron address.',
-        submittedBy: 'Principal',
-        mdApprovalStatus: MD_APPROVAL_STATUS.APPROVED,
-        submittedDate: '01-09-2025',
-        participantCount: 1850,
-    },
-]
-
-const mergeDefaultActivities = (records) => {
-    const existingIds = new Set(records.map((item) => item.id))
-    const missingDefaults = DEFAULT_ACTIVITIES.filter((item) => !existingIds.has(item.id))
-    return missingDefaults.length > 0 ? [...missingDefaults, ...records] : records
-}
-
+// Demo DEFAULT_ACTIVITIES seed removed — getActivities never auto-writes fixtures into storage.
 let apiActivities = []
 let _memoryActivities = null
 
@@ -276,7 +102,7 @@ export const getActivities = () => {
     if (canUseActivitiesApi() || isApiActivitiesEnabled()) {
         return [...apiActivities]
     }
-    if (_memoryActivities && Array.isArray(_memoryActivities) && _memoryActivities.length > 0) {
+    if (_memoryActivities && Array.isArray(_memoryActivities)) {
         return _memoryActivities
     }
     try {
@@ -285,19 +111,15 @@ export const getActivities = () => {
             if (stored) {
                 const parsed = JSON.parse(stored)
                 const records = Array.isArray(parsed) ? parsed : []
-                const merged = mergeDefaultActivities(records)
-                if (merged.length !== records.length) {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged))
-                }
-                _memoryActivities = merged
+                // Fail-closed: never merge/write demo fixtures into storage when empty.
+                _memoryActivities = records
                 return _memoryActivities
             }
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_ACTIVITIES))
         }
     } catch {
         /* ignore */
     }
-    _memoryActivities = DEFAULT_ACTIVITIES.map((activity) => ({ ...activity }))
+    _memoryActivities = []
     return _memoryActivities
 }
 

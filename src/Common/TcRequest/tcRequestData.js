@@ -30,53 +30,7 @@ export const statusBadgeColor = {
     Pending: 'bg-[#FF980033] text-[#FF9800]',
 }
 
-const SEED_REQUESTS = [
-    {
-        id: 'TC-REQ-001',
-        requestId: 'TC-REQ-001',
-        studentId: 'STU-2024-1042',
-        studentName: 'Arjun Sharma',
-        classSection: '10-A',
-        admissionNumber: 'ADM-2024-1042',
-        reason: 'Family relocation to Mumbai.',
-        transferTo: 'Delhi Public School, Mumbai',
-        lastDateOfAttendance: '15-06-2026',
-        requestedBy: 'Parent',
-        requestedOn: '10-06-2026',
-        status: 'Approved',
-        prmRemarks: 'All dues cleared. Documents verified.',
-        superAdminRemarks: 'Approved. Transfer Certificate issued.',
-        forwardedOn: '12-06-2026',
-        approvedOn: '14-06-2026',
-        rejectedOn: '',
-        tcNumber: 'TC/2026/1042',
-        tcIssuedDate: '14-06-2026',
-        tcDocumentName: 'Transfer-Certificate-STU-2024-1042.pdf',
-    },
-    {
-        id: 'TC-REQ-002',
-        requestId: 'TC-REQ-002',
-        studentId: 'STU-PAR-001',
-        studentName: 'Abhinav Raj',
-        classSection: '10-A',
-        admissionNumber: 'ADM-PAR-001',
-        reason: 'Admission to another CBSE school in Bangalore.',
-        transferTo: 'National Public School, Bangalore',
-        lastDateOfAttendance: '20-06-2026',
-        requestedBy: 'Parent',
-        requestedOn: '18-06-2026',
-        status: 'Pending Super Admin Approval',
-        prmRemarks: 'Fee clearance verified. Forwarded for Super Admin approval.',
-        superAdminRemarks: '',
-        forwardedOn: '20-06-2026',
-        approvedOn: '',
-        rejectedOn: '',
-        tcNumber: '',
-        tcIssuedDate: '',
-        tcDocumentName: '',
-    },
-]
-
+// SEED_REQUESTS demo fixtures removed — loadRequests never auto-writes seeds to sessionStorage.
 export const DEFAULT_NOC_CLEARANCES = [
     {
         departmentKey: 'finance',
@@ -179,13 +133,14 @@ export const rejectTcRequestAtPrmViaApi = async (ref, remarks) => {
 }
 
 const loadRequests = () => {
+    // API mode: in-memory cache only (hydrated by list/get). Never seed sessionStorage.
     if (canUseTcApi()) return [...apiRequests]
     try {
         if (typeof sessionStorage !== 'undefined') {
             const stored = sessionStorage.getItem(STORAGE_KEY)
             if (stored) {
                 const parsed = JSON.parse(stored)
-                if (Array.isArray(parsed) && parsed.length > 0) {
+                if (Array.isArray(parsed)) {
                     return parsed.map((item) => ({
                         ...item,
                         nocClearances: item.nocClearances || DEFAULT_NOC_CLEARANCES,
@@ -196,18 +151,8 @@ const loadRequests = () => {
     } catch {
         // ignore parse errors
     }
-    const seeded = SEED_REQUESTS.map((item) => ({
-        ...item,
-        nocClearances: DEFAULT_NOC_CLEARANCES,
-    }))
-    try {
-        if (typeof sessionStorage !== 'undefined') {
-            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(seeded))
-        }
-    } catch {
-        /* ignore */
-    }
-    return seeded
+    // Empty offline — do not auto-write SEED_REQUESTS into sessionStorage.
+    return []
 }
 
 const saveRequests = (requests) => {

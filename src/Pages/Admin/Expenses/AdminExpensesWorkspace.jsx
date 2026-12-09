@@ -1,12 +1,14 @@
 import React from 'react'
-import { NavLink, useParams } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { CheckCircle2, ClipboardCheck, BookOpen, Receipt } from 'lucide-react'
 import Approvals from '../../AccountHead/Approvals/Approvals'
 import Accounting from '../../AccountHead/Accounting/Accounting'
 import PaymentVouchers from '../../AccountHead/PaymentVouchers/PaymentVouchers'
+import { IntegrationNotice } from '../../../Common/ui'
+import { getAccessToken, isApiFinanceEnabled } from '../../../services/apiClient'
 
 export default function AdminExpensesWorkspace({ view = 'approvals' }) {
-    const { section } = useParams()
+    const financeApiOn = isApiFinanceEnabled() && Boolean(getAccessToken())
 
     const navTabs = [
         {
@@ -69,12 +71,19 @@ export default function AdminExpensesWorkspace({ view = 'approvals' }) {
                 </div>
             </div>
 
-            {/* Live Finance Workspace View */}
-            <div>
-                {view === 'approvals' && <Approvals />}
-                {view === 'accounting' && <Accounting />}
-                {view === 'vouchers' && <PaymentVouchers />}
-            </div>
+            {!financeApiOn ? (
+                <IntegrationNotice
+                    state='failed'
+                    title='Finance API required'
+                    description='Account Head demo ledgers are not shown here. Sign in with a campus session that has finance API access to review approvals, day book, and payment vouchers.'
+                />
+            ) : (
+                <div>
+                    {view === 'approvals' && <Approvals />}
+                    {view === 'accounting' && <Accounting />}
+                    {view === 'vouchers' && <PaymentVouchers />}
+                </div>
+            )}
         </section>
     )
 }

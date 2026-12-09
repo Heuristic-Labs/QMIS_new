@@ -201,8 +201,8 @@ const EmployeeDocuments = ({ paths = ADMIN_EMPLOYEE_DOCUMENT_PATHS } = {}) => {
                                     >
                                         {loadStatus === 'loading'
                                             ? 'Loading employee documents…'
-                                            : loadStatus === 'error'
-                                              ? loadError
+                                            : loadStatus === 'error' || loadStatus === 'unavailable'
+                                              ? loadError || 'Documents unavailable offline.'
                                               : emptyListMessage(records.length)}
                                     </td>
                                 </tr>

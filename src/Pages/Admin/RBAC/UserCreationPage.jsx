@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Copy, KeyRound, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react'
+import { Copy, KeyRound, Pencil, Plus, UserPlus, X } from 'lucide-react'
 import { toast } from 'react-toastify'
 import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import {
@@ -9,9 +9,7 @@ import {
     isAdminUsersApiActive,
     resetUserPasswordViaApi,
     syncCreatedUsersFromApi,
-    updateUserStatus,
     updateUserStatusViaApi,
-    deleteCreatedUser,
 } from '../../../Common/RBAC/createdUsersData'
 
 const ROUTE_BASE = '/admin/rbac/user-creation'
@@ -80,7 +78,8 @@ const UserCreationPage = () => {
     const apiMode = isAdminUsersApiActive()
     const location = useLocation()
     const navigate = useNavigate()
-    const [users, setUsers] = useState(() => getAllCreatedUsers())
+    // Fail-closed: never bootstrap local list seeds when API is off.
+    const [users, setUsers] = useState([])
     const [loading, setLoading] = useState(apiMode)
     const [loadError, setLoadError] = useState('')
     const [busyId, setBusyId] = useState('')
@@ -96,7 +95,11 @@ const UserCreationPage = () => {
     const [reloadKey, setReloadKey] = useState(0)
 
     useEffect(() => {
-        if (!apiMode) return undefined
+        if (!apiMode) {
+            setUsers([])
+            setLoading(false)
+            return undefined
+        }
         let cancelled = false
         syncCreatedUsersFromApi()
             .then((mapped) => {
@@ -124,13 +127,11 @@ const UserCreationPage = () => {
     const refreshUsers = () => setUsers(getAllCreatedUsers())
 
     const handleToggleStatus = async (user) => {
-        const next = user.status === 'Active' ? 'Inactive' : 'Active'
         if (!apiMode) {
-            updateUserStatus(user.id, next)
-            refreshUsers()
-            toast.success(`User marked as ${next}.`)
+            toast.error('Status changes require the Admin users API.')
             return
         }
+        const next = user.status === 'Active' ? 'Inactive' : 'Active'
         setBusyId(user.id)
         const result = await updateUserStatusViaApi(user, next)
         setBusyId('')
@@ -143,6 +144,10 @@ const UserCreationPage = () => {
     }
 
     const handleResetPassword = async (user) => {
+        if (!apiMode) {
+            toast.error('Password reset requires the Admin users API.')
+            return
+        }
         setBusyId(user.id)
         const result = await resetUserPasswordViaApi(user)
         setBusyId('')
@@ -157,16 +162,6 @@ const UserCreationPage = () => {
             temporaryPassword: result.temporaryPassword,
             reason: 'reset',
         })
-    }
-
-    const handleDeleteUser = (user) => {
-        if (apiMode) {
-            toast.error('Server users cannot be deleted from this screen. Mark the account Inactive instead.')
-            return
-        }
-        deleteCreatedUser(user.id)
-        refreshUsers()
-        toast.success('User removed.')
     }
 
     return (
@@ -187,11 +182,11 @@ const UserCreationPage = () => {
             </div>
 
             <IntegrationNotice
-                state={apiMode ? 'connected' : 'demo'}
-                title={apiMode ? 'Connected to Admin users API' : 'Browser-only user list'}
+                state={apiMode ? 'connected' : 'failed'}
+                title={apiMode ? 'Connected to Admin users API' : 'Admin users API required'}
                 description={apiMode
                     ? 'Creates, status changes and password resets go to /admin/users. Deleting a server login is not available here — mark Inactive instead.'
-                    : 'Without an Admin API session, users stay in this browser only and cannot sign in to the campus API.'}
+                    : 'No local seed user list is shown. Sign in with a campus Admin session to create and manage staff logins.'}
             />
 
             {credential ? (
@@ -201,13 +196,15 @@ const UserCreationPage = () => {
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <div className='flex justify-between items-center gap-3 mb-4 flex-wrap'>
                     <h2 className='text-lg font-semibold text-black'>Created Users</h2>
-                    <NavLink
-                        to={`${ROUTE_BASE}/add`}
-                        className='inline-flex items-center gap-2 bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90'
-                    >
-                        <Plus size={16} />
-                        Create User
-                    </NavLink>
+                    {apiMode ? (
+                        <NavLink
+                            to={`${ROUTE_BASE}/add`}
+                            className='inline-flex items-center gap-2 bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90'
+                        >
+                            <Plus size={16} />
+                            Create User
+                        </NavLink>
+                    ) : null}
                 </div>
 
                 {loadError ? (
@@ -223,7 +220,12 @@ const UserCreationPage = () => {
                     </div>
                 ) : null}
 
-                {loading ? (
+                {!apiMode ? (
+                    <div className='py-12 text-center'>
+                        <p className='text-[#0C1E5B] font-semibold'>User list unavailable offline</p>
+                        <p className='text-sm text-[#667085] mt-2'>Connect the Admin users API to load and manage staff logins.</p>
+                    </div>
+                ) : loading ? (
                     <p className='py-12 text-center text-sm text-[#667085]'>Loading users…</p>
                 ) : users.filter((user) => user.role !== 'student').length === 0 ? (
                     <div className='py-12 text-center'>
@@ -275,25 +277,14 @@ const UserCreationPage = () => {
                                                 >
                                                     {user.status === 'Active' ? 'Deactivate' : 'Activate'}
                                                 </button>
-                                                {apiMode ? (
-                                                    <button
-                                                        type='button'
-                                                        onClick={() => handleResetPassword(user)}
-                                                        disabled={busyId === user.id}
-                                                        className='inline-flex items-center gap-1 text-xs text-[#515DEF] hover:underline cursor-pointer disabled:opacity-50'
-                                                    >
-                                                        <KeyRound size={14} /> Reset password
-                                                    </button>
-                                                ) : (
-                                                    <button
-                                                        type='button'
-                                                        onClick={() => handleDeleteUser(user)}
-                                                        className='text-[#F44336] cursor-pointer'
-                                                        aria-label='Delete user'
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                )}
+                                                <button
+                                                    type='button'
+                                                    onClick={() => handleResetPassword(user)}
+                                                    disabled={busyId === user.id}
+                                                    className='inline-flex items-center gap-1 text-xs text-[#515DEF] hover:underline cursor-pointer disabled:opacity-50'
+                                                >
+                                                    <KeyRound size={14} /> Reset password
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>

@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import NotificationsListView from '../../../Common/Notifications/NotificationsListView'
+import { IntegrationNotice } from '../../../Common/ui'
 import {
     canUseNotificationsApi,
     listNotificationsApi,
     markNotificationReadApi,
 } from '../../../services/notificationsApi'
-import { NOTIFICATIONS, NOTIFICATION_TYPES, mapServerNotification, typeBadgeColor } from './notificationsData'
+import { NOTIFICATION_TYPES, mapServerNotification, typeBadgeColor } from './notificationsData'
 
 const messageFor = (error) =>
     error?.status === 403
@@ -36,11 +37,19 @@ const Notifications = () => {
 
     if (!api) {
         return (
-            <NotificationsListView
-                notifications={NOTIFICATIONS}
-                notificationTypes={NOTIFICATION_TYPES}
-                typeBadgeColor={typeBadgeColor}
-            />
+            <section className='space-y-6'>
+                <IntegrationNotice
+                    state='failed'
+                    title='Notifications require live API'
+                    description='No demo notification fixtures are shown. Sign in with a campus Admin session to load the live inbox.'
+                />
+                <NotificationsListView
+                    notifications={[]}
+                    notificationTypes={NOTIFICATION_TYPES}
+                    typeBadgeColor={typeBadgeColor}
+                    emptyMessage='Notifications unavailable offline.'
+                />
+            </section>
         )
     }
 

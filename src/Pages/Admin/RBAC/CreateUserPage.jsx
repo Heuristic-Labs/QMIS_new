@@ -1,8 +1,10 @@
 import React from 'react'
+import { NavLink } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import CreateUserPage from '../../../Common/RBAC/CreateUserPage'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import {
     DEFAULT_USER_FORM,
-    createUser,
     createUserViaApi,
     isAdminUsersApiActive,
 } from '../../../Common/RBAC/createdUsersData'
@@ -14,11 +16,20 @@ const AdminCreateUserPage = () => {
 
     if (!apiMode) {
         return (
-            <CreateUserPage
-                routeBase={ROUTE_BASE}
-                defaultForm={DEFAULT_USER_FORM}
-                onSubmit={createUser}
-            />
+            <section className='space-y-6'>
+                <NavLink
+                    to={ROUTE_BASE}
+                    className='inline-flex items-center gap-2 text-sm text-[#515DEF] border border-[#515DEF] rounded-md px-4 py-2 hover:bg-[#515DEF] hover:text-white transition-colors'
+                >
+                    <ArrowLeft size={18} />
+                    Back to user list
+                </NavLink>
+                <IntegrationNotice
+                    state='failed'
+                    title='Admin users API required'
+                    description='Staff logins are not created in the browser. Sign in with a campus Admin session to create users through /admin/users.'
+                />
+            </section>
         )
     }
 

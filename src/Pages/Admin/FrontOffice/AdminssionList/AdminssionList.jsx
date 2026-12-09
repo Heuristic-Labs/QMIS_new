@@ -36,7 +36,7 @@ const AdminssionList = () => {
     const [urlParams, setUrlParams] = useSearchParams()
     const initialTableState = parseTableState(urlParams)
     const serverBacked = isAdmissionServerBacked()
-    const [records, setRecords] = useState(() => getAllAdmissions())
+    const [records, setRecords] = useState(() => (serverBacked ? getAllAdmissions() : []))
     const [loading, setLoading] = useState(serverBacked)
     const [loadError, setLoadError] = useState('')
     const [search, setSearch] = useState(initialTableState.query)
@@ -153,7 +153,7 @@ const AdminssionList = () => {
                 title='Admissions'
                 description={isAdminView ? 'Monitor admission status and review submitted student records.' : 'Create, resume, verify and enrol student admissions.'}
                 context={`${records.length} total · ${filteredRecords.length} matching`}
-                actions={!isAdminView ? (
+                actions={!isAdminView && serverBacked ? (
                     <NavLink to={addAdmissionPath} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'>
                         {hasDraft ? <Save aria-hidden='true' size={16} /> : <Plus aria-hidden='true' size={16} />}
                         {hasDraft ? 'Resume draft' : 'New admission'}
@@ -161,13 +161,13 @@ const AdminssionList = () => {
                 ) : null}
             />
 
-            {!serverBacked && (
+            {!serverBacked ? (
                 <IntegrationNotice
-                    state='demo'
-                    title='Browser-stored admission records'
-                    description='Records, enrolment and parent mapping are local demo workflows. Production submission, document verification, payment and identity checks require backend APIs.'
+                    state='failed'
+                    title='Admissions require live API'
+                    description='No browser-stored admission records are shown. Sign in with a campus session to load admissions from the server.'
                 />
-            )}
+            ) : null}
             {loadError && (
                 <p role='alert' className='rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700'>{loadError}</p>
             )}
@@ -206,11 +206,13 @@ const AdminssionList = () => {
                 />
                 <DataTable
                     caption='Admissions'
-                    rows={pagination.rows}
+                    rows={serverBacked ? pagination.rows : []}
                     columns={columns}
                     rowKey='id'
-                    emptyTitle='No admissions found'
-                    emptyDescription='No records match the current filters. Reset the filters or create a new admission.'
+                    emptyTitle={serverBacked ? 'No admissions found' : 'Admissions unavailable offline'}
+                    emptyDescription={serverBacked
+                        ? 'No records match the current filters. Reset the filters or create a new admission.'
+                        : 'Connect the admissions API to load student admission records.'}
                     renderActions={(record) => (
                         <>
                             <NavLink to={getAdmissionViewPath(pathname, record.id)} className='inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--erp-line-strong)] px-3 text-xs font-semibold text-[var(--erp-ink)]'>

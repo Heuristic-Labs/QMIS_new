@@ -8,6 +8,18 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 9 December 2026 — Admin API-only (no demo data)
+
+- TC requests: never auto-write `SEED_REQUESTS` to sessionStorage; Admin approval list/view fail-closed when TC API off (no seed bootstrap / no offline approve-reject).
+- Admin Notifications: no `NOTIFICATIONS` fixtures when API off — empty list + failed notice.
+- User Creation / Create User: fail-closed when Admin users API off (no local toggle/delete/list seeds).
+- Employee Database: empty + notice when directory API off (no `EMPLOYEES_LIST` seed).
+- Admissions + enquiries: no localStorage SoT when API auth on; clear stale keys on hydrate; empty offline + failed UI.
+- Documents hook: `!canUseDocumentsApi` → `[]` + `unavailable`; Admin Expenses workspace hides Account Head demo ledger when finance API off.
+- Hostel occupancy: removed invented `totalBeds || 60` / capacity fallbacks; Activities: stop `DEFAULT_ACTIVITIES` merge/write when empty.
+
+---
+
 ## 9 December 2026 — Super Admin API-only (no demo data)
 
 - Registered Stores / Gate visitors / File Room / L&F / Helpdesk / employee-activity keys onto `/ops/*` collections; added backend `stores-*`, `fileroom-inward`, `org-*`, `employee-activities`, `gate-student-passes`.

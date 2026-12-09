@@ -7,14 +7,12 @@ import TcNocOverridePanel from '../../../Common/TcRequest/TcNocOverridePanel'
 import TcRequestHistory from '../../../Common/TcRequest/TcRequestHistory'
 import { useAuth } from '../../../context/AuthContext'
 import {
-    approveTcRequest,
     decideTcRequestViaApi,
-    getTcRequestById,
     hydrateTcRequestFromApi,
-    rejectTcRequest,
     statusBadgeColor,
 } from '../../../Common/TcRequest/tcRequestData'
 import { canUseTcApi } from '../../../services/tcApi'
+import { IntegrationNotice } from '../../../Common/ui'
 
 const Section = ({ title, children }) => (
     <div className='bg-white rounded-2xl shadow-md p-4'>
@@ -34,12 +32,13 @@ const ViewTcRequestApproval = ({ listPath = '/admin/tc-request-approval' }) => {
     const { id } = useParams()
     const navigate = useNavigate()
     const { role } = useAuth()
-    const [request, setRequest] = useState(() => getTcRequestById(id))
-    const [superAdminRemarks, setSuperAdminRemarks] = useState(request?.superAdminRemarks ?? '')
+    const apiMode = canUseTcApi()
+    const [request, setRequest] = useState(null)
+    const [superAdminRemarks, setSuperAdminRemarks] = useState('')
     const [busy, setBusy] = useState(false)
 
     useEffect(() => {
-        if (!canUseTcApi()) return undefined
+        if (!apiMode) return undefined
         let active = true
         hydrateTcRequestFromApi(id)
             .then((row) => {
@@ -53,53 +52,41 @@ const ViewTcRequestApproval = ({ listPath = '/admin/tc-request-approval' }) => {
         return () => {
             active = false
         }
-    }, [id])
+    }, [apiMode, id])
 
     const handleApprove = async () => {
-        if (canUseTcApi()) {
-            if (busy) return
-            setBusy(true)
-            try {
-                const updated = await decideTcRequestViaApi(id, 'approve', superAdminRemarks)
-                setRequest(updated)
-                toast.success('Transfer certificate approved and issued.')
-            } catch (error) {
-                toast.error(error?.message || 'The request could not be approved.')
-            } finally {
-                setBusy(false)
-            }
+        if (!apiMode) {
+            toast.error('Approve requires a live TC API session.')
             return
         }
-        const updated = approveTcRequest(id, superAdminRemarks)
-        if (updated) {
+        if (busy) return
+        setBusy(true)
+        try {
+            const updated = await decideTcRequestViaApi(id, 'approve', superAdminRemarks)
             setRequest(updated)
             toast.success('Transfer certificate approved and issued.')
-        } else {
-            toast.error('The request could not be approved.')
+        } catch (error) {
+            toast.error(error?.message || 'The request could not be approved.')
+        } finally {
+            setBusy(false)
         }
     }
 
     const handleReject = async () => {
-        if (canUseTcApi()) {
-            if (busy) return
-            setBusy(true)
-            try {
-                const updated = await decideTcRequestViaApi(id, 'reject', superAdminRemarks)
-                setRequest(updated)
-                toast.success('Transfer certificate request rejected.')
-            } catch (error) {
-                toast.error(error?.message || 'The request could not be rejected.')
-            } finally {
-                setBusy(false)
-            }
+        if (!apiMode) {
+            toast.error('Reject requires a live TC API session.')
             return
         }
-        const updated = rejectTcRequest(id, superAdminRemarks, 'admin')
-        if (updated) {
+        if (busy) return
+        setBusy(true)
+        try {
+            const updated = await decideTcRequestViaApi(id, 'reject', superAdminRemarks)
             setRequest(updated)
             toast.success('Transfer certificate request rejected.')
-        } else {
-            toast.error('The request could not be rejected.')
+        } catch (error) {
+            toast.error(error?.message || 'The request could not be rejected.')
+        } finally {
+            setBusy(false)
         }
     }
 
@@ -110,9 +97,19 @@ const ViewTcRequestApproval = ({ listPath = '/admin/tc-request-approval' }) => {
                 Back to list
             </button>
 
-            {!request ? (
+            {!apiMode ? (
+                <IntegrationNotice
+                    state='failed'
+                    title='TC approval requires live API'
+                    description='Approve and reject are blocked offline. No browser seed lookup is used for this request.'
+                />
+            ) : null}
+
+            {apiMode && !request ? (
                 <div className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>TC request not found.</div>
-            ) : (
+            ) : null}
+
+            {apiMode && request ? (
                 <>
                     <div className='bg-white rounded-2xl shadow-md p-4'>
                         <div className='flex flex-wrap items-center gap-3'>
@@ -202,7 +199,7 @@ const ViewTcRequestApproval = ({ listPath = '/admin/tc-request-approval' }) => {
 
                     <TcRequestHistory history={request.history} />
                 </>
-            )}
+            ) : null}
         </section>
     )
 }
