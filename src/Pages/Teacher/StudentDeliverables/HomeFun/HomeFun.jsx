@@ -14,6 +14,8 @@ import {
     getHomeFunItems,
     getRecordAssessmentType,
     formatTotalSubmissions,
+    hydrateHomeFunFromApi,
+    HOME_FUN_UPDATED_EVENT,
     SUBJECTS,
     CLASSES,
     SECTIONS,
@@ -368,10 +370,33 @@ const HomeFunList = ({ items, routeBase, viewMode }) => {
 const HomeFun = ({ routeBase = DEFAULT_ROUTE_BASE, viewMode = 'teacher' }) => {
     const location = useLocation()
     const [items, setItems] = useState(() => getHomeFunItems())
+    const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        setItems(getHomeFunItems())
+        let cancelled = false
+        setLoading(true)
+        hydrateHomeFunFromApi()
+            .catch(() => false)
+            .finally(() => {
+                if (cancelled) return
+                setItems(getHomeFunItems())
+                setLoading(false)
+            })
+        const onUpdated = () => setItems(getHomeFunItems())
+        window.addEventListener(HOME_FUN_UPDATED_EVENT, onUpdated)
+        return () => {
+            cancelled = true
+            window.removeEventListener(HOME_FUN_UPDATED_EVENT, onUpdated)
+        }
     }, [location.pathname])
+
+    if (loading && items.length === 0) {
+        return (
+            <section>
+                <div className='bg-white rounded-2xl shadow-md p-8 text-sm text-[#667085]'>Loading assignments…</div>
+            </section>
+        )
+    }
 
     return (
         <section>

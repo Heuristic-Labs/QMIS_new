@@ -10,14 +10,8 @@ import {
     ALLOTTED_CLASS_SCHEDULE,
 } from './classRoutineData'
 
-const COORDINATOR_SUPERVISED_CLASSES = [
-    { id: '10-A', name: 'Grade 10 - Section A', teacher: 'Anita Verma', room: 'Room 304', students: 42 },
-    { id: '10-B', name: 'Grade 10 - Section B', teacher: 'Mr. Ravi Kumar', room: 'Room 305', students: 40 },
-    { id: '9-A', name: 'Grade 9 - Section A', teacher: 'Ms. Anitha Verma', room: 'Room 204', students: 38 },
-    { id: '9-B', name: 'Grade 9 - Section B', teacher: 'Mrs. Priya Nair', room: 'Room 205', students: 39 },
-    { id: '11-A', name: 'Grade 11 - Science', teacher: 'Dr. Subramanian', room: 'Room 401', students: 35 },
-    { id: '12-A', name: 'Grade 12 - Science', teacher: 'Dr. Suresh Menon', room: 'Room 402', students: 32 },
-]
+/** Empty until supervised wing classes come from campus allocation / API. */
+const COORDINATOR_SUPERVISED_CLASSES = []
 
 const ClassRoutine = () => {
     const { user } = useAuth()
@@ -26,9 +20,9 @@ const ClassRoutine = () => {
     const isPrincipal = roleKey.includes('principal') || roleKey.includes('director') || roleKey.includes('admin')
 
     const [activeTab, setActiveTab] = useState('my-schedule')
-    const [selectedCoordinatorClass, setSelectedCoordinatorClass] = useState(COORDINATOR_SUPERVISED_CLASSES[0].id)
+    const [selectedCoordinatorClass, setSelectedCoordinatorClass] = useState('')
 
-    const activeSupervisedClass = COORDINATOR_SUPERVISED_CLASSES.find((c) => c.id === selectedCoordinatorClass) || COORDINATOR_SUPERVISED_CLASSES[0]
+    const activeSupervisedClass = COORDINATOR_SUPERVISED_CLASSES.find((c) => c.id === selectedCoordinatorClass) || null
 
     return (
         <section className='space-y-6'>
@@ -54,8 +48,10 @@ const ClassRoutine = () => {
                             {activeTab === 'my-schedule'
                                 ? `Personal teaching schedule for ${user?.name || TEACHER_TIMETABLE_INFO.teacherName} (${TEACHER_TIMETABLE_INFO.employeeId})`
                                 : isCoordinator
-                                ? `Supervised wing class routine: ${activeSupervisedClass.name} (Mentor: ${activeSupervisedClass.teacher} • ${activeSupervisedClass.room})`
-                                : `Allotted class routine for ${ALLOTTED_CLASS_INFO.className} (Class Teacher: ${ALLOTTED_CLASS_INFO.classTeacher} • ${ALLOTTED_CLASS_INFO.room} • ${ALLOTTED_CLASS_INFO.totalStudents} Students)`}
+                                ? (activeSupervisedClass
+                                    ? `Supervised wing class routine: ${activeSupervisedClass.name} (Mentor: ${activeSupervisedClass.teacher} • ${activeSupervisedClass.room})`
+                                    : 'No supervised classes loaded — blank until campus allocation is available.')
+                                : `Allotted class routine for ${ALLOTTED_CLASS_INFO.className || '—'} (Class Teacher: ${ALLOTTED_CLASS_INFO.classTeacher || '—'} • ${ALLOTTED_CLASS_INFO.room || '—'} • ${ALLOTTED_CLASS_INFO.totalStudents || 0} Students)`}
                         </p>
                     </div>
 

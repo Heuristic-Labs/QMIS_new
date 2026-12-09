@@ -3,6 +3,7 @@ import { Navigate, Route, Routes as ReactRoutes } from 'react-router-dom'
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import LiveClassAttendance from '../Pages/Teacher/Attendance/LiveClassAttendance'
+import SubstituteDuties from '../Common/SubstituteDuties/SubstituteDuties'
 import CoordinatorGradeBands from '../Pages/Principal/CoordinatorGradeBands/CoordinatorGradeBands'
 import { PlacementRoutes } from './placementRoutes'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
@@ -133,6 +134,7 @@ const AdminRoutes = () => {
             <Route path="/admin/class/extended-class/view/:id" element={<ViewExtraClass listPath="/admin/class/extended-class" />} />
             <Route path="/admin/class/timetable-list" element={<TimeTable />} />
             <Route path="/admin/class/add-timetable" element={<AddTimeTable />} />
+            <Route path="/admin/class/substitute-duty" element={<SubstituteDuties />} />
             <Route path="/admin/class/subjects" element={<Subjects />} />
             <Route path="/admin/class/add-subjects" element={<AddSubjects />} />
             <Route path="/admin/student-evaluation/report-cards" element={<ReportCardsPage />} />

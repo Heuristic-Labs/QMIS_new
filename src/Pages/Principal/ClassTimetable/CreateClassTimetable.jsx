@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import ClassTimelineEditor from './Components/ClassTimelineEditor'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
 import { useTeacherRoster } from '../TeacherAllocation/useTeacherRoster'
@@ -7,11 +7,15 @@ import {
     GRADES,
     TERMS,
     addClassTimetable,
+    classRecordToForm,
     defaultClassTimetableForm,
     generateTimetableId,
+    getClassTimetableById,
     getSectionOptions,
     getTimetableRoutes,
+    hydrateClassTimetablesFromApi,
     loadAcademicYearOptions,
+    updateClassTimetable,
 } from './classTimetableData'
 import { hydrateTeacherAllocationsFromApi } from '../TeacherAllocation/teacherAllocationData'
 
@@ -24,8 +28,11 @@ const selectClass =
 const CreateClassTimetable = () => {
     const navigate = useNavigate()
     const location = useLocation()
+    const { id: editId } = useParams()
+    const isEdit = Boolean(editId)
     const listPath = getTimetableRoutes(location.pathname).listPath
     const [saving, setSaving] = useState(false)
+    const [loadingEdit, setLoadingEdit] = useState(isEdit)
     useClassCatalogVersion()
     useTeacherRoster()
     const [form, setForm] = useState(() => ({
@@ -39,6 +46,28 @@ const CreateClassTimetable = () => {
     useEffect(() => {
         hydrateTeacherAllocationsFromApi().catch(() => {})
     }, [])
+
+    useEffect(() => {
+        if (!isEdit) return undefined
+        let cancelled = false
+        setLoadingEdit(true)
+        hydrateClassTimetablesFromApi({ force: true })
+            .catch(() => {})
+            .finally(() => {
+                if (cancelled) return
+                const record = getClassTimetableById(editId)
+                if (!record) {
+                    setErrors(['Class timetable not found.'])
+                    setLoadingEdit(false)
+                    return
+                }
+                setForm(classRecordToForm(record))
+                setLoadingEdit(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [editId, isEdit])
 
     useEffect(() => {
         let cancelled = false
@@ -70,7 +99,6 @@ const CreateClassTimetable = () => {
     const updateField = (key, value) => {
         setForm((current) => {
             const next = { ...current, [key]: value }
-            // Changing class/section invalidates subject→teacher allocation matches on timeline rows.
             if (key === 'className' || key === 'section') {
                 next.timelines = (current.timelines || []).map((row) => ({
                     ...row,
@@ -101,7 +129,9 @@ const CreateClassTimetable = () => {
     const handleSubmit = async () => {
         if (saving || !validate()) return
         setSaving(true)
-        const result = await addClassTimetable(form)
+        const result = isEdit
+            ? await updateClassTimetable(editId, form)
+            : await addClassTimetable(form)
         setSaving(false)
         if (!result.success) {
             setErrors(result.errors || ['Could not save the class timetable.'])
@@ -114,11 +144,18 @@ const CreateClassTimetable = () => {
         <section>
             <div className='bg-white rounded-2xl shadow-md p-4 space-y-8'>
                 <div>
-                    <h2 className='text-xl font-semibold text-black'>Create Class Timetable</h2>
+                    <h2 className='text-xl font-semibold text-black'>
+                        {isEdit ? 'Edit Class Timetable' : 'Create Class Timetable'}
+                    </h2>
                     <p className='text-sm text-[#667085] mt-1'>
                         Enter timetable details once, then add multiple period timelines using Add More.
+                        {isEdit ? ' Saving resubmits the timetable for approval.' : ''}
                     </p>
                 </div>
+
+                {loadingEdit ? (
+                    <p className='text-sm text-[#667085]'>Loading timetable…</p>
+                ) : null}
 
                 {errors.length > 0 && (
                     <div className='rounded-lg border border-red-200 bg-red-50 p-4'>
@@ -210,9 +247,10 @@ const CreateClassTimetable = () => {
                 <button
                     type='button'
                     onClick={handleSubmit}
-                    className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full'
+                    disabled={saving || loadingEdit}
+                    className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full disabled:opacity-60'
                 >
-                    Submit for Approval
+                    {saving ? 'Saving…' : isEdit ? 'Resubmit for Approval' : 'Submit for Approval'}
                 </button>
             </div>
         </section>

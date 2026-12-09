@@ -756,6 +756,8 @@ export const classRecordToForm = (record) => {
     if (!record) return defaultClassTimetableForm()
     return {
         timetableId: record.id || '',
+        className: record.className || '',
+        section: record.section || '',
         academicYear: record.academicYear || '',
         term: record.term || '',
         ownerTeacherId: record.ownerTeacherId || '',

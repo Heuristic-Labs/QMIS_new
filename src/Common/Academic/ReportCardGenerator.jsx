@@ -25,102 +25,11 @@ import {
     SECTIONS,
 } from '../MarkEntryApproval/markEntryApprovalData'
 import { getStudentsList } from '../../Pages/Teacher/StudentsList/studentsListData'
-import { PARENT_CHILD_PROFILES } from '../../Pages/Parent/parentStudentProfiles'
 
-export const SAMPLE_STUDENTS = [
-    {
-        id: 'STU-2024-1042',
-        rollNo: 'QMIS202510A02',
-        name: 'Arjun Sharma',
-        gradeSec: 'Grade 10 - Section A',
-        className: '10',
-        section: 'A',
-        attendance: '98 / 104 Days',
-        attendancePercent: '94.2%',
-        classMentor: 'Anita Verma',
-        principalName: 'Dr. Anita Rajesh',
-        term: 'TERM 2',
-        scholastics: [
-            { subject: 'English', marks: 88, maxMarks: 100, points: 38, credits: 40, teacher: 'Sandy Selva' },
-            { subject: 'Language 2 (Hindi)', marks: 85, maxMarks: 100, points: 36, credits: 40, teacher: 'Dr. Anita Sen' },
-            { subject: 'Mathematics', marks: 95, maxMarks: 100, points: 40, credits: 40, teacher: 'Anita Verma' },
-            { subject: 'Science (Physics/Chem/Bio)', marks: 91, maxMarks: 100, points: 39, credits: 40, teacher: 'Dr. Subramanian' },
-            { subject: 'Computer Applications', marks: 96, maxMarks: 100, points: 40, credits: 40, teacher: 'Mr. Vignesh P' },
-        ],
-        minorAllied: [
-            { subject: 'Robotics & AI', marks: 48, maxMarks: 50, points: 20, credits: 20 },
-            { subject: 'Applied Mathematics Lab', marks: 46, maxMarks: 50, points: 20, credits: 20 },
-        ],
-        bfit: { name: 'Athletics & Badminton', marks: 19, maxMarks: 20, points: 4, credits: 4, remarks: 'Excellent' },
-        cca: { name: 'Debate & Model United Nations', marks: 18, maxMarks: 20, points: 4, credits: 4, remarks: 'Excellent' },
-        scholasticsTotal: { earnedPoints: 192, totalPoints: 200, earnedCredits: 16, totalCredits: 16 },
-        comments: {
-            english: 'Excellent analytical writing and articulation in literary reviews.',
-            language: 'Commendable grammar mastery and expressive vocabulary.',
-            maths: 'Outstanding logical speed and mathematical problem solving skills.',
-            science: 'Exemplary scientific aptitude and practical lab performance.',
-            it: 'Exceptional algorithm design and coding proficiency.',
-            holistic: 'Demonstrates exemplary leadership, empathy, and peer collaboration across all co-curricular forums.',
-        },
-        coScholastics: [
-            { id: '2a', title: 'Skill Course', detail: 'Python Programming & AI Basics', remarks: 'Excellent', points: 10, credits: 2 },
-            { id: '2b', title: 'Social Outreach', detail: 'Village Literacy & Book Donation Campaign', remarks: '20 Hours Completed', points: 10, credits: 2 },
-            { id: '2c', title: 'Competitions', detail: 'State Science Fair 2026 — 2nd Prize', remarks: 'State Level Win', points: 10, credits: 2 },
-            { id: '2d', title: 'Competitive Exams', detail: 'NTSE Stage 1 & SOF NSO National Qualified', remarks: 'State Rank 14', points: 10, credits: 2 },
-        ],
-        coScholasticsTotal: { earnedPoints: 12, totalPoints: 12, earnedCredits: 8, totalCredits: 8 },
-    },
-    {
-        id: 'STU-2025-0101',
-        rollNo: 'QMIS20251A01',
-        name: 'Aariv Doddi',
-        gradeSec: 'Grade 1 - Section A',
-        className: '1',
-        section: 'A',
-        attendance: '83.5 / 104 Days',
-        attendancePercent: '80.3%',
-        classMentor: 'Thanka Kanaka',
-        principalName: 'Dr. Anita Rajesh',
-        term: 'TERM 2',
-        scholastics: [
-            { subject: 'English', marks: 74, maxMarks: 100, points: 30, credits: 40, teacher: 'Mrs. Thanka Kanaka' },
-            { subject: 'Language 2 (Tamil)', marks: 90, maxMarks: 100, points: 40, credits: 40, teacher: 'Mrs. Selvi M' },
-            { subject: 'Mathematics', marks: 92, maxMarks: 100, points: 40, credits: 40, teacher: 'Mrs. Thanka Kanaka' },
-            { subject: 'Science', marks: 81, maxMarks: 100, points: 34, credits: 40, teacher: 'Ms. Keerthana' },
-            { subject: 'Information Technology', marks: 100, maxMarks: 100, points: 40, credits: 40, teacher: 'Mr. Vignesh P' },
-        ],
-        minorAllied: [
-            { subject: 'L3 Hindi', marks: 'NA', points: 'NA', credits: 'NA' },
-            { subject: 'Einstein+ Numeracy', marks: 'NA', points: 'NA', credits: 'NA' },
-        ],
-        bfit: { name: 'Yoga & Martial Arts (Kungfu)', marks: 15, maxMarks: 20, points: 3, credits: 4, remarks: 'Good' },
-        cca: { name: 'Performance Arts & Vocal', marks: 10, maxMarks: 20, points: 2, credits: 4, remarks: 'Average' },
-        scholasticsTotal: { earnedPoints: 160, totalPoints: 200, earnedCredits: 11, totalCredits: 16 },
-        comments: {
-            english: 'Aariv has shown consistent improvement within the term. Regular reading practice will further enhance verbal fluency.',
-            language: 'வாய்மொழி பதில் கூறுதல் நன்று! நல்ல முன்னேற்றம் உள்ளது. தொடர்ந்து வாசித்தல் பயிற்சி மேற்கொள்ளவும்.',
-            maths: 'Shows enthusiastic engagement in activity-based arithmetic. Solid understanding of place value.',
-            science: 'Shows keen observational curiosity in visual science demonstrations.',
-            it: 'Attentive, enthusiastic, and confident during computer lab interactions.',
-            holistic: 'A bright, lively learner who participates actively in group activities.',
-        },
-        coScholastics: [
-            { id: '2a', title: 'Skill Course', detail: 'Junior Financial Literacy & Mental Math', remarks: 'In House', points: 10, credits: 2 },
-            { id: '2b', title: 'Social Outreach', detail: 'Campus Green Brigade & Cleanliness Drive', remarks: 'In Person', points: 8, credits: 2 },
-            { id: '2c', title: 'Competitions', detail: 'Interhouse Doodle Art Competition — 1st Place', remarks: 'Won 1st Place', points: 10, credits: 2 },
-            { id: '2d', title: 'Competitive Exams', detail: 'SOF International English & Math Olympiads', remarks: 'Participated', points: 10, credits: 2 },
-        ],
-        coScholasticsTotal: { earnedPoints: 10, totalPoints: 12, earnedCredits: 8, totalCredits: 8 },
-    },
-]
+export const SAMPLE_STUDENTS = []
 
-const DEFAULT_SUBJECTS = [
-    { subject: 'English', teacher: 'Mrs. Thanka Kanaka', defaultMarks: 86 },
-    { subject: 'Language 2 (Tamil / Hindi)', teacher: 'Mrs. Selvi M', defaultMarks: 89 },
-    { subject: 'Mathematics', teacher: 'Mrs. Anita Verma', defaultMarks: 94 },
-    { subject: 'Science (Physics / Chem / Bio)', teacher: 'Dr. Subramanian', defaultMarks: 90 },
-    { subject: 'Social Science / Computer Applications', teacher: 'Mr. Vignesh P', defaultMarks: 92 },
-]
+const EMPTY_BFIT = { name: '—', marks: '—', maxMarks: '—', points: '—', credits: '—', faculty: '—' }
+const EMPTY_CCA = { name: '—', marks: '—', maxMarks: '—', points: '—', credits: '—', faculty: '—' }
 
 const ReportCardGenerator = () => {
     const location = useLocation()
@@ -130,64 +39,64 @@ const ReportCardGenerator = () => {
     const isParentRole = location.pathname.startsWith('/parent') || isParentPortal
     const isRestrictedToSingleStudent = isStudentPortal || isParentRole
 
-    // All registered students in the system
+    // Enrolled students only — never SAMPLE_STUDENTS demo roster.
     const systemStudents = useMemo(() => {
         const roster = getStudentsList() || []
-        if (roster.length === 0) return SAMPLE_STUDENTS
         return roster.map((s) => ({
             id: s.id,
             rollNo: s.rollNumber || s.admissionNumber || `QMIS-${s.id}`,
             name: s.name,
-            gradeSec: `Grade ${s.className?.replace('Class ', '') || '10'} - Section ${s.section || 'A'}`,
-            className: String(s.className?.replace('Class ', '') || '10'),
-            section: s.section || 'A',
-            attendance: s.studentHistory?.attendanceRate ? `${s.studentHistory.attendanceRate} (98/104 Days)` : '96.2% (100/104 Days)',
-            attendancePercent: s.studentHistory?.attendanceRate || '96.2%',
-            classMentor: 'Mrs. Anita Verma',
-            principalName: 'Dr. Anita Rajesh',
+            gradeSec: `Grade ${s.className?.replace('Class ', '') || ''} - Section ${s.section || ''}`.replace(/\s+-\s+Section\s*$/, ''),
+            className: String(s.className?.replace('Class ', '') || ''),
+            section: s.section || '',
+            attendance: s.studentHistory?.attendanceRate ? String(s.studentHistory.attendanceRate) : '—',
+            attendancePercent: s.studentHistory?.attendanceRate || '—',
+            classMentor: '—',
+            principalName: '—',
             studentRaw: s,
         }))
     }, [])
 
     // Filter states for staff
-    const [selectedClass, setSelectedClass] = useState('10')
-    const [selectedSection, setSelectedSection] = useState('A')
+    const [selectedClass, setSelectedClass] = useState('')
+    const [selectedSection, setSelectedSection] = useState('')
     const [selectedStudentId, setSelectedStudentId] = useState(() => {
         if (isRestrictedToSingleStudent && activeStudent?.id) {
             return activeStudent.id
         }
-        return 'STU-2024-1042'
+        return ''
     })
     const [selectedTerm, setSelectedTerm] = useState('TERM 2')
     const [generatedNotice, setGeneratedNotice] = useState('')
 
     const reportCardRef = useRef(null)
 
-    // Current active student profile
+    // Current active student profile — roster / portal only; blank when none.
     const activeStudentProfile = useMemo(() => {
         if (isRestrictedToSingleStudent && activeStudent?.id) {
-            // Find in system roster or fallback to sample
             const match = systemStudents.find(
-                (s) => s.id === activeStudent.id || s.name.toLowerCase() === activeStudent.name.toLowerCase()
+                (s) => s.id === activeStudent.id || (activeStudent.name && s.name.toLowerCase() === activeStudent.name.toLowerCase())
             )
             if (match) return match
             return {
-                id: activeStudent.id,
-                rollNo: activeStudent.rollNumber || '10-A-01',
-                name: activeStudent.name || 'Arjun Sharma',
-                gradeSec: `Grade ${activeStudent.className || '10'} - Section ${activeStudent.section || 'A'}`,
-                className: activeStudent.className || '10',
-                section: activeStudent.section || 'A',
-                attendance: '98 / 104 Days (94.2%)',
-                attendancePercent: '94.2%',
-                classMentor: 'Mrs. Anita Verma',
-                principalName: 'Dr. Anita Rajesh',
+                id: activeStudent.id || '',
+                rollNo: activeStudent.rollNumber || '—',
+                name: activeStudent.name || '—',
+                gradeSec: activeStudent.className
+                    ? `Grade ${activeStudent.className}${activeStudent.section ? ` - Section ${activeStudent.section}` : ''}`
+                    : '—',
+                className: activeStudent.className || '',
+                section: activeStudent.section || '',
+                attendance: '—',
+                attendancePercent: '—',
+                classMentor: '—',
+                principalName: '—',
             }
         }
 
         const match = systemStudents.find((s) => s.id === selectedStudentId)
         if (match) return match
-        return systemStudents[0] || SAMPLE_STUDENTS[0]
+        return systemStudents[0] || null
     }, [isRestrictedToSingleStudent, activeStudent, selectedStudentId, systemStudents])
 
     // Load approved marks for this student if available
@@ -196,7 +105,7 @@ const ReportCardGenerator = () => {
         return getApprovedMarksForStudent(activeStudentProfile.id) || []
     }, [activeStudentProfile?.id])
 
-    // Build scholastic subjects dynamically
+    // Build scholastic subjects dynamically — approved marks only; never invent DEFAULT subjects.
     const computedScholastics = useMemo(() => {
         if (approvedMarks && approvedMarks.length > 0) {
             return approvedMarks.map((m) => {
@@ -215,51 +124,27 @@ const ReportCardGenerator = () => {
                 }
             })
         }
+        return []
+    }, [approvedMarks])
 
-        // Realistic CBSE subjects baseline
-        const sampleMatch = SAMPLE_STUDENTS.find((s) => s.id === activeStudentProfile.id)
-        if (sampleMatch) return sampleMatch.scholastics
-
-        return DEFAULT_SUBJECTS.map((sub) => {
-            const marks = sub.defaultMarks
-            const max = 100
-            const pts = Math.round((marks / max) * 40)
-            return {
-                subject: sub.subject,
-                marks,
-                maxMarks: max,
-                points: pts,
-                credits: 40,
-                teacher: sub.teacher,
-            }
-        })
-    }, [approvedMarks, activeStudentProfile?.id])
-
-    const bfitData = useMemo(() => {
-        const sampleMatch = SAMPLE_STUDENTS.find((s) => s.id === activeStudentProfile?.id)
-        return sampleMatch?.bfit || { name: 'Athletics & Physical Fitness', marks: 19, maxMarks: 20, points: 4, credits: 4, faculty: 'Coach Sundaram' }
-    }, [activeStudentProfile?.id])
-
-    const ccaData = useMemo(() => {
-        const sampleMatch = SAMPLE_STUDENTS.find((s) => s.id === activeStudentProfile?.id)
-        return sampleMatch?.cca || { name: 'Co-Curricular & Performing Arts', marks: 18, maxMarks: 20, points: 4, credits: 4, faculty: 'Arts Faculty' }
-    }, [activeStudentProfile?.id])
+    const bfitData = useMemo(() => EMPTY_BFIT, [])
+    const ccaData = useMemo(() => EMPTY_CCA, [])
 
     // Compute totals dynamically from scholastic subjects and co-curricular assessments
     const totalMarks = useMemo(
-        () => computedScholastics.reduce((sum, s) => sum + s.marks, 0) + (Number(bfitData.marks) || 0) + (Number(ccaData.marks) || 0),
-        [computedScholastics, bfitData.marks, ccaData.marks]
+        () => computedScholastics.reduce((sum, s) => sum + (Number(s.marks) || 0), 0),
+        [computedScholastics]
     )
     const maxTotalMarks = useMemo(
-        () => computedScholastics.reduce((sum, s) => sum + s.maxMarks, 0) + (Number(bfitData.maxMarks) || 0) + (Number(ccaData.maxMarks) || 0),
-        [computedScholastics, bfitData.maxMarks, ccaData.maxMarks]
+        () => computedScholastics.reduce((sum, s) => sum + (Number(s.maxMarks) || 0), 0),
+        [computedScholastics]
     )
     const totalEarnedPoints = useMemo(
-        () => computedScholastics.reduce((sum, s) => sum + s.points, 0) + (Number(bfitData.points) || 0) + (Number(ccaData.points) || 0),
-        [computedScholastics, bfitData.points, ccaData.points]
+        () => computedScholastics.reduce((sum, s) => sum + (Number(s.points) || 0), 0),
+        [computedScholastics]
     )
     const overallPercentage = useMemo(
-        () => Math.round((totalMarks / maxTotalMarks) * 100),
+        () => (maxTotalMarks > 0 ? Math.round((totalMarks / maxTotalMarks) * 100) : 0),
         [totalMarks, maxTotalMarks]
     )
     const overallGrade = useMemo(
@@ -274,6 +159,11 @@ const ReportCardGenerator = () => {
 
     // Handle Generate / Refresh
     const handleGenerate = () => {
+        if (!activeStudentProfile?.name) {
+            setGeneratedNotice('No roster student selected. Report card stays blank until enrolled students and approved marks exist.')
+            setTimeout(() => setGeneratedNotice(''), 4000)
+            return
+        }
         setGeneratedNotice(`Report Card generated & updated for ${activeStudentProfile.name} (${selectedTerm}).`)
         setTimeout(() => setGeneratedNotice(''), 4000)
     }
@@ -406,7 +296,7 @@ const ReportCardGenerator = () => {
                         <div className="flex items-center gap-2">
                             <span className="font-bold text-slate-700">Active Student:</span>
                             <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 font-bold">
-                                {activeStudentProfile.name} • {activeStudentProfile.rollNo} ({activeStudentProfile.gradeSec})
+                                {activeStudentProfile?.name || '—'} • {activeStudentProfile?.rollNo || '—'} ({activeStudentProfile?.gradeSec || '—'})
                             </span>
                         </div>
 
@@ -426,7 +316,15 @@ const ReportCardGenerator = () => {
                 )}
             </div>
 
+            {!activeStudentProfile ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+                    No roster student available. Report cards stay blank until enrolled students and approved marks exist in the database.
+                </div>
+            ) : null}
+
             {/* OFFICIAL CBSE / QMIS REPORT CARD DISPLAY */}
+
+            {activeStudentProfile ? (
             <div
                 ref={reportCardRef}
                 className="bg-white rounded-2xl shadow-lg border border-slate-300 p-8 max-w-4xl mx-auto text-slate-900 font-sans print:shadow-none print:border-none print:p-0 print:m-0"
@@ -499,6 +397,13 @@ const ReportCardGenerator = () => {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200 font-medium">
+                                {computedScholastics.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={7} className="py-4 px-3 text-center text-slate-500 italic">
+                                            No approved marks for this student.
+                                        </td>
+                                    </tr>
+                                ) : null}
                                 {computedScholastics.map((sub, i) => {
                                     const pct = Math.round((sub.marks / sub.maxMarks) * 100)
                                     const grade = getGradeFromPercentage(pct)
@@ -539,7 +444,7 @@ const ReportCardGenerator = () => {
                                     </td>
                                     <td className="py-2.5 px-3 text-center font-bold">{bfitData.points}</td>
                                     <td className="py-2.5 px-3 text-center font-bold">{bfitData.credits}</td>
-                                    <td className="py-2.5 px-3 text-slate-600 text-[11px]">{bfitData.faculty || 'Coach Sundaram'}</td>
+                                    <td className="py-2.5 px-3 text-slate-600 text-[11px]">{bfitData.faculty || '—'}</td>
                                 </tr>
                                 <tr className="bg-slate-50/70">
                                     <td className="py-2.5 px-3 font-semibold text-slate-800">
@@ -552,7 +457,7 @@ const ReportCardGenerator = () => {
                                     </td>
                                     <td className="py-2.5 px-3 text-center font-bold">{ccaData.points}</td>
                                     <td className="py-2.5 px-3 text-center font-bold">{ccaData.credits}</td>
-                                    <td className="py-2.5 px-3 text-slate-600 text-[11px]">{ccaData.faculty || 'Arts Faculty'}</td>
+                                    <td className="py-2.5 px-3 text-slate-600 text-[11px]">{ccaData.faculty || '—'}</td>
                                 </tr>
                                 <tr className="bg-blue-50/90 font-bold text-blue-950 border-t-2 border-slate-300">
                                     <td className="py-3 px-3 font-black">
@@ -581,38 +486,11 @@ const ReportCardGenerator = () => {
                     <h4 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider border-b border-slate-200 pb-1">
                         Scholastics — Faculty Remarks &amp; Development Appraisal
                     </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                        <div>
-                            <span className="font-bold text-blue-900 block">English &amp; Humanities:</span>
-                            <p className="text-slate-700 italic">
-                                Strong analytical articulation and reading comprehension demonstrated in both written essays and oral evaluations.
-                            </p>
-                        </div>
-                        <div>
-                            <span className="font-bold text-blue-900 block">Mathematics &amp; Logic:</span>
-                            <p className="text-slate-700 italic">
-                                Demonstrates outstanding conceptual clarity, numerical problem-solving speed, and structured geometry proofs.
-                            </p>
-                        </div>
-                        <div>
-                            <span className="font-bold text-blue-900 block">Sciences &amp; Practical Lab:</span>
-                            <p className="text-slate-700 italic">
-                                Shows keen observational curiosity in visual demonstrations and methodical precision during laboratory experiments.
-                            </p>
-                        </div>
-                        <div>
-                            <span className="font-bold text-blue-900 block">Information Technology &amp; Computing:</span>
-                            <p className="text-slate-700 italic">
-                                Confident algorithm design and digital literacy during media interactions and practical coding sessions.
-                            </p>
-                        </div>
-                    </div>
-                    <div className="border-t border-slate-200 pt-2">
-                        <span className="font-bold text-purple-900 block">Holistic Mentor Appraisal:</span>
-                        <p className="text-slate-800 font-medium">
-                            An exemplary and disciplined learner who consistently exhibits leadership, empathy, and active participation across school activities.
-                        </p>
-                    </div>
+                    <p className="text-slate-500 italic pt-1">
+                        {approvedMarks.length
+                            ? 'Faculty remarks will appear here when entered with approved marks.'
+                            : 'No approved marks yet — remarks stay blank.'}
+                    </p>
                 </div>
 
                 {/* Section 3: Co-Scholastics Activities */}
@@ -626,60 +504,8 @@ const ReportCardGenerator = () => {
                             Enrichment Framework
                         </span>
                     </div>
-
-                    <div className="overflow-x-auto border border-slate-300 rounded-lg">
-                        <table className="w-full text-xs text-left divide-y divide-slate-200">
-                            <thead className="bg-slate-100 font-bold text-slate-800 uppercase text-[10px]">
-                                <tr>
-                                    <th className="py-2.5 px-3">Particulars</th>
-                                    <th className="py-2.5 px-3">Activity / Achievement Details</th>
-                                    <th className="py-2.5 px-3 text-center">Remarks / Verification</th>
-                                    <th className="py-2.5 px-3 text-center">Earned Points</th>
-                                    <th className="py-2.5 px-3 text-center">Credits</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-200 font-medium">
-                                <tr className="hover:bg-slate-50">
-                                    <td className="py-2 px-3 font-bold text-slate-900">2a. Skill Course</td>
-                                    <td className="py-2 px-3 text-slate-800">Python Programming &amp; Digital Literacy</td>
-                                    <td className="py-2 px-3 text-center font-semibold text-emerald-700">Excellent</td>
-                                    <td className="py-2 px-3 text-center font-bold text-purple-900">10</td>
-                                    <td className="py-2 px-3 text-center font-bold text-emerald-800">2</td>
-                                </tr>
-                                <tr className="hover:bg-slate-50">
-                                    <td className="py-2 px-3 font-bold text-slate-900">2b. Social Outreach</td>
-                                    <td className="py-2 px-3 text-slate-800">Campus Green Brigade &amp; Community Literacy Drive</td>
-                                    <td className="py-2 px-3 text-center font-semibold text-slate-600">20 Hours Verified</td>
-                                    <td className="py-2 px-3 text-center font-bold text-purple-900">10</td>
-                                    <td className="py-2 px-3 text-center font-bold text-emerald-800">2</td>
-                                </tr>
-                                <tr className="hover:bg-slate-50">
-                                    <td className="py-2 px-3 font-bold text-slate-900">2c. Competitions</td>
-                                    <td className="py-2 px-3 text-slate-800">Interhouse Science Exhibition &amp; Debate Forum</td>
-                                    <td className="py-2 px-3 text-center font-semibold text-amber-700">1st Place</td>
-                                    <td className="py-2 px-3 text-center font-bold text-purple-900">10</td>
-                                    <td className="py-2 px-3 text-center font-bold text-emerald-800">2</td>
-                                </tr>
-                                <tr className="hover:bg-slate-50">
-                                    <td className="py-2 px-3 font-bold text-slate-900">2d. Competitive Exams</td>
-                                    <td className="py-2 px-3 text-slate-800">National Olympiad &amp; NTSE Scholar Selection</td>
-                                    <td className="py-2 px-3 text-center font-semibold text-blue-700">Zonal Rank 14</td>
-                                    <td className="py-2 px-3 text-center font-bold text-purple-900">10</td>
-                                    <td className="py-2 px-3 text-center font-bold text-emerald-800">2</td>
-                                </tr>
-                                <tr className="bg-purple-50/90 font-bold text-purple-950 border-t-2 border-slate-300">
-                                    <td colSpan={3} className="py-2.5 px-3">
-                                        2. Co-Scholastics Total [2a + 2b + 2c + 2d]
-                                    </td>
-                                    <td className="py-2.5 px-3 text-center font-black">
-                                        40 / 40 Pts
-                                    </td>
-                                    <td className="py-2.5 px-3 text-center font-black">
-                                        8 / 8 Credits
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <div className="overflow-x-auto border border-slate-300 rounded-lg p-4 text-xs text-slate-500 italic">
+                        No co-scholastic entries on file.
                     </div>
                 </div>
 
@@ -705,6 +531,7 @@ const ReportCardGenerator = () => {
                     </div>
                 </div>
             </div>
+            ) : null}
         </section>
     )
 }

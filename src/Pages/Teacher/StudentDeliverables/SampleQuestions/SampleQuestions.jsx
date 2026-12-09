@@ -12,6 +12,8 @@ import {
     DEFAULT_ROUTE_BASE,
     filterSampleQuestions,
     getSampleQuestions,
+    hydrateSampleQuestionsFromApi,
+    SAMPLE_QUESTIONS_UPDATED_EVENT,
     SECTIONS,
     SUBJECTS,
 } from './sampleQuestionsData'
@@ -274,10 +276,33 @@ const SampleQuestionsList = ({ items, routeBase, viewMode }) => {
 const SampleQuestions = ({ routeBase = DEFAULT_ROUTE_BASE, viewMode = 'teacher' }) => {
     const location = useLocation()
     const [items, setItems] = useState(() => getSampleQuestions())
+    const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        setItems(getSampleQuestions())
+        let cancelled = false
+        setLoading(true)
+        hydrateSampleQuestionsFromApi()
+            .catch(() => false)
+            .finally(() => {
+                if (cancelled) return
+                setItems(getSampleQuestions())
+                setLoading(false)
+            })
+        const onUpdated = () => setItems(getSampleQuestions())
+        window.addEventListener(SAMPLE_QUESTIONS_UPDATED_EVENT, onUpdated)
+        return () => {
+            cancelled = true
+            window.removeEventListener(SAMPLE_QUESTIONS_UPDATED_EVENT, onUpdated)
+        }
     }, [location.key])
+
+    if (loading && items.length === 0) {
+        return (
+            <section>
+                <div className='bg-white rounded-2xl shadow-md p-8 text-sm text-[#667085]'>Loading sample questions…</div>
+            </section>
+        )
+    }
 
     if (items.length === 0) {
         return (

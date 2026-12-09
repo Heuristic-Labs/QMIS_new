@@ -102,9 +102,12 @@ export async function listSectionNamesForClassApi(className) {
 }
 
 export function mapExamFromApi(row) {
+    const id = String(row.id || row.examId || '')
     return {
-        id: String(row.id),
-        name: row.name || '',
+        id,
+        examId: String(row.examId || row.id || ''),
+        name: row.name || row.examName || '',
+        examName: row.examName || row.name || '',
         examType: row.examType || row.exam_type || '',
         examTypeName: row.examTypeName || row.exam_type_name || '',
         className: row.className || row.class_name || '',
@@ -124,6 +127,17 @@ export function mapExamFromApi(row) {
 }
 
 export function mapMarksBatchFromApi(row) {
+    const entries = Array.isArray(row.entries)
+        ? row.entries.map((entry) => ({
+              studentId: String(entry.studentId || entry.student_id || ''),
+              studentName: entry.studentName || entry.student_name || '',
+              admissionNumber: entry.admissionNumber || entry.admission_number || '',
+              marks: entry.marks ?? null,
+              absent: Boolean(entry.absent),
+              remarks: entry.remarks || '',
+          }))
+        : []
+    const entryCount = row.entryCount ?? row.entry_count ?? entries.length
     return {
         id: String(row.id),
         examId: row.examId || row.exam_id || '',
@@ -142,16 +156,8 @@ export function mapMarksBatchFromApi(row) {
         academicYear: row.academicYear || '',
         submittedAt: row.submittedAt || null,
         rejectionReason: row.rejectionReason || '',
-        entries: Array.isArray(row.entries)
-            ? row.entries.map((entry) => ({
-                  studentId: String(entry.studentId || entry.student_id || ''),
-                  studentName: entry.studentName || entry.student_name || '',
-                  admissionNumber: entry.admissionNumber || entry.admission_number || '',
-                  marks: entry.marks ?? null,
-                  absent: Boolean(entry.absent),
-                  remarks: entry.remarks || '',
-              }))
-            : [],
+        entryCount,
+        entries,
         source: 'api',
     }
 }

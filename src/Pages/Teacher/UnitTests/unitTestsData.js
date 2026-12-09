@@ -9,27 +9,7 @@ export { CLASSES, SECTIONS, SUBJECTS }
 export const ROUTE_BASE = '/teacher/unit-tests'
 export const UNIT_TESTS_UPDATED_EVENT = 'schoolerp-unit-tests-updated'
 
-export const DEFAULT_UNIT_TESTS = [
-    {
-        id: 'UT-1001',
-        entryId: 'UT-1001',
-        subject: 'Mathematics',
-        className: 'Class 10',
-        section: 'A',
-        title: 'Continuous Assessment 1 (CA-1): Quadratic Equations',
-        description: 'Comprehensive evaluation of quadratic roots, discriminants, and word problems.',
-        testDate: '2026-03-15',
-        totalMarks: '50',
-        duration: '60',
-        fileName: 'Math_Class10A_CA1.pdf',
-        fileType: 'pdf',
-        teacher: 'Anita Verma',
-        teacherId: 'TEA-1001',
-        type: 'CA',
-        marksEntered: true,
-        averageScore: 42.5,
-    },
-]
+export const DEFAULT_UNIT_TESTS = []
 
 const normalizeRecord = (raw) => {
     const id = String(raw?.id || raw?.entryId || '').trim()

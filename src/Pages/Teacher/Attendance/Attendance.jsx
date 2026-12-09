@@ -5,7 +5,6 @@ import { Calendar, ChevronLeft, ChevronRight, Download, Radio, ShieldCheck, X } 
 import { toast } from 'react-toastify'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
 import {
-    ATTENDANCE_LIST,
     ATTENDANCE_STATUSES,
     CLASSES,
     SECTIONS,
@@ -14,7 +13,8 @@ import {
 } from './attendanceData'
 
 const Attendance = () => {
-    const [records, setRecords] = useState(ATTENDANCE_LIST)
+    // Prefer LiveClassAttendance (API). Legacy screen stays blank — no demo roster.
+    const [records, setRecords] = useState([])
     const [selectedDate, setSelectedDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
     const [searchTerm, setSearchTerm] = useState('')

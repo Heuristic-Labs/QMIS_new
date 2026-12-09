@@ -11,7 +11,7 @@ const STORAGE_KEY = 'school-erp-student-allocation'
 const LEGACY_STORAGE_KEY = 'director-student-allocation'
 
 export const ALLOCATION_STATUSES = ['Pending Allocation', 'Pending Approval', 'Allocated', 'Rejected']
-const DEMO_SECTION_OPTIONS = ['A', 'B', 'C']
+const DEMO_SECTION_OPTIONS = []
 export const SECTION_OPTIONS = DEMO_SECTION_OPTIONS
 
 export const TEACHER_NAME = 'Sandy Selva'
@@ -49,13 +49,13 @@ const apiCatalogMode = () => isApiAuthEnabled() && Boolean(getAccessToken())
 export const getSectionOptions = (className = '') => {
     const catalogSections = className ? getSectionsForClass(className) : getSections()
     if (catalogSections.length > 0) return catalogSections
-    return apiCatalogMode() ? [] : DEMO_SECTION_OPTIONS
+    return []
 }
 
 export const getClassOptions = () => {
     const classes = getClasses()
     if (classes.length > 0) return classes
-    return apiCatalogMode() ? [] : ['Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']
+    return []
 }
 
 export const completeStudentAllocation = (id, className, section) => {

@@ -24,6 +24,7 @@ from app.schemas.phase0 import (
     SectionUpdate,
     SubjectCreate,
     SubjectOut,
+    SubjectUpdate,
 )
 from app.services import class_dependencies
 from app.services.audit import write_audit
@@ -801,6 +802,15 @@ def deactivate_section(
     return update_section(section_id, SectionUpdate(is_active=False), db, user)
 
 
+def _get_subject(db: Session, user: User, subject_id: UUID) -> Subject:
+    row = db.scalar(
+        select(Subject).where(Subject.id == subject_id, Subject.campus_id == user.campus_id)
+    )
+    if row is None:
+        fail(404, "subject_not_found", "Subject not found.")
+    return row
+
+
 @router.get("/subjects", response_model=list[SubjectOut])
 def list_subjects(
     db: Session = Depends(get_db),
@@ -834,3 +844,78 @@ def create_subject(
     db.commit()
     db.refresh(row)
     return row
+
+
+@router.patch("/subjects/{subject_id}", response_model=SubjectOut)
+def update_subject(
+    subject_id: UUID,
+    body: SubjectUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("masters.write")),
+) -> Subject:
+    row = _get_subject(db, user, subject_id)
+    changed: list[str] = []
+    if body.code is not None:
+        code = body.code.strip().upper()
+        if not code:
+            fail(422, "invalid_code", "Subject code cannot be empty.")
+        if code != row.code:
+            clash = db.scalar(
+                select(Subject).where(
+                    Subject.campus_id == user.campus_id,
+                    Subject.code == code,
+                    Subject.id != row.id,
+                )
+            )
+            if clash is not None:
+                fail(409, "subject_exists", "That subject code already exists on this campus.")
+            row.code = code
+            changed.append(f"code={code}")
+    if body.name is not None:
+        name = body.name.strip()
+        if not name:
+            fail(422, "invalid_name", "Subject name cannot be empty.")
+        if name != row.name:
+            row.name = name
+            changed.append(f"name={name}")
+    if not changed:
+        fail(422, "nothing_to_update", "Nothing to change. Send code and/or name.")
+    write_audit(
+        db,
+        action="SUBJECT_UPDATED",
+        entity_type="subject",
+        entity_id=str(row.id),
+        actor_id=user.id,
+        campus_id=user.campus_id,
+        details=", ".join(changed),
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        fail(409, "subject_exists", "That subject code already exists on this campus.")
+    db.refresh(row)
+    return row
+
+
+@router.delete("/subjects/{subject_id}", response_model=SubjectOut)
+def delete_subject(
+    subject_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("masters.write")),
+) -> SubjectOut:
+    """Subjects are referenced by name in timetables and exams, not by foreign key. Delete is permanent."""
+    row = _get_subject(db, user, subject_id)
+    out = SubjectOut.model_validate(row)
+    write_audit(
+        db,
+        action="SUBJECT_DELETED",
+        entity_type="subject",
+        entity_id=str(row.id),
+        actor_id=user.id,
+        campus_id=user.campus_id,
+        details=row.code,
+    )
+    db.delete(row)
+    db.commit()
+    return out

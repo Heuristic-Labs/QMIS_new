@@ -1,170 +1,9 @@
 import noProfile from '../../../assets/images/no-profile.png'
 import { getStudentById } from './studentsListData'
 
-const PARENT_BY_STUDENT = {
-    'STU-2024-1042': {
-        fatherName: 'Rajesh Sharma',
-        motherName: 'Meera Sharma',
-        fatherOccupation: 'Software Engineer',
-        motherOccupation: 'Bank Manager',
-        fatherYearlyIncome: '₹14,00,000',
-        motherYearlyIncome: '₹8,00,000',
-        siblings: '0',
-        contact: {
-            mobileNumber: '+91 98765 43210',
-            alternativeNumber: '+91 98765 43211',
-            email: 'rajesh.sharma@email.com',
-        },
-    },
-    'STU-2024-1087': {
-        fatherName: 'Suresh Nair',
-        motherName: 'Lakshmi Nair',
-        fatherOccupation: 'Business Owner',
-        motherOccupation: 'Homemaker',
-        fatherYearlyIncome: '₹10,00,000',
-        motherYearlyIncome: '—',
-        siblings: '1 (Younger brother)',
-        contact: {
-            mobileNumber: '+91 98470 12345',
-            alternativeNumber: '+91 98470 12346',
-            email: 'lakshmi.nair@email.com',
-        },
-    },
-    'STU-2024-1156': {
-        fatherName: 'Anil Verma',
-        motherName: 'Sunita Verma',
-        fatherOccupation: 'Chartered Accountant',
-        motherOccupation: 'Teacher',
-        fatherYearlyIncome: '₹12,50,000',
-        motherYearlyIncome: '₹5,50,000',
-        siblings: '1 (Elder sister)',
-        contact: {
-            mobileNumber: '+91 91234 56789',
-            alternativeNumber: '+91 91234 56780',
-            email: 'anil.verma@email.com',
-        },
-    },
-    'STU-2024-1203': {
-        fatherName: 'Venkatesh Reddy',
-        motherName: 'Latha Reddy',
-        fatherOccupation: 'Doctor',
-        motherOccupation: 'Pharmacist',
-        fatherYearlyIncome: '₹18,00,000',
-        motherYearlyIncome: '₹7,00,000',
-        siblings: '0',
-        contact: {
-            mobileNumber: '+91 99887 65432',
-            alternativeNumber: '+91 99887 65433',
-            email: 'venkatesh.reddy@email.com',
-        },
-    },
-    'STU-2024-1318': {
-        fatherName: 'Suresh Menon',
-        motherName: 'Deepa Menon',
-        fatherOccupation: 'Government Officer',
-        motherOccupation: 'Nurse',
-        fatherYearlyIncome: '₹9,00,000',
-        motherYearlyIncome: '₹4,50,000',
-        siblings: '2 (Younger twins)',
-        contact: {
-            mobileNumber: '+91 97654 32109',
-            alternativeNumber: '+91 97654 32108',
-            email: 'suresh.menon@email.com',
-        },
-    },
-    'STU-2024-1425': {
-        fatherName: 'Krishnan Nair',
-        motherName: 'Meera Krishnan',
-        fatherOccupation: 'Architect',
-        motherOccupation: 'Interior Designer',
-        fatherYearlyIncome: '₹11,00,000',
-        motherYearlyIncome: '₹6,00,000',
-        siblings: '1 (Younger brother)',
-        contact: {
-            mobileNumber: '+91 96543 21098',
-            alternativeNumber: '+91 96543 21099',
-            email: 'meera.krishnan@email.com',
-        },
-    },
-}
-
-const PROFILE_EXTRAS = {
-    'STU-2024-1042': {
-        middleName: 'Kumar',
-        religion: 'Hindu',
-        caste: 'General',
-        bloodGroup: 'B+',
-        height: '165 cm',
-        weight: '52 kg',
-        medicalHistory: 'No known allergies. Mild asthma (controlled).',
-        previousSchool: 'Delhi Public School, Kochi',
-        routeList: 'Route 3 – Kochi Central',
-        busStop: 'MG Road Junction',
-    },
-    'STU-2024-1087': {
-        middleName: '',
-        religion: 'Hindu',
-        caste: 'General',
-        bloodGroup: 'O+',
-        height: '158 cm',
-        weight: '48 kg',
-        medicalHistory: 'No known medical conditions.',
-        previousSchool: 'Bhavans Vidya Mandir, Thrissur',
-        routeList: 'Route 5 – Thrissur North',
-        busStop: 'Swaraj Round',
-    },
-    'STU-2024-1156': {
-        middleName: '',
-        religion: 'Hindu',
-        caste: 'OBC',
-        bloodGroup: 'A+',
-        height: '170 cm',
-        weight: '55 kg',
-        medicalHistory: 'Wears corrective lenses.',
-        previousSchool: 'DAV Public School, Chennai',
-        routeList: 'Route 12 – Chennai South',
-        busStop: 'Adyar Signal',
-    },
-    'STU-2024-1203': {
-        middleName: '',
-        religion: 'Hindu',
-        caste: 'General',
-        bloodGroup: 'AB+',
-        height: '162 cm',
-        weight: '50 kg',
-        medicalHistory: 'No known medical conditions.',
-        previousSchool: 'Narayana School, Hyderabad',
-        routeList: 'Route 8 – Hyderabad West',
-        busStop: 'Banjara Hills',
-    },
-    'STU-2024-1318': {
-        middleName: '',
-        religion: 'Hindu',
-        caste: 'General',
-        bloodGroup: 'B-',
-        height: '168 cm',
-        weight: '54 kg',
-        medicalHistory: 'Seasonal allergies.',
-        previousSchool: 'Kendriya Vidyalaya, Kozhikode',
-        routeList: 'Route 2 – Kozhikode Beach',
-        busStop: 'Beach Road',
-    },
-    'STU-2024-1425': {
-        middleName: '',
-        religion: 'Hindu',
-        caste: 'General',
-        bloodGroup: 'O-',
-        height: '160 cm',
-        weight: '49 kg',
-        medicalHistory: 'No known medical conditions.',
-        previousSchool: 'St. Thomas School, Thiruvananthapuram',
-        routeList: 'Route 1 – Trivandrum City',
-        busStop: 'Palayam',
-    },
-}
-
 const splitName = (fullName) => {
-    const parts = fullName.trim().split(/\s+/)
+    const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean)
+    if (parts.length === 0) return { firstName: '', middleName: '', lastName: '' }
     if (parts.length === 1) return { firstName: parts[0], middleName: '', lastName: '' }
     if (parts.length === 2) return { firstName: parts[0], middleName: '', lastName: parts[1] }
     return {
@@ -174,15 +13,8 @@ const splitName = (fullName) => {
     }
 }
 
-export const ATTENDANCE_RECORDS = [
-    { date: '03-03-2026', day: 'Monday', checkIn: '07:35 AM', checkOut: '02:15 PM', status: 'Present', remarks: 'Present for all Class 10-A periods' },
-    { date: '04-03-2026', day: 'Tuesday', checkIn: '07:40 AM', checkOut: '02:20 PM', status: 'Present', remarks: 'Attended science lab and mathematics class' },
-    { date: '05-03-2026', day: 'Wednesday', checkIn: '—', checkOut: '—', status: 'Leave', remarks: 'Sick leave — fever, parent informed' },
-    { date: '06-03-2026', day: 'Thursday', checkIn: '08:05 AM', checkOut: '02:15 PM', status: 'Present', remarks: 'Late arrival due to bus delay' },
-    { date: '07-03-2026', day: 'Friday', checkIn: '07:38 AM', checkOut: '12:00 PM', status: 'Half Day', remarks: 'Left early for dental appointment' },
-    { date: '10-03-2026', day: 'Monday', checkIn: '07:32 AM', checkOut: '02:30 PM', status: 'Present', remarks: 'Participated in inter-house sports practice' },
-    { date: '11-03-2026', day: 'Tuesday', checkIn: '—', checkOut: '—', status: 'Absent', remarks: 'Absent — family function, no prior notice' },
-]
+/** Attendance rows come from `/attendance` calendar API on the view page — never invent punches here. */
+export const ATTENDANCE_RECORDS = []
 
 export const attendanceBadgeColor = {
     Present: 'bg-[#4CAF5033] text-[#4CAF50]',
@@ -191,14 +23,13 @@ export const attendanceBadgeColor = {
     'Half Day': 'bg-[#2196F333] text-[#2196F3]',
 }
 
+/** Map enrolled student + admission snapshot only — no demo parent/medical overlays. */
 export const getStudentFullProfileById = (id) => {
     const student = getStudentById(id)
     if (!student) return null
 
     const snap = student.admissionSnapshot || {}
     const nameParts = splitName(student.name)
-    const extras = PROFILE_EXTRAS[id] ?? {}
-    const parentInfo = PARENT_BY_STUDENT[id] ?? {}
     const streetAddress =
         snap.address ||
         [student.city, student.state, student.country].filter((part) => part && part !== '—').join(', ') ||
@@ -208,9 +39,9 @@ export const getStudentFullProfileById = (id) => {
         profileImage: student.profile || noProfile,
         admissionNumber: student.admissionNumber,
         firstName: snap.firstName || nameParts.firstName,
-        middleName: snap.middleName || extras.middleName || nameParts.middleName,
+        middleName: snap.middleName || nameParts.middleName,
         lastName: snap.lastName || nameParts.lastName,
-        admissionDate: snap.admissionDate || extras.admissionDate || '—',
+        admissionDate: snap.admissionDate || '—',
         class: student.className || snap.className || '—',
         classSection: student.section
             ? `Section ${student.section}`
@@ -223,14 +54,14 @@ export const getStudentFullProfileById = (id) => {
         studentId: student.id,
         rollNumber: student.rollNumber && student.rollNumber !== '—' ? student.rollNumber : '—',
         gender: student.gender || snap.gender || '—',
-        religion: snap.religion || extras.religion || '—',
-        caste: snap.caste || extras.caste || '—',
+        religion: snap.religion || '—',
+        caste: snap.caste || '—',
         dateOfBirth: student.dateOfBirth || snap.dateOfBirth || '—',
-        bloodGroup: snap.bloodGroup || extras.bloodGroup || '—',
-        height: snap.height || extras.height || '—',
-        weight: snap.weight || extras.weight || '—',
-        medicalHistory: snap.medicalHistory || extras.medicalHistory || '—',
-        previousSchool: snap.previousSchool || extras.previousSchool || '—',
+        bloodGroup: snap.bloodGroup || '—',
+        height: snap.height || '—',
+        weight: snap.weight || '—',
+        medicalHistory: snap.medicalHistory || '—',
+        previousSchool: snap.previousSchool || '—',
         address: {
             address: streetAddress,
             country: student.country || snap.country || '—',
@@ -240,21 +71,21 @@ export const getStudentFullProfileById = (id) => {
         },
         contact: {
             mobileNumber: student.mobileNumber || snap.mobileNumber || '—',
-            alternativeNumber: snap.altMobileNumber || parentInfo.contact?.alternativeNumber || '—',
+            alternativeNumber: snap.altMobileNumber || '—',
             email: student.email || snap.email || '—',
         },
         transport: {
-            routeList: snap.route || extras.routeList || '—',
-            busStop: snap.busStop || extras.busStop || '—',
+            routeList: snap.route || '—',
+            busStop: snap.busStop || '—',
         },
         parent: {
-            fatherName: snap.fatherName || student.parentName || parentInfo.fatherName || '—',
-            motherName: snap.motherName || student.motherName || parentInfo.motherName || '—',
-            fatherOccupation: snap.fatherOccupation || student.parentOccupation || parentInfo.fatherOccupation || '—',
-            motherOccupation: snap.motherOccupation || parentInfo.motherOccupation || '—',
-            fatherYearlyIncome: snap.fatherIncome || parentInfo.fatherYearlyIncome || '—',
-            motherYearlyIncome: snap.motherIncome || parentInfo.motherYearlyIncome || '—',
-            siblings: snap.siblings || parentInfo.siblings || '—',
+            fatherName: snap.fatherName || student.parentName || '—',
+            motherName: snap.motherName || student.motherName || '—',
+            fatherOccupation: snap.fatherOccupation || student.parentOccupation || '—',
+            motherOccupation: snap.motherOccupation || '—',
+            fatherYearlyIncome: snap.fatherIncome || '—',
+            motherYearlyIncome: snap.motherIncome || '—',
+            siblings: snap.siblings || '—',
             address: {
                 address: snap.parentAddress || streetAddress,
                 country: snap.parentCountry || student.country || '—',
@@ -263,16 +94,9 @@ export const getStudentFullProfileById = (id) => {
                 zipCode: snap.parentZipCode || '—',
             },
             contact: {
-                mobileNumber:
-                    snap.parentMobileNumber ||
-                    student.parentContact ||
-                    parentInfo.contact?.mobileNumber ||
-                    '—',
-                alternativeNumber:
-                    snap.parentAltMobileNumber ||
-                    parentInfo.contact?.alternativeNumber ||
-                    '—',
-                email: snap.parentEmail || student.parentEmail || parentInfo.contact?.email || '—',
+                mobileNumber: snap.parentMobileNumber || student.parentContact || '—',
+                alternativeNumber: snap.parentAltMobileNumber || '—',
+                email: snap.parentEmail || student.parentEmail || '—',
             },
         },
     }

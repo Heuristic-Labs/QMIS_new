@@ -55,39 +55,39 @@ export const ALL_SECTIONS_LABEL = 'All sections'
 export const EXAM_STATUSES = ['Draft', 'Published']
 export const APPROVAL_STATUSES = ['Pending', 'Approved', 'Denied']
 
-const DEMO_GRADES = ['Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']
-const DEMO_SECTIONS = ['A', 'B', 'C']
+const DEMO_GRADES = []
+const DEMO_SECTIONS = []
 const apiCatalogMode = () => isApiAuthEnabled() && Boolean(getAccessToken())
 
 export const getGradeOptions = () => {
     const fromCatalog = getClasses()
     if (fromCatalog.length) return fromCatalog
-    return apiCatalogMode() ? [] : DEMO_GRADES
+    return []
 }
 
 export const getSectionOptions = (className = '') => {
     const fromCatalog = className ? getSectionsForClass(className) : getSections()
     if (fromCatalog.length) return fromCatalog
-    return apiCatalogMode() ? [] : DEMO_SECTIONS
+    return []
 }
 
 export const GRADES = liveArray(getGradeOptions)
 export const SECTIONS = liveArray(() => getSectionOptions())
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-const DEMO_SUBJECTS = ['Tamil', 'English', 'Science', 'Social', 'EVS', 'Hindi', 'French', 'Maths', 'GK']
-const DEMO_TEACHERS = ['Mr. Ravi Kumar', 'Ms. Anitha Verma', 'Dr. Suresh Menon', 'Mr. Karthik Selvan', 'Mrs. Priya Nair']
+const DEMO_SUBJECTS = []
+const DEMO_TEACHERS = []
 
 export const getSubjectOptions = () => {
     const fromCatalog = getSubjects()
     if (fromCatalog.length) return fromCatalog
-    return apiCatalogMode() ? [] : DEMO_SUBJECTS
+    return []
 }
 
 export const getTeacherOptions = () => {
     const fromRoster = getTeacherNames()
     if (fromRoster.length) return fromRoster
-    return apiCatalogMode() ? [] : DEMO_TEACHERS
+    return []
 }
 
 // Subjects and teachers come from the school's own subject masters and HR directory once signed in.
@@ -127,26 +127,16 @@ export const defaultExamTimetableForm = () => ({
     timelines: [createTimelineRow()],
 })
 
-const DEFAULT_EXAM_TIMETABLES = [
-    {
-        id: 'EXM001',
-        examName: 'Mid Term Examination',
-        className: 'Grade 9',
-        section: 'A',
-        teacherName: 'Mr. Ravi Kumar',
-        status: 'Published',
-        startDate: '15-09-2025',
-        endDate: '20-09-2025',
-        createdDate: '01-09-2025',
-        approvalStatus: 'Pending',
-        timelines: [
-            { id: 'TL-1', day: 'Monday', subject: 'Tamil', examDate: '02/05/2026', startTime: '10:30', endTime: '12:30' },
-            { id: 'TL-2', day: 'Monday', subject: 'English', examDate: '02/05/2026', startTime: '14:30', endTime: '16:30' },
-            { id: 'TL-3', day: 'Tuesday', subject: 'Science', examDate: '03/05/2026', startTime: '10:30', endTime: '12:30' },
-            { id: 'TL-4', day: 'Wednesday', subject: 'Maths', examDate: '04/05/2026', startTime: '14:30', endTime: '16:30' },
-        ],
-    },
-]
+let apiMemoryExams = null
+
+const purgeExamBrowserCopies = () => {
+    try {
+        localStorage.removeItem(STORAGE_KEY)
+        sessionStorage.removeItem(STORAGE_KEY)
+    } catch {
+        /* ignore */
+    }
+}
 
 export const mapExamApiToTimetableRecord = (exam) => {
     const statusRaw = String(exam.status || '').toLowerCase()
@@ -206,13 +196,18 @@ const toIsoDate = (value) => {
     return text.slice(0, 10)
 }
 
-/** Replace the browser copy with the campus exam schedules. */
+/** Replace in-memory campus exam schedules from the API. Empty when the DB has none. */
 export async function hydrateExamTimetablesFromApi() {
-    if (!canUseExamsApi()) return getExamTimetables()
+    if (!canUseExamsApi()) {
+        apiMemoryExams = []
+        purgeExamBrowserCopies()
+        return []
+    }
     const rows = await listExamsApi()
     const mapped = (Array.isArray(rows) ? rows : []).map(mapExamApiToTimetableRecord)
-    saveExamTimetables(mapped)
-    return mapped
+    apiMemoryExams = mapped
+    purgeExamBrowserCopies()
+    return mapped.map((row) => ({ ...row }))
 }
 
 /** Create the exam on the server and submit it for Director approval. */
@@ -242,25 +237,16 @@ export async function createCampusExamTimetable(form) {
 }
 
 export const getExamTimetables = () => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            const stored = localStorage.getItem(STORAGE_KEY)
-            if (stored) return JSON.parse(stored)
-        }
-    } catch {
-        /* ignore */
+    if (Array.isArray(apiMemoryExams)) {
+        return apiMemoryExams.map((row) => ({ ...row }))
     }
-    return [...DEFAULT_EXAM_TIMETABLES]
+    // Fail-closed: never seed demo exam rows. Hydrate from API before list screens render.
+    return []
 }
 
 export const saveExamTimetables = (records) => {
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(records))
-        }
-    } catch {
-        /* ignore */
-    }
+    apiMemoryExams = Array.isArray(records) ? records.map((row) => ({ ...row })) : []
+    purgeExamBrowserCopies()
 }
 
 export const getExamTimetableById = (id) =>

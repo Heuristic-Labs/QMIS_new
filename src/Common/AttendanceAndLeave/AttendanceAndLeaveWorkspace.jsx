@@ -116,18 +116,29 @@ export default function AttendanceAndLeaveWorkspace({ defaultTab = 'overview', r
     const activeRole = (roleOverride || authRole || 'teacher').trim().toLowerCase()
     const roleLabel = getProfileLabel(activeRole)
 
-    // Current employee profile
+    // Current employee profile — HR API / session only; never invent a campus roster offline.
     const currentEmployee = useMemo(() => {
         const cleanActive = activeRole.replace(/[-_\s]/g, '')
-        return (
-            ENTERPRISE_EMPLOYEES.find(
-                (e) => (authEmail && e.email.toLowerCase() === authEmail.toLowerCase()) ||
-                       e.roleKey.toLowerCase().replace(/[-_\s]/g, '') === cleanActive
-            ) || ENTERPRISE_EMPLOYEES[0]
+        const fromDirectory = ENTERPRISE_EMPLOYEES.find(
+            (e) =>
+                (authEmail && e.email?.toLowerCase() === authEmail.toLowerCase()) ||
+                e.roleKey?.toLowerCase().replace(/[-_\s]/g, '') === cleanActive,
         )
-    }, [authEmail, activeRole])
+        if (fromDirectory) return fromDirectory
+        if (ENTERPRISE_EMPLOYEES[0]) return ENTERPRISE_EMPLOYEES[0]
+        return {
+            id: authEmail || `session-${activeRole}`,
+            name: authName || roleLabel,
+            email: authEmail || '',
+            roleKey: activeRole,
+            roleLabel,
+            department: '—',
+            designation: roleLabel,
+            category: 'Academic',
+        }
+    }, [authEmail, authName, activeRole, roleLabel])
 
-    const currentUserId = currentEmployee?.id || 'EMP-TCH-006'
+    const currentUserId = currentEmployee?.id || authEmail || `session-${activeRole}`
     const currentUserName = authName || currentEmployee?.name || roleLabel
 
     // Permission flags
@@ -840,7 +851,10 @@ function OverviewSection({
 // MY ATTENDANCE VIEW (Employee Monthly Records)
 // -------------------------------------------------------------
 function MyAttendanceView({ currentEmployee, attendanceRecords, onRequestRegularization }) {
-    const myRecords = attendanceRecords.filter((r) => r.employeeId === currentEmployee.id)
+    const employeeId = currentEmployee?.id
+    const myRecords = employeeId
+        ? attendanceRecords.filter((r) => r.employeeId === employeeId)
+        : []
 
     return (
         <div className="space-y-4 text-xs">
@@ -1761,9 +1775,9 @@ function LeavePoliciesSection({ hrPolicies, onEditPolicyCategory, onRunCarryForw
 // APPLY LEAVE & PERMISSION MODAL (Statutory Leave & Short Absence)
 // -------------------------------------------------------------
 function ApplyLeaveModal({ currentEmployee, employeeBalance, isHR, apiMode = false, onClose, onSuccess }) {
-    const [selectedEmpId, setSelectedEmpId] = useState(currentEmployee.id)
-    const emp = ENTERPRISE_EMPLOYEES.find(e => e.id === selectedEmpId) || currentEmployee
-    const balance = calculateEmployeeLeaveBalance(emp.id)
+    const [selectedEmpId, setSelectedEmpId] = useState(currentEmployee?.id || '')
+    const emp = ENTERPRISE_EMPLOYEES.find((e) => e.id === selectedEmpId) || currentEmployee || null
+    const balance = (emp?.id ? calculateEmployeeLeaveBalance(emp.id) : null) || employeeBalance
 
     // Request Type: 'LEAVE' | 'PERMISSION'
     const [requestType, setRequestType] = useState('LEAVE')
@@ -1907,6 +1921,22 @@ function ApplyLeaveModal({ currentEmployee, employeeBalance, isHR, apiMode = fal
             setErrorMsg(err.message || 'Failed to submit leave request.')
             setIsSubmitting(false)
         }
+    }
+
+    if (!emp?.id) {
+        return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-3">
+                    <h3 className="text-sm font-bold text-slate-900">Cannot apply leave</h3>
+                    <p className="text-xs text-slate-600">
+                        Your login is not linked to an HR employee record yet. Leave stays empty until HR links this account.
+                    </p>
+                    <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+                        Close
+                    </button>
+                </div>
+            </div>
+        )
     }
 
     return (

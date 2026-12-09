@@ -23,7 +23,13 @@ import { canUseExamsApi } from '../../services/examsApi'
 const MarkEntryApprovalTierView = (props) => (
     canUseExamsApi()
         ? <ServerMarksWorkspace mode='approve' role={props.role} />
-        : <MarkEntryApprovalTierDemo {...props} />
+        : (
+            <IntegrationNotice
+                state='failed'
+                title='Marks approval needs the live exams API'
+                description='Sign in with API mode enabled. An empty inbox means no batches are waiting — not sample data.'
+            />
+        )
 )
 
 const MarkEntryApprovalTierDemo = ({

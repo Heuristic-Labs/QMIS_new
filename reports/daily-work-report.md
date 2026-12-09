@@ -8,6 +8,29 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 9 December 2026 — Academic demo purge (API-only / blank if empty)
+
+- Removed inventing academic rows: report-card SAMPLE students/default marks, parent child profiles, student portal fake identity, exam/attendance/history static lists, leave seed requests, enterprise employee demo directory, class-attendance localStorage injector.
+- Catalog fallbacks (grades/sections/subjects/teachers) always `[]` when masters empty — no offline DEMO_* options.
+- Class attendance routes already use `LiveClassAttendance` → `/attendance`; my-attendance uses HR `/attendance/mine` / leave API; offline shows blank, not demo punches.
+- Teacher/Coordinator/Principal `myAttendanceData` and Common `MyAttendancePage` fail-closed to `[]`.
+- Student full-profile overlays (`PARENT_BY_STUDENT` / `PROFILE_EXTRAS` / fake attendance logs) removed — profile is admission snapshot + enrolled student only.
+- Mark-entry seed sessions and Coordinator class-routine demo schedules emptied; Unit Tests no longer hard-codes a demo teacher name.
+
+---
+
+## 9 December 2026 — Academic modules gap fix (first pass)
+
+- Online Class (Teacher/Coordinator): controlled form + awaited PUT save; list hydrates `/academics/online-classes` (no empty/demo seed); Coordinator reuses Teacher pages.
+- Class timetable edit routes (`/principal/edit-class-timetable/:id`, coordinator twin) now open Create/Edit form with load + `updateClassTimetable` (was list-only).
+- Substitute Duty mounted for Principal / Director / Admin (+ sidebar links); uses `/substitute-duties`.
+- Marks approval cards: `mapMarksBatchFromApi` keeps `entryCount`; exam mapper exposes `examId` / `examName`.
+- Student/Parent exam results load `/results/students/{id}` (no local demo marks); portal Online/Extra class lists hydrate live collections filtered by placed class/section.
+- Await-on-save for student SOM ratings and unit-test create; Admin teacher allocation is view-only with Principal-owned write notice.
+- Backend audits: `CLASS_TIMETABLE_CREATED`, `TEACHER_ALLOCATION_CREATED` / `UPDATED`.
+
+---
+
 ## 9 December 2026 — Audit API-only (start; biometric paused)
 
 - Biometric ADMS held temporary; switched to Audit gaps.

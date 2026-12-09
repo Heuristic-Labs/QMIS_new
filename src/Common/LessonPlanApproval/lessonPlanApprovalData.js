@@ -87,55 +87,26 @@ export const markAsDoneBarColor = {
 
 let _memoryPlans = null
 
-const DEFAULT_LESSON_PLANS = [
-    {
-        id: 'LP-001',
-        subject: 'Mathematics',
-        submitterName: 'Mr. Anil Kumar',
-        submitterRole: 'Teacher',
-        className: 'Grade 10',
-        section: 'A',
-        title: 'Quadratic Equations & Complex Roots',
-        description: 'Comprehensive study of quadratic expressions, factoring, and the quadratic formula.',
-        approvalStatus: 'Pending',
-        trackStatus: 'On Track',
-        academicYear: '2026-27',
-        month: 'September',
-        weekNo: '1',
-        submittedAt: '01-09-2026 10:00 AM',
-        planningRows: [
-            { day: 'Day 1', mainConcepts: 'Standard Form of Quadratic Equation', teachingMethod: 'Lecture & Board work', evaluationMethod: 'Classwork quiz' },
-            { day: 'Day 2', mainConcepts: 'Factorisation method', teachingMethod: 'Interactive solving', evaluationMethod: 'Homework sheet' }
-        ],
-        approvalHistory: []
-    }
-]
+const DEFAULT_LESSON_PLANS = []
 
 export const getLessonPlans = () => {
+    if (_memoryPlans && Array.isArray(_memoryPlans)) {
+        return _memoryPlans
+    }
+    // Fail-closed: never seed DEFAULT_LESSON_PLANS (LP-001 demo rows).
     try {
-        const stored = localStorage.getItem(STORAGE_KEY)
-        if (stored) return JSON.parse(stored)
+        localStorage.removeItem(STORAGE_KEY)
     } catch {
         /* ignore */
     }
-    if (_memoryPlans && Array.isArray(_memoryPlans) && _memoryPlans.length > 0) {
-        return _memoryPlans
-    }
-    // When signed into the API, do not seed demo LP-001 rows.
-    if (canUseLessonPlansApi()) {
-        _memoryPlans = []
-        return _memoryPlans
-    }
-    _memoryPlans = DEFAULT_LESSON_PLANS.map((p) => ({ ...p }))
+    _memoryPlans = []
     return _memoryPlans
 }
 
 export const saveLessonPlans = (plans) => {
-    _memoryPlans = plans
+    _memoryPlans = Array.isArray(plans) ? plans : []
     try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(plans))
-        }
+        localStorage.removeItem(STORAGE_KEY)
     } catch {
         /* ignore */
     }

@@ -1,4 +1,6 @@
 import { CLASSES, SECTIONS, SUBJECTS } from '../AssignedClass/assignedClassData'
+import { canUseExamsApi, listExamsApi } from '../../../services/examsApi'
+import { mapExamApiToTimetableRecord } from '../../Principal/ExaminationTimetable/examinationTimetableData'
 
 export const APPROVAL_STATUSES = ['Approved', 'Pending', 'Rejected']
 
@@ -9,8 +11,6 @@ export const approvalBadgeColor = {
     Pending: 'bg-[#FF980033] text-[#FF9800]',
     Rejected: 'bg-[#FF000033] text-[#FF0000]',
 }
-
-const STORAGE_KEY = 'teacher-exam-schedules'
 
 const SUBJECT_COLOR_PALETTE = [
     'bg-emerald-50 text-emerald-700',
@@ -25,6 +25,8 @@ const SUBJECT_COLOR_PALETTE = [
     'bg-indigo-50 text-indigo-700',
 ]
 
+let apiMemory = null
+
 export const formatDate = (date) => {
     if (!date) return ''
     const d = date instanceof Date ? date : new Date(date)
@@ -37,8 +39,9 @@ export const formatDate = (date) => {
 
 const formatDisplayDate = (dateStr) => {
     if (!dateStr) return ''
-    const parts = dateStr.split('-')
+    const parts = String(dateStr).split(/[-/]/)
     if (parts.length !== 3) return dateStr
+    if (parts[0].length === 4) return `${parts[2]}/${parts[1]}/${parts[0]}`
     return `${parts[0]}/${parts[1]}/${parts[2]}`
 }
 
@@ -91,179 +94,60 @@ export const buildTimetableFromSubjects = (subjects = []) => {
     return { days, timeSlots, schedule, subjectColors }
 }
 
-const withTimetable = (record) => ({
-    ...record,
-    timetable: buildTimetableFromSubjects(record.subjects ?? []),
-})
+const withTimetable = (record) => {
+    const subjects = Array.isArray(record.subjects)
+        ? record.subjects
+        : (Array.isArray(record.timelines) ? record.timelines : []).map((row) => ({
+            subject: row.subject,
+            examDate: row.examDate,
+            startTime: row.startTime,
+            endTime: row.endTime,
+            day: row.day,
+            duration: row.duration || '',
+        }))
+    return {
+        ...record,
+        examId: record.examId || record.id,
+        subjects,
+        timetable: buildTimetableFromSubjects(subjects),
+    }
+}
 
-const DEFAULT_EXAM_SCHEDULE_LIST = [
-    {
-        id: 'EXM-1001',
-        examId: 'EXM-1001',
-        examName: 'Mid Term Examination',
-        className: '10',
-        section: 'A',
-        classLabel: '10 - A',
-        startDate: '15-09-2025',
-        endDate: '20-09-2025',
-        teacherName: 'Mr. Anil Kumar',
-        submittedDate: '01-09-2025',
-        approvalStatus: 'Pending',
-        subjects: [
-            { subject: 'Mathematics', examDate: '15-09-2025', startTime: '10:30 AM', endTime: '12:30 PM', day: 'Monday', duration: '2 Hours' },
-            { subject: 'Physics', examDate: '16-09-2025', startTime: '10:30 AM', endTime: '12:30 PM', day: 'Tuesday', duration: '2 Hours' },
-            { subject: 'English', examDate: '17-09-2025', startTime: '02:30 PM', endTime: '04:30 PM', day: 'Wednesday', duration: '2 Hours' },
-            { subject: 'Chemistry', examDate: '18-09-2025', startTime: '10:30 AM', endTime: '12:30 PM', day: 'Thursday', duration: '2 Hours' },
-        ],
-    },
-    {
-        id: 'EXM-1002',
-        examId: 'EXM-1002',
-        examName: 'Unit Test — Term 1',
-        className: '10',
-        section: 'A',
-        classLabel: '10 - A',
-        startDate: '05-08-2025',
-        endDate: '08-08-2025',
-        teacherName: 'Mr. Anil Kumar',
-        submittedDate: '28-07-2025',
-        approvalStatus: 'Approved',
-        subjects: [
-            { subject: 'Mathematics', examDate: '05-08-2025', startTime: '09:00 AM', endTime: '11:00 AM', day: 'Monday', duration: '2 Hours' },
-            { subject: 'Computer Science', examDate: '06-08-2025', startTime: '09:00 AM', endTime: '11:00 AM', day: 'Tuesday', duration: '2 Hours' },
-        ],
-    },
-    {
-        id: 'EXM-1003',
-        examId: 'EXM-1003',
-        examName: 'Annual Examination',
-        className: '9',
-        section: 'B',
-        classLabel: '9 - B',
-        startDate: '10-03-2026',
-        endDate: '18-03-2026',
-        teacherName: 'Mrs. Priya Menon',
-        submittedDate: '20-02-2026',
-        approvalStatus: 'Approved',
-        subjects: [
-            { subject: 'English', examDate: '10-03-2026', startTime: '10:30 AM', endTime: '01:00 PM', day: 'Monday', duration: '2.5 Hours' },
-            { subject: 'Physics', examDate: '12-03-2026', startTime: '10:30 AM', endTime: '01:00 PM', day: 'Wednesday', duration: '2.5 Hours' },
-            { subject: 'Chemistry', examDate: '14-03-2026', startTime: '02:00 PM', endTime: '04:30 PM', day: 'Friday', duration: '2.5 Hours' },
-        ],
-    },
-    {
-        id: 'EXM-1004',
-        examId: 'EXM-1004',
-        examName: 'Pre-Board Examination',
-        className: '10',
-        section: 'A',
-        classLabel: '10 - A',
-        startDate: '12-01-2026',
-        endDate: '16-01-2026',
-        teacherName: 'Mr. Anil Kumar',
-        submittedDate: '02-01-2026',
-        approvalStatus: 'Rejected',
-        subjects: [
-            { subject: 'Mathematics', examDate: '12-01-2026', startTime: '10:30 AM', endTime: '01:30 PM', day: 'Monday', duration: '3 Hours' },
-            { subject: 'Physics', examDate: '14-01-2026', startTime: '10:30 AM', endTime: '01:30 PM', day: 'Wednesday', duration: '3 Hours' },
-        ],
-    },
-    {
-        id: 'EXM-1005',
-        examId: 'EXM-1005',
-        examName: 'Monthly Assessment — August',
-        className: '8',
-        section: 'C',
-        classLabel: '8 - C',
-        startDate: '22-08-2025',
-        endDate: '23-08-2025',
-        teacherName: 'Mr. Ravi Shankar',
-        submittedDate: '15-08-2025',
-        approvalStatus: 'Pending',
-        subjects: [
-            { subject: 'English', examDate: '22-08-2025', startTime: '09:30 AM', endTime: '11:30 AM', day: 'Friday', duration: '2 Hours' },
-            { subject: 'Mathematics', examDate: '23-08-2025', startTime: '09:30 AM', endTime: '11:30 AM', day: 'Saturday', duration: '2 Hours' },
-        ],
-    },
-    {
-        id: 'EXM-1006',
-        examId: 'EXM-1006',
-        examName: 'Practical Examination',
-        className: '10',
-        section: 'A',
-        classLabel: '10 - A',
-        startDate: '25-09-2025',
-        endDate: '27-09-2025',
-        teacherName: 'Mr. Anil Kumar',
-        submittedDate: '10-09-2025',
-        approvalStatus: 'Approved',
-        subjects: [
-            { subject: 'Physics', examDate: '25-09-2025', startTime: '09:00 AM', endTime: '12:00 PM', day: 'Thursday', duration: '3 Hours' },
-            { subject: 'Chemistry', examDate: '26-09-2025', startTime: '09:00 AM', endTime: '12:00 PM', day: 'Friday', duration: '3 Hours' },
-            { subject: 'Computer Science', examDate: '27-09-2025', startTime: '09:00 AM', endTime: '12:00 PM', day: 'Saturday', duration: '3 Hours' },
-        ],
-    },
-].map(withTimetable)
+const mapApiRow = (exam) => {
+    const mapped = mapExamApiToTimetableRecord(exam)
+    return withTimetable({
+        ...mapped,
+        examId: mapped.id,
+        classLabel: mapped.classSection || mapped.className,
+        subjects: mapped.timelines,
+    })
+}
+
+export const hydrateExamSchedulesFromApi = async () => {
+    if (!canUseExamsApi()) {
+        apiMemory = []
+        return []
+    }
+    const rows = await listExamsApi()
+    apiMemory = (Array.isArray(rows) ? rows : []).map(mapApiRow)
+    return apiMemory.map((row) => ({ ...row }))
+}
 
 export const saveExamSchedules = (schedules) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(schedules))
+    apiMemory = Array.isArray(schedules) ? schedules.map((row) => withTimetable(row)) : []
 }
 
+/** Campus exams only. Empty until hydrate; never seeds demo rows. */
 export const getExamSchedules = () => {
-    try {
-        const stored = localStorage.getItem(STORAGE_KEY)
-        if (stored) {
-            const parsed = JSON.parse(stored)
-            return parsed.map((item) =>
-                item.timetable ? item : withTimetable(item),
-            )
-        }
-    } catch {
-        /* ignore */
-    }
-    const seeded = DEFAULT_EXAM_SCHEDULE_LIST
-    saveExamSchedules(seeded)
-    return seeded
+    if (!Array.isArray(apiMemory)) return []
+    return apiMemory.map((item) => (item.timetable ? { ...item } : withTimetable(item)))
 }
 
-export const addExamSchedule = (payload = {}) => {
-    const list = getExamSchedules()
-    const maxId = list.reduce((max, item) => {
-        const num = parseInt(String(item.examId).replace('EXM-', ''), 10)
-        return Number.isNaN(num) ? max : Math.max(max, num)
-    }, 1000)
-    const id = `EXM-${maxId + 1}`
-
-    const subjects = (payload.subjects || []).map(({ subject, examDate, startTime, endTime, day, duration }) => ({
-        subject: subject || '',
-        examDate: examDate || '',
-        startTime: startTime || '',
-        endTime: endTime || '',
-        day: day || '',
-        duration: duration || '',
-    }))
-
-    const record = withTimetable({
-        id,
-        examId: id,
-        examName: payload.examName || 'Assessment',
-        className: payload.className || '',
-        section: payload.section || '',
-        classLabel: `${payload.className || ''} - ${payload.section || ''}`,
-        startDate: payload.examDate || payload.startDate || '',
-        endDate: payload.endDate || '',
-        teacherName: payload.teacherName || '',
-        submittedDate: formatDate(new Date()),
-        approvalStatus: 'Pending',
-        subjects,
-    })
-
-    const next = [...list, record]
-    saveExamSchedules(next)
-    return record
+export const addExamSchedule = () => {
+    throw new Error('Create exam schedules through the campus Examination Timetable API.')
 }
 
 export const getExamScheduleById = (id) =>
-    getExamSchedules().find((item) => item.id === id) ?? null
+    getExamSchedules().find((item) => item.id === id || item.examId === id) ?? null
 
 export { CLASSES, SECTIONS, SUBJECTS }

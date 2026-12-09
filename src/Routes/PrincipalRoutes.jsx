@@ -11,6 +11,7 @@ import AddRatings from '../Pages/Principal/StarRatings/AddRatings'
 import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
 import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetableList'
 import CreateClassTimetable from '../Pages/Principal/ClassTimetable/CreateClassTimetable'
+import SubstituteDuties from '../Common/SubstituteDuties/SubstituteDuties'
 import StudentDatabaseList from '../Pages/Principal/UserManagement/StudentDatabase/StudentsList'
 import ViewStudentDatabase from '../Pages/Principal/UserManagement/StudentDatabase/ViewStudent'
 import EmployeeDatabaseList from '../Pages/Principal/UserManagement/EmployeeDatabase/EmployeesList'
@@ -79,7 +80,8 @@ const PrincipalRoutes = () => {
             <Route path="/principal/student-evaluation/analytics" element={<LiveAcademicAnalyticsPage />} />
             <Route path="/principal/class-timetable" element={<ClassTimetableList />} />
             <Route path="/principal/create-class-timetable" element={<CreateClassTimetable />} />
-            <Route path="/principal/edit-class-timetable/:id" element={<ClassTimetableList />} />
+            <Route path="/principal/edit-class-timetable/:id" element={<CreateClassTimetable />} />
+            <Route path="/principal/academic/substitute-duty" element={<SubstituteDuties />} />
             <Route path="/principal/user-management/student-database" element={<StudentDatabaseList />} />
             <Route path="/principal/user-management/student-database/view/:id" element={<ViewStudentDatabase />} />
             <Route path="/principal/user-management/employee-database" element={<EmployeeDatabaseList />} />

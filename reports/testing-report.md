@@ -1,5 +1,23 @@
 # Testing report
 
+## Latest run (9 December 2026, academic demo-purge)
+
+| Check | Result |
+|---|---|
+| Command | `python -m pytest tests/test_academics_collections.py tests/test_timetable_allocation_extended.py tests/test_exams.py tests/test_exams_reportcards_analytics.py tests/test_attendance.py tests/test_lesson_plans.py tests/test_migration_substitute_duties.py -q -p no:cacheprovider` from `backend` |
+| Result | **74 passed, 1 skipped, 0 failed** |
+| Coverage of this session | Academic FE demo/seed purge (fail-closed empty); backend academic API suite unchanged and green |
+| Not rerun | Full backend suite; frontend `npm test` / `vite build` |
+
+## Prior run (9 December 2026, academic modules gap-fix focus)
+
+| Check | Result |
+|---|---|
+| Command | Same academic suite as above |
+| Result | **74 passed, 1 skipped, 0 failed** |
+| Coverage of this session | Online-class FE save/list hydrate, timetable edit route, substitute-duty mount, marks `entryCount` mapper, student results API page, portal online/extra lists, allocation Admin view-only notice, timetable/allocation create audits |
+| Not rerun | Full backend suite; frontend `npm test` / `vite build` |
+
 ## Latest run (3 December 2026, end of night, full suite and classification, band, fee, dashboard, timetable and allocation checks)
 
 | Check | Result |

@@ -2,14 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-test('ReportCardGenerator exports valid data and CBSE sample student models', async () => {
+test('ReportCardGenerator is fail-closed (no demo roster / invented marks)', async () => {
     const reportCardCode = await readFile(
         new URL('../Academic/ReportCardGenerator.jsx', import.meta.url),
         'utf8'
     )
-    assert.match(reportCardCode, /export const SAMPLE_STUDENTS =/)
-    assert.match(reportCardCode, /QMIS202510A02/)
-    assert.match(reportCardCode, /QMIS20251A01/)
+    assert.match(reportCardCode, /export const SAMPLE_STUDENTS = \[\]/)
+    assert.doesNotMatch(reportCardCode, /Arjun Sharma/)
+    assert.doesNotMatch(reportCardCode, /DEFAULT_SUBJECTS/)
     assert.match(reportCardCode, /getApprovedMarksForStudent/)
     assert.match(reportCardCode, /getGradeFromPercentage/)
     assert.match(reportCardCode, /export default ReportCardGenerator/)

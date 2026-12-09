@@ -24,84 +24,23 @@ export const inOutStatusBadgeColor = {
     Late: 'bg-[#FF980033] text-[#FF9800]',
 }
 
-const DEMO_CLASSES = ['Grade 1', 'Grade 2', 'Grade 3', '9', '10']
-const DEMO_SECTIONS = ['A', 'B']
+const DEMO_CLASSES = []
+const DEMO_SECTIONS = []
 const apiCatalogMode = () => isApiAuthEnabled() && Boolean(getAccessToken())
 
 export const getClassOptions = () => {
     const fromCatalog = getClasses()
     if (fromCatalog.length) return fromCatalog
-    return apiCatalogMode() ? [] : DEMO_CLASSES
+    return []
 }
 
 export const getSectionOptions = () => {
     const fromCatalog = getSections()
     if (fromCatalog.length) return fromCatalog
-    return apiCatalogMode() ? [] : DEMO_SECTIONS
+    return []
 }
 
 export const CLASSES = liveArray(getClassOptions)
 export const SECTIONS = liveArray(getSectionOptions)
 
-export const ATTENDANCE_LIST = [
-    {
-        id: 'ATT-1001',
-        studentId: 'STU-2024-1042',
-        studentName: 'Arjun Sharma',
-        className: '10',
-        section: 'A',
-        time: '08:00 AM',
-        attendanceStatus: 'Present',
-        inOutStatus: 'On Time',
-    },
-    {
-        id: 'ATT-1002',
-        studentId: 'STU-2024-1087',
-        studentName: 'Priya Nair',
-        className: '10',
-        section: 'A',
-        time: '08:00 AM',
-        attendanceStatus: 'Present',
-        inOutStatus: 'On Time',
-    },
-    {
-        id: 'ATT-1003',
-        studentId: 'STU-2024-1156',
-        studentName: 'Rahul Verma',
-        className: '10',
-        section: 'A',
-        time: '08:00 AM',
-        attendanceStatus: 'Absent',
-        inOutStatus: '—',
-    },
-    {
-        id: 'ATT-1004',
-        studentId: 'STU-2024-1203',
-        studentName: 'Sneha Reddy',
-        className: '10',
-        section: 'A',
-        time: '08:00 AM',
-        attendanceStatus: 'Present',
-        inOutStatus: 'Late',
-    },
-    {
-        id: 'ATT-1005',
-        studentId: 'STU-2024-1318',
-        studentName: 'Karthik Menon',
-        className: '10',
-        section: 'A',
-        time: '08:00 AM',
-        attendanceStatus: 'Present',
-        inOutStatus: 'On Time',
-    },
-    {
-        id: 'ATT-1006',
-        studentId: 'STU-2024-1425',
-        studentName: 'Divya Krishnan',
-        className: '10',
-        section: 'A',
-        time: '08:00 AM',
-        attendanceStatus: 'Absent',
-        inOutStatus: '—',
-    },
-]
+export const ATTENDANCE_LIST = []

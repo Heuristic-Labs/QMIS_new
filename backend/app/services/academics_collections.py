@@ -40,6 +40,7 @@ COLLECTIONS: dict[str, str] = {
     "extra-classes": "EC",
     "online-classes": "OC",
     "student-star-ratings": "SSR",
+    "staff-star-ratings": "STR",
     "unit-tests": "UT",
     "sample-questions": "SQ",
     "home-fun": "HF",
@@ -1269,6 +1270,7 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
         working_items = keep + submitted
 
     previous_class_teachers: dict[tuple[str, str], UUID] = {}
+    allocation_prior_ids: set[str] = set()
     if collection == "teacher-allocations":
         _validate_teacher_allocation_subjects(db, actor.campus_id, working_items)
         _validate_teacher_allocation_duplicates(db, actor.campus_id, working_items)
@@ -1281,6 +1283,11 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
         previous_class_teachers = _allocation_desired_class_teachers(
             db, actor.campus_id, [dict(row.body or {}) for row in old_rows]
         )
+        allocation_prior_ids = {
+            str(row.public_id or "")
+            for row in old_rows
+            if str(row.public_id or "").strip()
+        }
 
     if collection == "class-timetables":
         # Validate before delete so a failed PUT cannot wipe the campus collection.
@@ -1291,6 +1298,11 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
         _validate_student_star_ratings(working_items)
 
     if collection == "class-timetables":
+        prior_status = {
+            str(item.get("id") or ""): str(item.get("approvalStatus") or "Pending").strip()
+            for item in (existing_all or [])
+            if isinstance(item, dict)
+        }
         kept_ids = {
             _public_id_for(collection, raw, "") for raw in working_items if isinstance(raw, dict)
         }
@@ -1306,6 +1318,56 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
                     campus_id=actor.campus_id,
                     details=_audit_snapshot(item),
                 )
+        for raw in working_items:
+            if not isinstance(raw, dict):
+                continue
+            public_id = _public_id_for(collection, raw, "")
+            if not public_id:
+                continue
+            if public_id not in prior_status:
+                write_audit(
+                    db,
+                    action="CLASS_TIMETABLE_CREATED",
+                    entity_type=collection,
+                    entity_id=public_id[:64],
+                    actor_id=actor.id,
+                    campus_id=actor.campus_id,
+                    details=_audit_snapshot(raw),
+                )
+            new_status = str(raw.get("approvalStatus") or "Pending").strip()
+            old_status = prior_status.get(public_id, "Pending")
+            if new_status == old_status or new_status not in {"Approved", "Denied"}:
+                continue
+            write_audit(
+                db,
+                action="CLASS_TIMETABLE_APPROVED" if new_status == "Approved" else "CLASS_TIMETABLE_DENIED",
+                entity_type=collection,
+                entity_id=public_id[:64],
+                actor_id=actor.id,
+                campus_id=actor.campus_id,
+                details=_audit_snapshot({**raw, "previousStatus": old_status}),
+            )
+
+    if collection == "teacher-allocations":
+        for raw in working_items:
+            if not isinstance(raw, dict):
+                continue
+            public_id = _public_id_for(collection, raw, "")
+            if not public_id:
+                continue
+            write_audit(
+                db,
+                action=(
+                    "TEACHER_ALLOCATION_CREATED"
+                    if public_id not in allocation_prior_ids
+                    else "TEACHER_ALLOCATION_UPDATED"
+                ),
+                entity_type=collection,
+                entity_id=public_id[:64],
+                actor_id=actor.id,
+                campus_id=actor.campus_id,
+                details=_audit_snapshot(raw),
+            )
 
     db.execute(
         delete(AcademicsRecord).where(

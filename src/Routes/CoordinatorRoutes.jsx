@@ -34,15 +34,15 @@ import ViewStudent from '../Pages/Coordinator/StudentsList/ViewStudent'
 import ViewStudentFullDetails from '../Pages/Coordinator/StudentsList/ViewStudentFullDetails'
 import BooksBorrowed from '../Pages/Coordinator/BooksBorrowed/BooksBorrowed'
 import Notifications from '../Pages/Coordinator/Notifications/Notifications'
-import HomeFun from '../Pages/Coordinator/StudentDeliverables/HomeFun/HomeFun'
-import AddHomeFun from '../Pages/Coordinator/StudentDeliverables/HomeFun/AddHomeFun'
-import ViewHomeFun from '../Pages/Coordinator/StudentDeliverables/HomeFun/ViewHomeFun'
-import StudentDeliverablesStudyMaterials from '../Pages/Coordinator/StudentDeliverables/StudyMaterials/StudyMaterials'
-import AddStudentDeliverablesStudyMaterial from '../Pages/Coordinator/StudentDeliverables/StudyMaterials/AddStudyMaterial'
-import ViewStudentDeliverablesStudyMaterial from '../Pages/Coordinator/StudentDeliverables/StudyMaterials/ViewStudyMaterial'
-import SampleQuestions from '../Pages/Coordinator/StudentDeliverables/SampleQuestions/SampleQuestions'
-import AddSampleQuestion from '../Pages/Coordinator/StudentDeliverables/SampleQuestions/AddSampleQuestion'
-import ViewSampleQuestion from '../Pages/Coordinator/StudentDeliverables/SampleQuestions/ViewSampleQuestion'
+import HomeFun from '../Pages/Teacher/StudentDeliverables/HomeFun/HomeFun'
+import AddHomeFun from '../Pages/Teacher/StudentDeliverables/HomeFun/AddHomeFun'
+import ViewHomeFun from '../Pages/Teacher/StudentDeliverables/HomeFun/ViewHomeFun'
+import StudentDeliverablesStudyMaterials from '../Pages/Teacher/StudentDeliverables/StudyMaterials/StudyMaterials'
+import AddStudentDeliverablesStudyMaterial from '../Pages/Teacher/StudentDeliverables/StudyMaterials/AddStudyMaterial'
+import ViewStudentDeliverablesStudyMaterial from '../Pages/Teacher/StudentDeliverables/StudyMaterials/ViewStudyMaterial'
+import SampleQuestions from '../Pages/Teacher/StudentDeliverables/SampleQuestions/SampleQuestions'
+import AddSampleQuestion from '../Pages/Teacher/StudentDeliverables/SampleQuestions/AddSampleQuestion'
+import ViewSampleQuestion from '../Pages/Teacher/StudentDeliverables/SampleQuestions/ViewSampleQuestion'
 import UnitTests from '../Pages/Coordinator/UnitTests/UnitTests'
 import AddUnitTest from '../Pages/Coordinator/UnitTests/AddUnitTest'
 import ViewUnitTest from '../Pages/Coordinator/UnitTests/ViewUnitTest'
@@ -81,7 +81,7 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/class/class-routine" element={<ClassTimetableList />} />
             <Route path="/coordinator/class/class-timetable" element={<ClassTimetableList />} />
             <Route path="/coordinator/class/create-class-timetable" element={<CreateClassTimetable />} />
-            <Route path="/coordinator/class/edit-class-timetable/:id" element={<ClassTimetableList />} />
+            <Route path="/coordinator/class/edit-class-timetable/:id" element={<CreateClassTimetable />} />
             <Route path="/coordinator/class/extra-class" element={<ExtraClass />} />
             <Route path="/coordinator/class/extra-class/add" element={<AddExtraClass />} />
             <Route path="/coordinator/class/extra-class/view/:id" element={<ViewExtraClass />} />
@@ -94,15 +94,15 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />
             <Route path="/coordinator/leave-request/received" element={<ReceivedLeaveRequests />} />
             <Route path="/coordinator/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
-            <Route path="/coordinator/student-deliverables/home-fun" element={<HomeFun />} />
-            <Route path="/coordinator/student-deliverables/home-fun/add" element={<AddHomeFun />} />
-            <Route path="/coordinator/student-deliverables/home-fun/view/:id" element={<ViewHomeFun />} />
-            <Route path="/coordinator/student-deliverables/study-materials" element={<StudentDeliverablesStudyMaterials />} />
-            <Route path="/coordinator/student-deliverables/study-materials/add" element={<AddStudentDeliverablesStudyMaterial />} />
-            <Route path="/coordinator/student-deliverables/study-materials/view/:id" element={<ViewStudentDeliverablesStudyMaterial />} />
-            <Route path="/coordinator/student-deliverables/sample-questions" element={<SampleQuestions />} />
-            <Route path="/coordinator/student-deliverables/sample-questions/add" element={<AddSampleQuestion />} />
-            <Route path="/coordinator/student-deliverables/sample-questions/view/:id" element={<ViewSampleQuestion />} />
+            <Route path="/coordinator/student-deliverables/home-fun" element={<HomeFun routeBase="/coordinator/student-deliverables/home-fun" viewMode="coordinator" />} />
+            <Route path="/coordinator/student-deliverables/home-fun/add" element={<AddHomeFun routeBase="/coordinator/student-deliverables/home-fun" />} />
+            <Route path="/coordinator/student-deliverables/home-fun/view/:id" element={<ViewHomeFun routeBase="/coordinator/student-deliverables/home-fun" />} />
+            <Route path="/coordinator/student-deliverables/study-materials" element={<StudentDeliverablesStudyMaterials routeBase="/coordinator/student-deliverables/study-materials" viewMode="coordinator" />} />
+            <Route path="/coordinator/student-deliverables/study-materials/add" element={<AddStudentDeliverablesStudyMaterial routeBase="/coordinator/student-deliverables/study-materials" />} />
+            <Route path="/coordinator/student-deliverables/study-materials/view/:id" element={<ViewStudentDeliverablesStudyMaterial routeBase="/coordinator/student-deliverables/study-materials" />} />
+            <Route path="/coordinator/student-deliverables/sample-questions" element={<SampleQuestions routeBase="/coordinator/student-deliverables/sample-questions" viewMode="coordinator" />} />
+            <Route path="/coordinator/student-deliverables/sample-questions/add" element={<AddSampleQuestion routeBase="/coordinator/student-deliverables/sample-questions" />} />
+            <Route path="/coordinator/student-deliverables/sample-questions/view/:id" element={<ViewSampleQuestion routeBase="/coordinator/student-deliverables/sample-questions" />} />
             <Route path="/coordinator/unit-tests" element={<UnitTests />} />
             <Route path="/coordinator/unit-tests/add" element={<AddUnitTest />} />
             <Route path="/coordinator/unit-tests/view/:id" element={<ViewUnitTest />} />

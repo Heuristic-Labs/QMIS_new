@@ -5,7 +5,6 @@ import { Calendar, ChevronLeft, ChevronRight, Download, Radio, ShieldCheck, X, C
 import { toast } from 'react-toastify'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
 import {
-    ATTENDANCE_LIST,
     ATTENDANCE_STATUSES,
     CLASSES,
     SECTIONS,
@@ -16,20 +15,8 @@ import {
 const CLASS_ATTENDANCE_STORAGE_KEY = 'schoolerp-class-attendance-records'
 
 const ClassAttendance = () => {
-    const [records, setRecords] = useState(() => {
-        try {
-            if (typeof localStorage !== 'undefined') {
-                const stored = localStorage.getItem(CLASS_ATTENDANCE_STORAGE_KEY)
-                if (stored) {
-                    const parsed = JSON.parse(stored)
-                    if (Array.isArray(parsed) && parsed.length > 0) return parsed
-                }
-            }
-        } catch {
-            /* ignore */
-        }
-        return ATTENDANCE_LIST
-    })
+    // Prefer LiveClassAttendance (API). This legacy screen stays blank — no localStorage/demo roster.
+    const [records, setRecords] = useState([])
     const [selectedDate, setSelectedDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
     const [searchTerm, setSearchTerm] = useState('')

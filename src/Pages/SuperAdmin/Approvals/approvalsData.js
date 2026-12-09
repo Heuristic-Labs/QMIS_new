@@ -38,10 +38,8 @@ export const PRIORITY_LEVELS = ['High', 'Normal', 'Low']
 export const DEMO_APPROVAL_SEEDS_NOTICE =
     'Demo sample — not a live workflow. Decisions here are not saved on the server. Live Super Admin approvals are Activity Approvals only.'
 
-export const includeDemoApprovalSeeds = () => {
-    if (isApiAuthEnabled() && getAccessToken()) return false
-    return !isApiAuthEnabled() || isDemoLoginEnabled()
-}
+/** Production cutover: never inject demo approval seeds. */
+export const includeDemoApprovalSeeds = () => false
 
 export const statusBadgeColor = {
     Pending: 'bg-[#FF980033] text-[#FF9800]',
@@ -272,17 +270,38 @@ const loadRequests = () => {
             const stored = sessionStorage.getItem(STORAGE_KEY)
             if (stored) {
                 const parsed = JSON.parse(stored)
-                if (Array.isArray(parsed) && parsed.length > 0) {
+                if (Array.isArray(parsed)) {
                     return parsed.map((row) => ({ ...row, source: row.source || 'demo', isDemo: true }))
                 }
             }
-            sessionStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_REQUESTS))
         }
     } catch {
         /* ignore */
     }
-    return SEED_REQUESTS.map((row) => ({ ...row }))
+    // Fail-closed: never write SEED_REQUESTS to sessionStorage.
+    return []
 }
+
+let _inboxApprovalsCache = []
+
+const mapInboxApproval = (row) => ({
+    id: row.id || row.approvalId,
+    requestId: row.id || row.approvalId,
+    category: row.category || row.entityType || 'Approval',
+    requestDate: row.createdAt || row.requestDate || '—',
+    requestedBy: row.requestedBy || row.requesterName || row.createdBy || '—',
+    role: row.requesterRole || row.role || '—',
+    department: row.department || '—',
+    title: row.title || row.summary || 'Approval request',
+    amount: row.amount ?? null,
+    priority: row.priority || 'Normal',
+    status: row.status || 'Pending',
+    requestedTo: REQUESTED_TO,
+    description: row.description || row.body || '',
+    source: 'approvals-api',
+    isDemo: false,
+    superAdminRemarks: row.comment || row.remarks || '',
+})
 
 const saveRequests = (requests) => {
     if (typeof sessionStorage !== 'undefined') {
@@ -324,25 +343,6 @@ export const getLiveActivityApprovals = () =>
 
 export const getAllApprovalRequests = () => {
     const live = getLiveActivityApprovals()
-    if (!includeDemoApprovalSeeds()) return live
-    const seeded = loadRequests()
-    const liveIds = new Set(live.map((row) => row.id))
-    return [...live, ...seeded.filter((row) => !liveIds.has(row.id))]
-}
-
-export const hydrateApprovalsFromApi = async () => {
-    if (canUseActivitiesApi()) {
-        await Promise.all([
-            hydrateActivitiesFromApi('cultural'),
-            hydrateActivitiesFromApi('sports'),
-            hydrateActivitiesFromApi('competition'),
-        ])
-    }
-    return getAllApprovalRequests()
-}
-
-export const getApprovalRequestById = (id) => {
-    const activity = getActivities().find((item) => item.id === id)
     const inbox = Array.isArray(_inboxApprovalsCache) ? _inboxApprovalsCache : []
     const liveIds = new Set(live.map((row) => row.id))
     return [...live, ...inbox.filter((row) => row?.id && !liveIds.has(row.id))]
@@ -369,6 +369,25 @@ export const hydrateApprovalsFromApi = async () => {
         )
     }
     if (jobs.length) await Promise.all(jobs)
+    return getAllApprovalRequests()
+}
+
+export const getApprovalRequestById = (id) => {
+    const activity = getActivities().find((item) => item.id === id)
+    if (activity) return activityToApprovalRequest(activity)
+    if (!includeDemoApprovalSeeds()) return null
+    return loadRequests().find((request) => request.id === id) ?? null
+}
+
+export const getPendingApprovalCount = () =>
+    getAllApprovalRequests().filter((request) => request.status === 'Pending').length
+
+export const updateApprovalRequestStatus = (id, status, superAdminRemarks = '') => {
+    const requests = loadRequests()
+    const index = requests.findIndex((request) => request.id === id)
+    if (index === -1) return null
+
+    requests[index] = {
         ...requests[index],
         status,
         superAdminRemarks: superAdminRemarks || requests[index].superAdminRemarks,

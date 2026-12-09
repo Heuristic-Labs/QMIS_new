@@ -131,6 +131,7 @@ const ActivityLogList = ({ logType }) => {
                 context={apiMode
                     ? (liveStatus === 'loading'
                         ? 'Loading server audit trail…'
+                        : `${records.length} server audit records · ${filteredRecords.length} matching`)
                     : 'API required — no local fixture records'}
             />
 
@@ -140,7 +141,6 @@ const ActivityLogList = ({ logType }) => {
                 description={apiMode
                     ? 'Events are streamed read-only from /api/v1/audit-logs in PostgreSQL.'
                     : 'No demo or browser fixture data is shown. Sign in with API auth to load the append-only server audit trail.'}
-                    : 'These records are local sample data when signed out. Production logs must be server-generated and append-only.'}
             />
 
             {apiMode && liveStatus === 'error' && (

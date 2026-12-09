@@ -295,6 +295,7 @@ export const adminSidebarLinks = [
             { icon: CalendarDays, title: "Academic Years", to: "/admin/class/academic-years" },
             { icon: BookOpen, title: "Subjects", to: "/admin/class/subjects" },
             { icon: CalendarCheck, title: "Class Timetable", to: "/admin/class/timetable-list" },
+            { icon: UserCheck, title: "Substitute Duty", to: "/admin/class/substitute-duty" },
             { icon: ClipboardCheck, title: "Exam Details", to: "/admin/exam-details/exam-details-list" },
         ],
     },
@@ -2952,6 +2953,7 @@ export const directorSidebarLinks = [
         subLinks: [
             { icon: CalendarCheck, title: "Exam Timetable", to: "/director/examination-approvals" },
             { icon: CalendarDays, title: "Class Timetable", to: "/director/class-timetable-approvals" },
+            { icon: UserCheck, title: "Substitute Duty", to: "/director/substitute-duty" },
             { icon: UserPlus, title: "Section assignment", to: "/director/student-allocation" },
             { icon: Users, title: "Coordinator grade bands", to: "/director/academic/coordinator-grade-bands" },
         ],
@@ -3141,6 +3143,12 @@ export const principalSidebarLinks = [
         title: "Class Timetable",
         to: "/principal/class-timetable",
         icon: CalendarDays,
+    },
+    {
+        id: "principal-substitute-duty",
+        title: "Substitute Duty",
+        to: "/principal/academic/substitute-duty",
+        icon: UserCheck,
     },
     {
         id: 5,

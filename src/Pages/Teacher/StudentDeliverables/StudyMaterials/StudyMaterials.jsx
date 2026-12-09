@@ -13,6 +13,8 @@ import {
     DEFAULT_ROUTE_BASE,
     filterStudyMaterials,
     getStudyMaterials,
+    hydrateStudyMaterialsFromApi,
+    STUDY_MATERIALS_UPDATED_EVENT,
     SECTIONS,
     SUBJECTS,
 } from './studyMaterialsData'
@@ -282,10 +284,33 @@ const StudyMaterialsList = ({ items, routeBase, viewMode }) => {
 const StudyMaterials = ({ routeBase = DEFAULT_ROUTE_BASE, viewMode = 'teacher' }) => {
     const location = useLocation()
     const [items, setItems] = useState(() => getStudyMaterials())
+    const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        setItems(getStudyMaterials())
+        let cancelled = false
+        setLoading(true)
+        hydrateStudyMaterialsFromApi()
+            .catch(() => false)
+            .finally(() => {
+                if (cancelled) return
+                setItems(getStudyMaterials())
+                setLoading(false)
+            })
+        const onUpdated = () => setItems(getStudyMaterials())
+        window.addEventListener(STUDY_MATERIALS_UPDATED_EVENT, onUpdated)
+        return () => {
+            cancelled = true
+            window.removeEventListener(STUDY_MATERIALS_UPDATED_EVENT, onUpdated)
+        }
     }, [location.key])
+
+    if (loading && items.length === 0) {
+        return (
+            <section>
+                <div className='bg-white rounded-2xl shadow-md p-8 text-sm text-[#667085]'>Loading study materials…</div>
+            </section>
+        )
+    }
 
     if (items.length === 0) {
         return (

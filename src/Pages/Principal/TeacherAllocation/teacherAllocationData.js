@@ -35,18 +35,11 @@ export const ALLOCATION_STATUSES = ['Active', 'Inactive', 'Not Allocated']
 
 export const ACADEMIC_YEARS = ['2026–2027', '2025–2026']
 
-const FALLBACK_GRADES = [...CLASS_LEVEL_OPTIONS]
+const FALLBACK_GRADES = []
 
-const FALLBACK_SECTIONS = ['A', 'B', 'C']
+const FALLBACK_SECTIONS = []
 
-const FALLBACK_SUBJECTS = [
-    'Mathematics',
-    'English',
-    'Science',
-    'Tamil',
-    'Social Science',
-    'Computer Science',
-]
+const FALLBACK_SUBJECTS = []
 
 const apiCatalogMode = () => isApiAuthEnabled() && Boolean(getAccessToken())
 
@@ -61,19 +54,19 @@ const normalizeGradeLabel = (value) => {
 export const getGrades = () => {
     const fromCatalog = getCatalogClasses().map(normalizeGradeLabel).filter(Boolean)
     if (fromCatalog.length) return [...new Set(fromCatalog)]
-    return apiCatalogMode() ? [] : [...FALLBACK_GRADES]
+    return []
 }
 
 export const getSections = () => {
     const fromCatalog = getCatalogSections().map((item) => String(item || '').trim().toUpperCase()).filter(Boolean)
     if (fromCatalog.length) return [...new Set(fromCatalog)]
-    return apiCatalogMode() ? [] : [...FALLBACK_SECTIONS]
+    return []
 }
 
 export const getSectionsForClass = (className) => {
     const fromCatalog = getCatalogSectionsForClass(className)
     if (fromCatalog.length) return fromCatalog
-    return apiCatalogMode() ? [] : [...FALLBACK_SECTIONS]
+    return []
 }
 
 export const hydrateClassCatalogForAllocation = () => ensureClassCatalogHydrated()
@@ -159,7 +152,7 @@ export const getSubjects = () => {
         })
         return [...byKey.values()].sort((a, b) => a.localeCompare(b))
     }
-    const fallbackSubjects = apiCatalogMode() ? [] : FALLBACK_SUBJECTS
+    const fallbackSubjects = []
     ;[...masterSubjects, ...getCatalogSubjects(), ...fallbackSubjects].forEach((item) => {
         const name = String(item || '').trim()
         if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name)

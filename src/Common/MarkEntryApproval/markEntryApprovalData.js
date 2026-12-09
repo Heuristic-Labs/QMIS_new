@@ -130,152 +130,29 @@ export const createEmptyEntries = (students) => {
 
 let _memoryMarkSessions = null
 
-const getInitialMarkSessions = () => {
-    const students = getStudentsForMarkEntry('10', 'A')
-    if (!students.length) return {}
+/** Marks sessions come from exams API / live saves — never invent Class 10-A demo batches. */
+const getInitialMarkSessions = () => ({})
 
-    const createEntries = (marksMap) => {
-        const res = {}
-        students.forEach((stu) => {
-            const val = marksMap[stu.id]
-            res[stu.id] = {
-                obtainedMarks: val !== undefined ? val : 85,
-                absent: val === null,
-                remarks: val >= 90 ? 'Outstanding performance' : val >= 80 ? 'Very good comprehension' : 'Good effort',
-            }
-        })
-        return res
-    }
-
-    const s1 = {
-        academicYear: '2026 - 2027',
-        term: 'Term 1',
-        exam: 'Mid Term',
-        className: '10',
-        section: 'A',
-        subject: 'Mathematics',
-        maxMarks: 100,
-        examDate: '2026-10-10',
-        status: 'submitted',
-        approvalStatus: 'Pending',
-        submittedByRole: 'Teacher',
-        submittedAt: '2026-10-12T09:00:00.000Z',
-        students,
-        entries: createEntries({ 'STU-2024-1042': 94, 'STU-2024-1087': 88, 'STU-2024-1156': 91 }),
-        approvalHistory: [
-            { status: 'Submitted', actor: 'Mathematics Teacher', actorRole: 'Teacher', remarks: 'Mid Term evaluation complete for Grade 10-A.', decidedAt: '2026-10-12T09:00:00.000Z' },
-        ],
-    }
-    s1.contextKey = buildContextKey(s1)
-
-    const s2 = {
-        academicYear: '2026 - 2027',
-        term: 'Term 1',
-        exam: 'Periodic Continuous Assessment (PCA)',
-        className: '10',
-        section: 'A',
-        subject: 'Science',
-        maxMarks: 50,
-        examDate: '2026-10-14',
-        status: 'submitted',
-        approvalStatus: 'Coordinator Reviewed',
-        submittedByRole: 'Teacher',
-        submittedAt: '2026-10-15T10:00:00.000Z',
-        students,
-        entries: createEntries({ 'STU-2024-1042': 47, 'STU-2024-1087': 44, 'STU-2024-1156': 46 }),
-        approvalHistory: [
-            { status: 'Submitted', actor: 'Science Teacher', actorRole: 'Teacher', remarks: 'PCA science assessments submitted.', decidedAt: '2026-10-15T10:00:00.000Z' },
-            { status: 'Coordinator Reviewed', actor: 'Senior Academic Coordinator', actorRole: 'Coordinator', remarks: 'Verified lab practical marks and theory totals.', decidedAt: '2026-10-16T11:00:00.000Z' },
-        ],
-    }
-    s2.contextKey = buildContextKey(s2)
-
-    const s3 = {
-        academicYear: '2026 - 2027',
-        term: 'Term 1',
-        exam: 'Continuous Assessment 1 (CA-1)',
-        className: '10',
-        section: 'A',
-        subject: 'English',
-        maxMarks: 50,
-        examDate: '2026-10-18',
-        status: 'submitted',
-        approvalStatus: 'Principal Approved',
-        submittedByRole: 'Teacher',
-        submittedAt: '2026-10-19T08:30:00.000Z',
-        students,
-        entries: createEntries({ 'STU-2024-1042': 48, 'STU-2024-1087': 45, 'STU-2024-1156': 44 }),
-        approvalHistory: [
-            { status: 'Submitted', actor: 'English Teacher', actorRole: 'Teacher', remarks: 'CA-1 English scores submitted.', decidedAt: '2026-10-19T08:30:00.000Z' },
-            { status: 'Coordinator Reviewed', actor: 'Senior Academic Coordinator', actorRole: 'Coordinator', remarks: 'Grammar and literature evaluations verified.', decidedAt: '2026-10-20T09:15:00.000Z' },
-            { status: 'Principal Approved', actor: 'Principal', actorRole: 'Principal', remarks: 'Approved for final Director sign-off and portal publication.', decidedAt: '2026-10-21T14:00:00.000Z' },
-        ],
-    }
-    s3.contextKey = buildContextKey(s3)
-
-    const s4 = {
-        academicYear: '2026 - 2027',
-        term: 'Term 1',
-        exam: 'Unit Test',
-        className: '10',
-        section: 'A',
-        subject: 'Social Studies',
-        maxMarks: 50,
-        examDate: '2026-09-25',
-        status: 'submitted',
-        approvalStatus: 'Approved',
-        published: true,
-        approvedAt: '2026-09-28T16:00:00.000Z',
-        approvedBy: 'Director of Academics',
-        submittedByRole: 'Teacher',
-        submittedAt: '2026-09-26T10:00:00.000Z',
-        students,
-        entries: createEntries({ 'STU-2024-1042': 46, 'STU-2024-1087': 42, 'STU-2024-1156': 45 }),
-        approvalHistory: [
-            { status: 'Submitted', actor: 'Social Studies Teacher', actorRole: 'Teacher', remarks: 'Unit Test scores entered.', decidedAt: '2026-09-26T10:00:00.000Z' },
-            { status: 'Coordinator Reviewed', actor: 'Senior Academic Coordinator', actorRole: 'Coordinator', remarks: 'Verified.', decidedAt: '2026-09-27T11:00:00.000Z' },
-            { status: 'Principal Approved', actor: 'Principal', actorRole: 'Principal', remarks: 'Approved.', decidedAt: '2026-09-28T12:00:00.000Z' },
-            { status: 'Approved', actor: 'Director of Academics', actorRole: 'Director', remarks: 'Final approval granted. Published to student and guardian portals.', decidedAt: '2026-09-28T16:00:00.000Z' },
-        ],
-    }
-    s4.contextKey = buildContextKey(s4)
-
-    return {
-        [s1.contextKey]: s1,
-        [s2.contextKey]: s2,
-        [s3.contextKey]: s3,
-        [s4.contextKey]: s4,
-    }
-}
-
-const readSessions = () => {
-    if (_memoryMarkSessions) return _memoryMarkSessions
+const purgeMarkSessions = () => {
     try {
-        const stored = localStorage.getItem(STORAGE_KEY)
-        if (stored) {
-            const parsed = JSON.parse(stored)
-            if (Object.keys(parsed).length > 0) {
-                _memoryMarkSessions = parsed
-                return parsed
-            }
-        }
+        localStorage.removeItem(STORAGE_KEY)
+        sessionStorage.removeItem(STORAGE_KEY)
     } catch {
         /* ignore */
     }
-    const initial = getInitialMarkSessions()
-    _memoryMarkSessions = initial
-    return initial
+}
+
+/** Never inject demo mark sessions. Empty until a real save or live exams API is used. */
+const readSessions = () => {
+    if (_memoryMarkSessions) return _memoryMarkSessions
+    purgeMarkSessions()
+    _memoryMarkSessions = {}
+    return _memoryMarkSessions
 }
 
 const writeSessions = (sessions) => {
-    _memoryMarkSessions = sessions
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions))
-        }
-    } catch {
-        /* ignore */
-    }
+    _memoryMarkSessions = sessions && typeof sessions === 'object' ? sessions : {}
+    purgeMarkSessions()
 }
 
 export const getAllMarkSessions = () =>

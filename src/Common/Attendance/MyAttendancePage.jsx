@@ -7,7 +7,6 @@ import ExportModal from '../CommonComponents/ExportModal'
 import { useAuth } from '../../context/AuthContext'
 import {
     ATTENDANCE_STATUSES,
-    MY_ATTENDANCE_LIST,
     statusBadgeColor,
 } from './myAttendanceData'
 import { canUseMyAttendanceApi, loadMyAttendanceBundle } from '../../services/myAttendanceApi'
@@ -40,17 +39,17 @@ const MyAttendance = () => {
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const [exportModal, setExportModal] = useState(false)
-    const [rows, setRows] = useState(() => (api ? [] : MY_ATTENDANCE_LIST))
+    const [rows, setRows] = useState([])
     const [loading, setLoading] = useState(api)
     const [error, setError] = useState('')
-    const [mode, setMode] = useState(api ? 'api' : 'demo')
+    const [mode, setMode] = useState(api ? 'api' : 'offline')
     const [linkStatus, setLinkStatus] = useState('unknown')
     const [linkedEmployeeId, setLinkedEmployeeId] = useState(null)
 
     const refresh = async () => {
         if (!api) {
-            setRows(MY_ATTENDANCE_LIST)
-            setMode('demo')
+            setRows([])
+            setMode('offline')
             setLinkStatus('unknown')
             setLinkedEmployeeId(null)
             setLoading(false)

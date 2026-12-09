@@ -233,6 +233,13 @@ class SubjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
+class SubjectUpdate(BaseModel):
+    """Send only what changes. Code stays unique per campus."""
+
+    code: str | None = Field(default=None, min_length=1, max_length=20)
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+
+
 class SubjectOut(BaseModel):
     id: UUID
     code: str

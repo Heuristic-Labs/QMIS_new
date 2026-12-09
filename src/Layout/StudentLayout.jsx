@@ -16,8 +16,7 @@ const PortalMessage = ({ children, role = 'status' }) => (
 
 /**
  * With the server connected the signed-in student is loaded from the database (the student linked to this
- * login). The built-in demo profile is used only when the API is off, so a real student never sees another
- * student's details.
+ * login). Offline / API-off uses a blank profile placeholder — never a demo identity.
  */
 const StudentLayout = () => {
     const navigate = useNavigate()

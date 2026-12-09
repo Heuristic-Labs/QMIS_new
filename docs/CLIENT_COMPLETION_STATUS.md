@@ -62,7 +62,7 @@ Accept sets the report to Approved. Decline sets Rejected and needs a remark. Re
 | Campus work order | Pending API | The page does not save a work order |
 | Generator log | Pending API | The page does not save a generator log |
 | Canteen or maintenance request approval | Partial | The request is stored Pending. The approver's decision is separate |
-| Student "my attendance" page | Pending | Class attendance is on the server. The student's own page is still in the browser |
+| Student "my attendance" page | Complete | Calendar loads from `/attendance/students/{id}/calendar` |
 | Hostel outing approval | Pending | Hostel assignment is on the server. Outing approval is still in the browser |
 | Transport and hostel fee payment pages | Pending | These are separate from parent fee checkout |
 | Parent checkout without a Razorpay key | Partial | The screen shows the error and does not mark the fee paid |
@@ -78,4 +78,4 @@ Accept sets the report to Approved. Decline sets Rejected and needs a remark. Re
 | Complete | School lifecycle above, plus canteen menu, inventory and announcements, housekeeping registers, maintenance registers, and both auditors' schedule, draft, history, report and escalation |
 | Partial | Canteen and maintenance request approval, full audit submit, Razorpay key, audit evidence on the checklist |
 | Pending API | Canteen orders, campus work orders, generator logs |
-| Pending screen connection | Student attendance view, hostel outings, transport and hostel payment pages |
+| Pending screen connection | Hostel outings, transport and hostel payment pages |

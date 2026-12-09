@@ -6,49 +6,11 @@ import {
     getEnrolledStudentById,
     hydrateEnrolledStudentsFromApi,
 } from '../../../Common/StudentDatabase/enrolledStudentsData.js'
-import { getStudentsList as getCreatedStudentsList } from '../../../Common/RBAC/createdUsersData.js'
 
 export const GENDERS = ['Male', 'Female']
 
-/** Demo fallback only when the students API is disabled. */
-export const DEFAULT_CLASS_10A_STUDENTS = [
-    {
-        id: 'STU-2024-1042',
-        admissionNumber: 'ADM-2024-1042',
-        rollNumber: '10A-01',
-        name: 'Aarav Sharma',
-        gender: 'Male',
-        email: 'aarav.sharma@school.edu',
-        mobileNumber: '+91 98765 43210',
-        dateOfBirth: '14-08-2010',
-        country: 'India',
-        state: 'Kerala',
-        city: 'Kochi',
-        className: 'Class 10',
-        section: 'A',
-        classSection: '10-A',
-        profile: noProfile,
-        feeStatus: 'Paid',
-        pendingFeeAmount: '₹0',
-        totalFees: '₹65,000',
-        term1Status: 'Paid',
-        term2Status: 'Paid',
-        parentName: 'Rajesh Sharma',
-        parentRelation: 'Father',
-        motherName: 'Meera Sharma',
-        parentContact: '+91 98765 43210',
-        parentEmail: 'rajesh.sharma@email.com',
-        parentOccupation: 'Software Engineer',
-        studentHistory: {
-            admissionDate: '12-06-2023',
-            previousSchool: 'Delhi Public School, Kochi',
-            academicStanding: '—',
-            attendanceRate: '—',
-            conduct: '—',
-            achievements: '—',
-        },
-    },
-]
+/** Retired — always empty. Use getStudentsList() after hydrateTeacherStudentsList(). */
+export const DEFAULT_CLASS_10A_STUDENTS = []
 
 const formatInr = (value) => {
     if (value == null || value === '' || Number.isNaN(Number(value))) return ''
@@ -137,54 +99,18 @@ const mapApiStudentToTeacherRow = (row) => {
     }
 }
 
-const mapDemoCreated = () => {
-    const created = getCreatedStudentsList()
-    if (!Array.isArray(created) || !created.length) return DEFAULT_CLASS_10A_STUDENTS
-    const map = new Map()
-    DEFAULT_CLASS_10A_STUDENTS.forEach((s) => map.set(s.id, s))
-    created.forEach((c) => {
-        map.set(c.id, {
-            ...c,
-            profile: c.profile || noProfile,
-            feeStatus: c.feeStatus || 'Paid',
-            pendingFeeAmount: c.pendingFeeAmount || '₹0',
-            totalFees: c.totalFees || '₹65,000',
-            term1Status: c.term1Status || 'Paid',
-            term2Status: c.term2Status || 'Paid',
-            parentName: c.fatherName || 'Parent',
-            parentRelation: 'Father',
-            motherName: c.motherName || '',
-            parentContact: c.familyContactNumber || c.mobileNumber || '',
-            parentEmail: c.email || '',
-            parentOccupation: 'Employed',
-            studentHistory: c.studentHistory || {
-                admissionDate: '10-06-2024',
-                previousSchool: c.previousSchool || 'Secondary School',
-                academicStanding: 'Good',
-                attendanceRate: '94.0%',
-                conduct: 'Good',
-                achievements: 'Active participant in school activities',
-            },
-        })
-    })
-    return Array.from(map.values())
-}
-
 export const getStudentsList = () => {
-    if (isApiStudentsEnabled()) {
-        return getAllEnrolledStudents().map(mapApiStudentToTeacherRow)
-    }
-    return mapDemoCreated()
+    if (!isApiStudentsEnabled()) return []
+    return getAllEnrolledStudents().map(mapApiStudentToTeacherRow)
 }
 
-export const STUDENTS_LIST = DEFAULT_CLASS_10A_STUDENTS
+/** @deprecated Always empty — use getStudentsList() after hydrate. */
+export const STUDENTS_LIST = []
 
 export const getStudentById = (id) => {
-    if (isApiStudentsEnabled()) {
-        const row = getEnrolledStudentById(id)
-        return row ? mapApiStudentToTeacherRow(row) : null
-    }
-    return getStudentsList().find((student) => String(student.id) === String(id)) ?? null
+    if (!isApiStudentsEnabled()) return null
+    const row = getEnrolledStudentById(id)
+    return row ? mapApiStudentToTeacherRow(row) : null
 }
 
 /** Hydrate teacher roster from /students (already server-scoped for teachers). */

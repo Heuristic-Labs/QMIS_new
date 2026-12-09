@@ -1,14 +1,25 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'react-toastify'
 import StudyMaterialForm from './Components/StudyMaterialForm'
 import { addStudyMaterial, DEFAULT_ROUTE_BASE } from './studyMaterialsData'
 
 const AddStudyMaterial = ({ routeBase = DEFAULT_ROUTE_BASE }) => {
     const navigate = useNavigate()
+    const [saving, setSaving] = useState(false)
 
-    const handleSave = (values) => {
-        addStudyMaterial(values)
-        navigate(routeBase)
+    const handleSave = async (values) => {
+        if (saving) return
+        setSaving(true)
+        try {
+            await addStudyMaterial(values)
+            toast.success('Study material saved.')
+            navigate(routeBase)
+        } catch (error) {
+            toast.error(error?.message || 'Could not save study material.')
+        } finally {
+            setSaving(false)
+        }
     }
 
     return (
@@ -29,9 +40,10 @@ const AddStudyMaterial = ({ routeBase = DEFAULT_ROUTE_BASE }) => {
                 <button
                     type='submit'
                     form='study-material-form'
-                    className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full'
+                    disabled={saving}
+                    className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full disabled:opacity-60'
                 >
-                    Save Changes
+                    {saving ? 'Saving…' : 'Save Changes'}
                 </button>
             </div>
         </section>

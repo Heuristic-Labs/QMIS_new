@@ -34,6 +34,7 @@ import {
     SUBJECTS,
     UNIT_TESTS_UPDATED_EVENT,
 } from './unitTestsData'
+import { getStudentsList, hydrateTeacherStudentsList } from '../StudentsList/studentsListData'
 import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
 
@@ -44,14 +45,6 @@ const emptyFilters = {
     section: '',
 }
 
-const DEFAULT_STUDENT_MARKS = [
-    { studentId: 'STU-2024-1042', name: 'Aarav Sharma', roll: '10A-01', marks: '46' },
-    { studentId: 'STU-2024-1087', name: 'Diya Nair', roll: '10A-02', marks: '42' },
-    { studentId: 'STU-2024-1156', name: 'Rohan Verma', roll: '10A-03', marks: '44' },
-    { studentId: 'STU-2024-1203', name: 'Ananya Reddy', roll: '10A-04', marks: '48' },
-    { studentId: 'STU-2024-1318', name: 'Aditya Menon', roll: '10A-05', marks: '36' },
-    { studentId: 'STU-2024-1425', name: 'Kavya Krishnan', roll: '10A-06', marks: '45' }
-]
 
 const UnitTests = () => {
     const { role, name: authName, email: authEmail } = useAuth()
@@ -104,13 +97,25 @@ const UnitTests = () => {
 
     const clearFilters = () => setFilters(emptyFilters)
 
-    const handleOpenMarkEntry = (test) => {
+    const handleOpenMarkEntry = async (test) => {
         setMarkEntryModalTest(test)
+        try {
+            await hydrateTeacherStudentsList()
+        } catch {
+            /* roster may already be empty */
+        }
+        const roster = getStudentsList().filter((student) => {
+            const sameClass = !test.className || String(student.className || '').includes(String(test.className))
+            const sameSection = !test.section || String(student.section || '') === String(test.section)
+            return sameClass && sameSection
+        })
         setStudentScores(
-            DEFAULT_STUDENT_MARKS.map((s) => ({
-                ...s,
-                marks: test.marksEntered ? s.marks : ''
-            }))
+            roster.map((student) => ({
+                studentId: student.id,
+                name: student.name,
+                roll: student.rollNumber || '—',
+                marks: '',
+            })),
         )
     }
 
@@ -151,7 +156,7 @@ const UnitTests = () => {
                             <h2 className='text-xl font-bold text-slate-800'>CA / PCA Assessment Management</h2>
                             {isTeacher ? (
                                 <span className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200'>
-                                    Teacher Scope: Mathematics (Anita Verma)
+                                    Teacher Scope: your allocated subjects
                                 </span>
                             ) : (
                                 <span className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200'>

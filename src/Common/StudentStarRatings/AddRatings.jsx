@@ -44,23 +44,31 @@ const AddRatings = () => {
         setSelectedStudentId('')
     }
 
-    const handleSave = () => {
-        if (!selectedStudent || rating < 1) return
+    const [saving, setSaving] = useState(false)
+    const [error, setError] = useState('')
 
-        addSomRating({
-            month,
-            academicYear: ACADEMIC_YEARS[0],
-            studentId: selectedStudent.id,
-            studentName: selectedStudent.name,
-            rollNumber: selectedStudent.rollNumber,
-            className: selectedStudent.className,
-            section: selectedStudent.section,
-            rating,
-            description,
-            ratedByRole,
-        })
-
-        navigate(`${routeBase}/star-of-month`)
+    const handleSave = async () => {
+        if (!selectedStudent || rating < 1 || saving) return
+        setSaving(true)
+        setError('')
+        try {
+            await addSomRating({
+                month,
+                academicYear: ACADEMIC_YEARS[0],
+                studentId: selectedStudent.id,
+                studentName: selectedStudent.name,
+                rollNumber: selectedStudent.rollNumber,
+                className: selectedStudent.className,
+                section: selectedStudent.section,
+                rating,
+                description,
+                ratedByRole,
+            })
+            navigate(`${routeBase}/star-of-month`)
+        } catch (err) {
+            setError(err?.message || 'Could not save the rating. Please try again.')
+            setSaving(false)
+        }
     }
 
     return (
@@ -156,6 +164,12 @@ const AddRatings = () => {
                 </div>
             </div>
 
+            {error ? (
+                <p role='alert' className='mt-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-4 py-2'>
+                    {error}
+                </p>
+            ) : null}
+
             <div className='flex sm:justify-end justify-center gap-x-4 mt-6'>
                 <button
                     type='button'
@@ -167,10 +181,10 @@ const AddRatings = () => {
                 <button
                     type='button'
                     onClick={handleSave}
-                    disabled={!selectedStudent || rating < 1}
+                    disabled={!selectedStudent || rating < 1 || saving}
                     className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full disabled:opacity-50 disabled:cursor-not-allowed'
                 >
-                    Save Changes
+                    {saving ? 'Saving…' : 'Save Changes'}
                 </button>
             </div>
         </section>

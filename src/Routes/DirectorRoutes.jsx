@@ -48,6 +48,7 @@ import MarkEntryReview from '../Pages/Director/MarkEntryApproval/MarkEntryReview
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetableList'
 import CoordinatorGradeBands from '../Pages/Principal/CoordinatorGradeBands/CoordinatorGradeBands'
+import SubstituteDuties from '../Common/SubstituteDuties/SubstituteDuties'
 import { PlacementRoutes } from './placementRoutes'
 
 const DirectorRoutes = () => {
@@ -67,6 +68,7 @@ const DirectorRoutes = () => {
             <Route path="/director/star-ratings-list" element={<Navigate to="/director/star-ratings/star-of-month" replace />} />
             <Route path="/director/examination-approvals" element={<ExamApprovals />} />
             <Route path="/director/class-timetable-approvals" element={<ClassTimetableList />} />
+            <Route path="/director/substitute-duty" element={<SubstituteDuties />} />
             <Route path="/director/user-management/student-database" element={<StudentDatabaseList />} />
             <Route path="/director/user-management/student-database/view/:id" element={<ViewStudentDatabase />} />
             <Route path="/director/user-management/employee-database" element={<EmployeeDatabaseList />} />

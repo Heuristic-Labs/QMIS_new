@@ -1,14 +1,25 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'react-toastify'
 import HomeFunForm from './Components/HomeFunForm'
-import { addHomeFunItem } from './homeFunData'
+import { addHomeFunItem, DEFAULT_ROUTE_BASE } from './homeFunData'
 
-const AddHomeFun = () => {
+const AddHomeFun = ({ routeBase = DEFAULT_ROUTE_BASE }) => {
     const navigate = useNavigate()
+    const [saving, setSaving] = useState(false)
 
-    const handleSave = (values) => {
-        addHomeFunItem(values)
-        navigate('/teacher/student-deliverables/home-fun')
+    const handleSave = async (values) => {
+        if (saving) return
+        setSaving(true)
+        try {
+            await addHomeFunItem(values)
+            toast.success('Assignment / homework saved.')
+            navigate(routeBase)
+        } catch (error) {
+            toast.error(error?.message || 'Could not save assignment / homework.')
+        } finally {
+            setSaving(false)
+        }
     }
 
     return (
@@ -21,7 +32,7 @@ const AddHomeFun = () => {
             <div className='flex sm:justify-end justify-center gap-x-4 mt-6'>
                 <button
                     type='button'
-                    onClick={() => navigate('/teacher/student-deliverables/home-fun')}
+                    onClick={() => navigate(routeBase)}
                     className='bg-white text-[#515DEF] text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:bg-[#515DEF] hover:text-white hover:border-[#515DEF] transition-all duration-200 cursor-pointer md:w-auto w-full'
                 >
                     Discard Changes
@@ -29,9 +40,10 @@ const AddHomeFun = () => {
                 <button
                     type='submit'
                     form='home-fun-form'
-                    className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full'
+                    disabled={saving}
+                    className='bg-[#515DEF] text-white text-sm text-center px-12 py-2 rounded-md border border-[#515DEF] hover:opacity-90 transition-all duration-200 cursor-pointer md:w-auto w-full disabled:opacity-60'
                 >
-                    Save Changes
+                    {saving ? 'Saving…' : 'Save Changes'}
                 </button>
             </div>
         </section>

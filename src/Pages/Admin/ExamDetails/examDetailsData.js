@@ -5,31 +5,14 @@ import { getTeacherNames } from '../../Principal/TeacherAllocation/teacherAlloca
 
 const STORAGE_KEY = 'schoolerp-admin-exam-details-v1'
 
-const DEMO_CLASS_OPTIONS = ['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12']
-const DEMO_SUBJECT_OPTIONS = [
-    'Mathematics',
-    'Physics',
-    'Chemistry',
-    'Biology',
-    'English',
-    'Tamil',
-    'Social Science',
-    'Computer Science',
-    'Hindi',
-]
-const DEMO_INVIGILATOR_OPTIONS = [
-    'Mr. Ravi Kumar',
-    'Ms. Anitha Verma',
-    'Dr. Suresh Menon',
-    'Dr. Subramanian',
-    'Mrs. Priya Nair',
-    'Mr. Karthik Selvan',
-]
+const DEMO_CLASS_OPTIONS = []
+const DEMO_SUBJECT_OPTIONS = []
+const DEMO_INVIGILATOR_OPTIONS = []
 const apiCatalogMode = () => isApiAuthEnabled() && Boolean(getAccessToken())
 
 // Classes, subjects and invigilators come from the school's own masters and HR directory once signed in;
 // the fixed lists are only for the browser-only demo.
-const fromServerOr = (rows, demo) => (rows.length ? rows : (apiCatalogMode() ? [] : demo))
+const fromServerOr = (rows, _demo) => (rows.length ? rows : [])
 export const CLASS_OPTIONS = liveArray(() => fromServerOr(getClasses(), DEMO_CLASS_OPTIONS))
 export const SUBJECT_OPTIONS = liveArray(() => fromServerOr(getSubjects(), DEMO_SUBJECT_OPTIONS))
 
@@ -46,44 +29,7 @@ export const ROOM_OPTIONS = [
 
 export const INVIGILATOR_OPTIONS = liveArray(() => fromServerOr(getTeacherNames(), DEMO_INVIGILATOR_OPTIONS))
 
-export const DEFAULT_EXAM_DETAILS = [
-    {
-        id: 'EXD-001',
-        examName: 'Mid Term Examination',
-        className: 'Class 10',
-        section: 'A',
-        subject: 'Mathematics',
-        examDate: '15-09-2025',
-        startTime: '09:00 AM',
-        endTime: '12:00 PM',
-        room: 'Room 101',
-        invigilator: 'Mr. Ravi Kumar',
-    },
-    {
-        id: 'EXD-002',
-        examName: 'Mid Term Examination',
-        className: 'Class 10',
-        section: 'A',
-        subject: 'Physics',
-        examDate: '17-09-2025',
-        startTime: '09:00 AM',
-        endTime: '12:00 PM',
-        room: 'Room 102',
-        invigilator: 'Dr. Subramanian',
-    },
-    {
-        id: 'EXD-003',
-        examName: 'Annual Assessment',
-        className: 'Class 9',
-        section: 'B',
-        subject: 'English',
-        examDate: '18-09-2025',
-        startTime: '09:00 AM',
-        endTime: '12:00 PM',
-        room: 'Room 103',
-        invigilator: 'Ms. Anitha Verma',
-    },
-]
+export const DEFAULT_EXAM_DETAILS = []
 
 export const getStoredExamDetails = () => {
     // Fail-closed: never inject DEFAULT_EXAM_DETAILS. Live list uses /api/v1/exams.

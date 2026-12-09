@@ -57,21 +57,14 @@ const notify = () => {
     window.dispatchEvent(new Event(TICKETS_UPDATED_EVENT))
 }
 
-function seedTickets() {
 export function getTickets() {
     if (usesCampusApiForKey(IT_TICKETS_KEY)) {
         const mem = getCampusMemory(IT_TICKETS_KEY)
         const list = Array.isArray(mem) ? mem : []
         return list.map(normalizeTicket)
     }
+    // Offline: empty list only — never invent demo tickets.
     const rows = ensureSeed(IT_TICKETS_KEY, [])
-    }))
-}
-
-const seedForApi = () => (usesCampusApiForKey(IT_TICKETS_KEY) ? [] : seedTickets())
-
-export function getTickets() {
-    const rows = ensureSeed(IT_TICKETS_KEY, seedForApi())
     return Array.isArray(rows) ? rows.map(normalizeTicket) : []
 }
 

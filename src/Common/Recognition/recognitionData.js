@@ -697,33 +697,7 @@ export const NON_ACADEMIC_DEPARTMENTS = [
 // 3. SEED FINALIZED MONTHLY RECOGNITIONS
 // ==========================================
 
-const SEED_ACADEMIC_SOM = [
-    // June 2025
-    { id: 'ASOM-2025-001', month: 'June 2025', academicYear: '2025-2026', classSection: 'Grade 10-A', className: 'Grade 10', section: 'A', studentId: 'STU-2024-0142', studentName: 'Aarav Sharma', gpa: 3.94, score: 98, ratingStars: 3, citation: 'Highest score in Diagnostic Assessment and elected Student Council President.', status: 'Published', nominatedBy: 'Priya Menon (Class Teacher)', finalizedAt: '2025-06-30' },
-    { id: 'ASOM-2025-002', month: 'June 2025', academicYear: '2025-2026', classSection: 'Grade 10-B', className: 'Grade 10', section: 'B', studentId: 'STU-2026-022', studentName: 'Meera Krishnan', gpa: 3.92, score: 96, ratingStars: 3, citation: 'Outstanding dramatics lead and academic score.', status: 'Published', nominatedBy: 'Mr. Ravi Kumar (Class Teacher)', finalizedAt: '2025-06-30' },
-    { id: 'ASOM-2025-003', month: 'June 2025', academicYear: '2025-2026', classSection: 'Grade 9-A', className: 'Grade 9', section: 'A', studentId: 'STU-2026-032', studentName: 'Pooja Hegde', gpa: 3.90, score: 95, ratingStars: 3, citation: 'Exceptional social science presentation.', status: 'Published', nominatedBy: 'Ms. Anitha Verma (Class Teacher)', finalizedAt: '2025-06-30' },
-    { id: 'ASOM-2025-004', month: 'June 2025', academicYear: '2025-2026', classSection: 'Grade 5-A', className: 'Grade 5', section: 'A', studentId: 'STU-2026-052', studentName: 'Tara Srinivasan', gpa: 3.95, score: 97, ratingStars: 3, citation: 'Reading bee champion with exemplary neatness.', status: 'Published', nominatedBy: 'Sunita Sen (Class Teacher)', finalizedAt: '2025-06-30' },
-    { id: 'ASOM-2025-005', month: 'June 2025', academicYear: '2025-2026', classSection: 'Grade 12-A', className: 'Grade 12', section: 'A', studentId: 'STU-2026-071', studentName: 'Harish Kalyan', gpa: 3.98, score: 99, ratingStars: 3, citation: 'Joint Mock JEE rank 1 & school physics mentor.', status: 'Published', nominatedBy: 'Dr. Subramanian (Class Teacher)', finalizedAt: '2025-06-30' },
-
-    // July 2025
-    { id: 'ASOM-2025-011', month: 'July 2025', academicYear: '2025-2026', classSection: 'Grade 10-A', className: 'Grade 10', section: 'A', studentId: 'STU-2026-002', studentName: 'Diya Patel', gpa: 3.92, score: 96, ratingStars: 3, citation: 'First in Regional Science Fair & top physics score.', status: 'Published', nominatedBy: 'Priya Menon (Class Teacher)', finalizedAt: '2025-07-31' },
-    { id: 'ASOM-2025-012', month: 'July 2025', academicYear: '2025-2026', classSection: 'Grade 10-B', className: 'Grade 10', section: 'B', studentId: 'STU-2026-021', studentName: 'Aditya Verma', gpa: 3.89, score: 94, ratingStars: 3, citation: 'Top score in Calculus split test.', status: 'Published', nominatedBy: 'Mr. Ravi Kumar (Class Teacher)', finalizedAt: '2025-07-31' },
-    { id: 'ASOM-2025-013', month: 'July 2025', academicYear: '2025-2026', classSection: 'Grade 9-A', className: 'Grade 9', section: 'A', studentId: 'STU-2026-031', studentName: 'Siddharth Rao', gpa: 3.88, score: 94, ratingStars: 3, citation: 'English elocution winner.', status: 'Published', nominatedBy: 'Ms. Anitha Verma (Class Teacher)', finalizedAt: '2025-07-31' },
-    { id: 'ASOM-2025-014', month: 'July 2025', academicYear: '2025-2026', classSection: 'Grade 5-B', className: 'Grade 5', section: 'B', studentId: 'STU-2026-062', studentName: 'Anika Gupta', gpa: 3.94, score: 97, ratingStars: 3, citation: 'Spelling Bee winner and perfect conduct.', status: 'Published', nominatedBy: 'Deepa Menon (Class Teacher)', finalizedAt: '2025-07-31' },
-
-    // August 2025
-    { id: 'ASOM-2025-021', month: 'August 2025', academicYear: '2025-2026', classSection: 'Grade 10-A', className: 'Grade 10', section: 'A', studentId: 'STU-2024-0142', studentName: 'Aarav Sharma', gpa: 3.96, score: 99, ratingStars: 3, citation: 'Independence Day speech lead and 100% score in Mathematics Unit 2.', status: 'Published', nominatedBy: 'Priya Menon (Class Teacher)', finalizedAt: '2025-08-31' },
-    { id: 'ASOM-2025-022', month: 'August 2025', academicYear: '2025-2026', classSection: 'Grade 10-B', className: 'Grade 10', section: 'B', studentId: 'STU-2026-022', studentName: 'Meera Krishnan', gpa: 3.95, score: 98, ratingStars: 3, citation: 'All-round performance in inter-school competitions.', status: 'Published', nominatedBy: 'Mr. Ravi Kumar (Class Teacher)', finalizedAt: '2025-08-31' },
-    { id: 'ASOM-2025-023', month: 'August 2025', academicYear: '2025-2026', classSection: 'Grade 9-B', className: 'Grade 9', section: 'B', studentId: 'STU-2026-042', studentName: 'Kavya Nair', gpa: 3.90, score: 95, ratingStars: 3, citation: 'Choir lead and highest marks in Biology.', status: 'Published', nominatedBy: 'Rajesh Kumar (Class Teacher)', finalizedAt: '2025-08-31' },
-    { id: 'ASOM-2025-024', month: 'August 2025', academicYear: '2025-2026', classSection: 'Grade 12-A', className: 'Grade 12', section: 'A', studentId: 'STU-2026-071', studentName: 'Harish Kalyan', gpa: 3.99, score: 100, ratingStars: 3, citation: 'National Olympiad state topper.', status: 'Published', nominatedBy: 'Dr. Subramanian (Class Teacher)', finalizedAt: '2025-08-31' },
-
-    // September 2025 (Current)
-    { id: 'ASOM-2025-031', month: 'September 2025', academicYear: '2025-2026', classSection: 'Grade 10-A', className: 'Grade 10', section: 'A', studentId: 'STU-2024-0142', studentName: 'Aarav Sharma', gpa: 3.97, score: 98, ratingStars: 3, citation: 'Organized Teachers Day school assembly & highest aggregate in Term 1 mock exams.', status: 'Published', nominatedBy: 'Priya Menon (Class Teacher)', finalizedAt: '2025-09-30' },
-    { id: 'ASOM-2025-032', month: 'September 2025', academicYear: '2025-2026', classSection: 'Grade 10-B', className: 'Grade 10', section: 'B', studentId: 'STU-2026-022', studentName: 'Meera Krishnan', gpa: 3.95, score: 97, ratingStars: 3, citation: 'Consistent high marks in Computer Science and debate finalist.', status: 'Published', nominatedBy: 'Mr. Ravi Kumar (Class Teacher)', finalizedAt: '2025-09-30' },
-    { id: 'ASOM-2025-033', month: 'September 2025', academicYear: '2025-2026', classSection: 'Grade 9-A', className: 'Grade 9', section: 'A', studentId: 'STU-2026-032', studentName: 'Pooja Hegde', gpa: 3.94, score: 96, ratingStars: 3, citation: '100% attendance and leadership in peer study circle.', status: 'Published', nominatedBy: 'Ms. Anitha Verma (Class Teacher)', finalizedAt: '2025-09-30' },
-    { id: 'ASOM-2025-034', month: 'September 2025', academicYear: '2025-2026', classSection: 'Grade 5-A', className: 'Grade 5', section: 'A', studentId: 'STU-2026-052', studentName: 'Tara Srinivasan', gpa: 3.96, score: 98, ratingStars: 3, citation: 'Consistent perfection in reading and arithmetic logs.', status: 'Published', nominatedBy: 'Sunita Sen (Class Teacher)', finalizedAt: '2025-09-30' },
-]
-
+const SEED_ACADEMIC_SOM = []
 const SEED_NON_ACADEMIC_SOM = [
     // June 2025
     { id: 'NASOM-2025-001', month: 'June 2025', academicYear: '2025-2026', department: 'Stores & Procurement', employeeId: 'EMP-STR-001', employeeName: 'Gurpreet Singh', designation: 'Stores & Inventory Manager', kpiScore: 98, ratingStars: 3, citation: 'Zero audit variance during annual curriculum material receipt.', status: 'Published', nominatedBy: 'Joint Director of Operations', finalizedAt: '2025-06-30' },
@@ -775,7 +749,7 @@ const recordsOf = (rows, id) => {
 /** Load academic and non-academic nominations from som-config. Does not write the demo seed into PostgreSQL. */
 export async function hydrateRecognitionFromApi() {
     if (!recognitionApiMode()) {
-        recognitionMemory.academic = SEED_ACADEMIC_SOM
+        recognitionMemory.academic = []
         recognitionMemory.nonAcademic = SEED_NON_ACADEMIC_SOM
         recognitionMemory.ready = true
         emitRecognition()
@@ -790,8 +764,7 @@ export async function hydrateRecognitionFromApi() {
 }
 
 export const getAcademicSomRecords = () => {
-    if (recognitionMemory.ready) return recognitionMemory.academic
-    if (!recognitionApiMode()) return SEED_ACADEMIC_SOM
+    if (recognitionMemory.ready) return recognitionMemory.academic || []
     return []
 }
 
@@ -799,8 +772,8 @@ const saveRecognitionList = async (itemId, field, record) => {
     if (!recognitionMemory.ready) {
         if (recognitionApiMode()) await hydrateRecognitionFromApi()
         else {
-            recognitionMemory.academic = SEED_ACADEMIC_SOM
-            recognitionMemory.nonAcademic = SEED_NON_ACADEMIC_SOM
+            recognitionMemory.academic = recognitionMemory.academic || []
+            recognitionMemory.nonAcademic = recognitionMemory.nonAcademic || SEED_NON_ACADEMIC_SOM
             recognitionMemory.ready = true
         }
     }

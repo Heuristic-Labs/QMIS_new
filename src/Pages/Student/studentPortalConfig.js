@@ -1,12 +1,12 @@
-/** Default demo student profile for standalone Student login (unchanged behaviour). */
+/** Blank placeholder until /students/me (or enrolled roster) loads — never invent a demo identity. */
 export const DEFAULT_STUDENT_PROFILE = {
-    id: 'STU-2024-1042',
-    name: 'Arjun Sharma',
-    className: '10',
-    section: 'A',
-    classSection: '10-A',
-    rollNumber: '10-A-01',
-    admissionNumber: 'ADM-2024-1042',
+    id: '',
+    name: '',
+    className: '',
+    section: '',
+    classSection: '',
+    rollNumber: '',
+    admissionNumber: '',
 }
 
 /** Server class names already read "Grade 10", and an unplaced student has no section yet ("—" or blank). */

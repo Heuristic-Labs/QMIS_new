@@ -12,36 +12,8 @@ const DEFAULT_TIME_SLOTS = [
     { time: '11:30 AM -\n12:15 PM', label: '11:30 AM - 12:15 PM' },
 ]
 
-const DEFAULT_SCHEDULE = {
-    '09:00 AM - 09:45 AM': {
-        Monday: { subject: 'English', teacher: 'Ms. Anitha' },
-        Tuesday: { subject: 'Mathematics', teacher: 'Mr. Ravi' },
-        Wednesday: { subject: 'Science', teacher: 'Dr. Suresh' },
-        Thursday: { subject: 'Social Science', teacher: 'Mr. Karthik' },
-        Friday: { subject: 'Hindi', teacher: 'Mrs. Priya' },
-    },
-    '09:45 AM - 10:30 AM': {
-        Monday: { subject: 'Mathematics', teacher: 'Mr. Ravi' },
-        Tuesday: { subject: 'English', teacher: 'Ms. Anitha' },
-        Wednesday: { subject: 'Computer', teacher: 'Mr. Arjun' },
-        Thursday: { subject: 'Science', teacher: 'Dr. Suresh' },
-        Friday: { subject: 'Physical Education', teacher: 'Mr. Daniel' },
-    },
-    '10:45 AM - 11:30 AM': {
-        Monday: { subject: 'Science', teacher: 'Dr. Suresh' },
-        Tuesday: { subject: 'Social Science', teacher: 'Mr. Karthik' },
-        Wednesday: { subject: 'English', teacher: 'Ms. Anitha' },
-        Thursday: { subject: 'Mathematics', teacher: 'Mr. Ravi' },
-        Friday: { subject: 'Art', teacher: 'Ms. Latha' },
-    },
-    '11:30 AM - 12:15 PM': {
-        Monday: { subject: 'Library', teacher: 'Mrs. Meena' },
-        Tuesday: { subject: 'Science Lab', teacher: 'Dr. Suresh' },
-        Wednesday: { subject: 'Mathematics', teacher: 'Mr. Ravi' },
-        Thursday: { subject: 'English', teacher: 'Ms. Anitha' },
-        Friday: { subject: 'Moral Science', teacher: 'Mrs. Priya' },
-    },
-}
+/** Empty until a real timetable schedule is passed in. Never invent periods. */
+const DEFAULT_SCHEDULE = {}
 
 const DEFAULT_SUBJECT_COLORS = {
     English: 'bg-rose-50 text-rose-700',

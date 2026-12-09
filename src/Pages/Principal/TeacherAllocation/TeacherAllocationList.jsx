@@ -47,7 +47,9 @@ const readSnapshot = () => ({
 
 const TeacherAllocationList = () => {
     const location = useLocation()
-    const routeBase = location.pathname.startsWith('/admin') ? '/admin/academic/teacher-allocation' : ROUTE_BASE
+    const isAdminView = location.pathname.startsWith('/admin')
+    const routeBase = isAdminView ? '/admin/academic/teacher-allocation' : ROUTE_BASE
+    const canWriteAllocations = !isAdminView
     useClassCatalogVersion()
     const [snapshot, setSnapshot] = useState(readSnapshot)
     const [filters, setFilters] = useState(emptyTeacherAllocationFilters)
@@ -118,6 +120,12 @@ const TeacherAllocationList = () => {
                     Allocate newly joined and existing teachers to classes, subjects, and class teacher roles.
                     Teachers come from HR Employee Database after offer accept / staff create.
                 </p>
+                {isAdminView ? (
+                    <p className='text-sm text-[#B54708] bg-[#FFFAEB] border border-[#FEDF89] rounded-lg px-3 py-2 mb-4'>
+                        Admin can view teacher allocations here. Creating or changing allocations is Principal-owned —
+                        open Principal → Teacher Allocation to allocate, edit, or remove.
+                    </p>
+                ) : null}
                 {usingDemoRoster ? (
                     <p className='text-sm text-[#B54708] bg-[#FFFAEB] border border-[#FEDF89] rounded-lg px-3 py-2 mb-4'>
                         Demo mode: showing sample teachers (TEA-1001…). Sign in with API enabled and ensure HR has Active
@@ -289,12 +297,14 @@ const TeacherAllocationList = () => {
                                     </td>
                                     <td className='px-2 py-4 text-center rounded-e-lg'>
                                         <Dropdown buttonContent={<EllipsisIcon size={16} className='text-black' />}>
-                                            <NavLink
-                                                to={`${routeBase}/allocate/${row.employeeId}`}
-                                                className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
-                                            >
-                                                Allocate
-                                            </NavLink>
+                                            {canWriteAllocations ? (
+                                                <NavLink
+                                                    to={`${routeBase}/allocate/${row.employeeId}`}
+                                                    className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
+                                                >
+                                                    Allocate
+                                                </NavLink>
+                                            ) : null}
                                             {row.status !== 'Not Allocated' && (
                                                 <>
                                                     <NavLink
@@ -303,19 +313,23 @@ const TeacherAllocationList = () => {
                                                     >
                                                         View
                                                     </NavLink>
-                                                    <NavLink
-                                                        to={`${routeBase}/edit/${row.employeeId}`}
-                                                        className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
-                                                    >
-                                                        Edit
-                                                    </NavLink>
-                                                    <button
-                                                        type='button'
-                                                        onClick={() => setRemoveTarget(row)}
-                                                        className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
-                                                    >
-                                                        Remove Allocation
-                                                    </button>
+                                                    {canWriteAllocations ? (
+                                                        <>
+                                                            <NavLink
+                                                                to={`${routeBase}/edit/${row.employeeId}`}
+                                                                className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
+                                                            >
+                                                                Edit
+                                                            </NavLink>
+                                                            <button
+                                                                type='button'
+                                                                onClick={() => setRemoveTarget(row)}
+                                                                className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
+                                                            >
+                                                                Remove Allocation
+                                                            </button>
+                                                        </>
+                                                    ) : null}
                                                 </>
                                             )}
                                         </Dropdown>
