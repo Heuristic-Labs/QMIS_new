@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import ReactECharts from 'echarts-for-react'
 import {
     LayoutDashboard,
@@ -11,15 +11,11 @@ import {
     Percent,
     Clock,
 } from 'lucide-react'
-import {
-    KPI_CARDS,
-    UPCOMING_AUDITS,
-    CRITICAL_FINDINGS,
-    COMPLIANCE_SUMMARY,
-    severityBadgeColor,
-    AUDIT_TRENDS,
-    CHART_COLORS,
-} from './dashboardData'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { severityBadgeColor, CHART_COLORS } from './dashboardData'
+import { emptyAuditDashboardView, loadLiveAuditDashboard } from './liveDashboardLoader'
+import { FINDINGS_STORAGE_KEY } from '../FindingsCompliance/findingsComplianceData'
 
 const KPI_ICONS = {
     'Total Audits Scheduled': ClipboardList,
@@ -50,6 +46,28 @@ const thClass = 'px-2 py-3 text-[#0C1E5B] font-medium uppercase text-xs'
 const tdClass = 'px-2 py-3 text-[#667085] text-sm'
 
 const Dashboard = () => {
+    const apiOn = usesCampusApiForKey(FINDINGS_STORAGE_KEY)
+    const [view, setView] = useState(() => emptyAuditDashboardView())
+    const [apiNotice, setApiNotice] = useState(apiOn ? 'connected' : 'demo')
+
+    useEffect(() => {
+        let cancelled = false
+        loadLiveAuditDashboard()
+            .then((next) => {
+                if (!cancelled) {
+                    setView(next)
+                    setApiNotice(apiOn ? 'connected' : 'demo')
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setView(emptyAuditDashboardView())
+                    setApiNotice(apiOn ? 'failed' : 'demo')
+                }
+            })
+        return () => { cancelled = true }
+    }, [apiOn])
+
     const auditTrendsOption = useMemo(() => ({
         tooltip: { trigger: 'axis' },
         legend: {
@@ -60,7 +78,7 @@ const Dashboard = () => {
         grid: { left: 48, right: 24, top: 24, bottom: 48 },
         xAxis: {
             type: 'category',
-            data: AUDIT_TRENDS.labels,
+            data: view.auditTrends.labels,
             axisLine: { lineStyle: { color: '#E0E0E0' } },
             axisLabel: { color: '#667085', fontSize: 11 },
         },
@@ -74,7 +92,7 @@ const Dashboard = () => {
                 name: 'Monthly Audits Conducted',
                 type: 'line',
                 smooth: true,
-                data: AUDIT_TRENDS.auditsConducted,
+                data: view.auditTrends.auditsConducted,
                 areaStyle: { color: 'rgba(81, 93, 239, 0.1)' },
                 lineStyle: { color: CHART_COLORS.primary, width: 2 },
                 itemStyle: { color: CHART_COLORS.primary },
@@ -85,7 +103,7 @@ const Dashboard = () => {
                 name: 'Findings Raised',
                 type: 'line',
                 smooth: true,
-                data: AUDIT_TRENDS.findingsRaised,
+                data: view.auditTrends.findingsRaised,
                 lineStyle: { color: CHART_COLORS.warning, width: 2 },
                 itemStyle: { color: CHART_COLORS.warning },
                 symbol: 'circle',
@@ -95,14 +113,14 @@ const Dashboard = () => {
                 name: 'Findings Closed',
                 type: 'line',
                 smooth: true,
-                data: AUDIT_TRENDS.findingsClosed,
+                data: view.auditTrends.findingsClosed,
                 lineStyle: { color: CHART_COLORS.success, width: 2 },
                 itemStyle: { color: CHART_COLORS.success },
                 symbol: 'circle',
                 symbolSize: 6,
             },
         ],
-    }), [])
+    }), [view.auditTrends])
 
     const complianceBarOption = useMemo(() => ({
         tooltip: {
@@ -113,7 +131,7 @@ const Dashboard = () => {
         grid: { left: 48, right: 24, top: 16, bottom: 32 },
         xAxis: {
             type: 'category',
-            data: COMPLIANCE_SUMMARY.map((item) => item.department),
+            data: view.complianceSummary.map((item) => item.department),
             axisLabel: { color: '#667085', fontSize: 11 },
             axisLine: { lineStyle: { color: '#E0E0E0' } },
         },
@@ -125,7 +143,7 @@ const Dashboard = () => {
         },
         series: [{
             type: 'bar',
-            data: COMPLIANCE_SUMMARY.map((item) => item.compliance),
+            data: view.complianceSummary.map((item) => item.compliance),
             barWidth: 36,
             itemStyle: {
                 color: CHART_COLORS.primary,
@@ -139,7 +157,7 @@ const Dashboard = () => {
                 fontSize: 11,
             },
         }],
-    }), [])
+    }), [view.complianceSummary])
 
     return (
         <section className='space-y-6'>
@@ -155,8 +173,20 @@ const Dashboard = () => {
                 </div>
             </div>
 
+            <IntegrationNotice
+                state={apiNotice}
+                title={apiNotice === 'connected' ? 'Live audit dashboard' : apiNotice === 'failed' ? 'Dashboard load failed' : 'Local audit dashboard'}
+                description={
+                    apiNotice === 'connected'
+                        ? 'KPIs are computed from hydrated plans, findings and monitoring collections.'
+                        : apiNotice === 'failed'
+                            ? 'Could not hydrate audit collections. Showing zeros (no demo seed).'
+                            : 'Sign in to the audit API for live KPIs. Offline mode shows empty/local values only.'
+                }
+            />
+
             <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'>
-                {KPI_CARDS.map((card) => {
+                {view.kpiCards.map((card) => {
                     const Icon = KPI_ICONS[card.label] ?? ClipboardList
                     return (
                         <div key={card.label} className='bg-white rounded-2xl shadow-md p-4'>
@@ -196,7 +226,9 @@ const Dashboard = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {UPCOMING_AUDITS.map((row) => (
+                            {view.upcomingAudits.length === 0 ? (
+                                <tr><td colSpan={4} className={`${tdClass} text-center py-6`}>No upcoming audits.</td></tr>
+                            ) : view.upcomingAudits.map((row) => (
                                 <tr key={row.auditId} className='border-b border-[#f2f4f7] hover:bg-[#f2f4f7]'>
                                     <td className={`${tdClass} font-medium text-[#1E1E1E] rounded-s-lg`}>{row.auditId}</td>
                                     <td className={tdClass}>{row.auditType}</td>
@@ -218,12 +250,14 @@ const Dashboard = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {CRITICAL_FINDINGS.map((row) => (
+                            {view.criticalFindings.length === 0 ? (
+                                <tr><td colSpan={3} className={`${tdClass} text-center py-6`}>No critical findings.</td></tr>
+                            ) : view.criticalFindings.map((row) => (
                                 <tr key={row.findingId} className='border-b border-[#f2f4f7] hover:bg-[#f2f4f7]'>
                                     <td className={`${tdClass} font-medium text-[#1E1E1E] rounded-s-lg`}>{row.findingId}</td>
                                     <td className={tdClass}>{row.department}</td>
                                     <td className={`${tdClass} rounded-e-lg`}>
-                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${severityBadgeColor[row.severity]}`}>
+                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${severityBadgeColor[row.severity] || ''}`}>
                                             {row.severity}
                                         </span>
                                     </td>
@@ -243,7 +277,7 @@ const Dashboard = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {COMPLIANCE_SUMMARY.map((row) => (
+                        {view.complianceSummary.map((row) => (
                             <tr key={row.department} className='border-b border-[#f2f4f7] hover:bg-[#f2f4f7]'>
                                 <td className={`${tdClass} font-medium text-[#1E1E1E] rounded-s-lg`}>{row.department}</td>
                                 <td className={`${tdClass} rounded-e-lg`}>

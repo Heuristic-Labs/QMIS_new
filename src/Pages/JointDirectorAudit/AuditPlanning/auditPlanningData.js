@@ -153,15 +153,20 @@ export const auditTypeBadgeColor = {
 
 export const AUDIT_PLANS_STORAGE_KEY = 'schoolerp-jd-audit-plans-v1'
 export function getAuditPlans() {
-    return ensureCampusSeed('schoolerp-jd-audit-plans-v1', DEFAULT_AUDIT_PLANS)
+    // API mode: never auto-seed DEFAULT fixtures — empty until hydrate/server rows.
+    if (usesCampusApiForKey(AUDIT_PLANS_STORAGE_KEY)) {
+        return ensureCampusSeed(AUDIT_PLANS_STORAGE_KEY, [])
+    }
+    return ensureCampusSeed(AUDIT_PLANS_STORAGE_KEY, DEFAULT_AUDIT_PLANS)
 }
 export function saveAuditPlans(rows) {
-    return saveCampusJson('schoolerp-jd-audit-plans-v1', rows)
+    return saveCampusJson(AUDIT_PLANS_STORAGE_KEY, rows)
 }
 export function hydrateAuditPlansFromApi() {
-    if (!usesCampusApiForKey('schoolerp-jd-audit-plans-v1')) return Promise.resolve(false)
-    return hydrateCampusKey('schoolerp-jd-audit-plans-v1', DEFAULT_AUDIT_PLANS)
+    if (!usesCampusApiForKey(AUDIT_PLANS_STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(AUDIT_PLANS_STORAGE_KEY, [])
 }
-/** Static seed / fallback — list pages should call getAuditPlans() after hydrate */
-export const AUDIT_PLANS = DEFAULT_AUDIT_PLANS
+export const usesApiStore = () => usesCampusApiForKey(AUDIT_PLANS_STORAGE_KEY)
+/** @deprecated Use getAuditPlans() after hydrate — constant was the old mock seed. */
+export const AUDIT_PLANS = []
 

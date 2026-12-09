@@ -258,5 +258,8 @@ export const getAuditReports = () => {
 export const getAuditReportById = (id) =>
     getAuditReports().find((item) => item.id === id || item.auditNumber === id) ?? null
 
-export const hydrateFromApi = (seed = DEFAULT_AUDIT_REPORTS) => hydrateCampusKey(STORAGE_KEY, seed)
+export const hydrateFromApi = (seed = []) => {
+    if (!usesCampusApiForKey(STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(STORAGE_KEY, seed)
+}
 export const usesApiStore = () => usesCampusApiForKey(STORAGE_KEY)

@@ -204,8 +204,9 @@ export function saveFindings(rows) {
     return saveCampusJson('schoolerp-jd-audit-findings-v1', rows)
 }
 export function hydrateFindingsFromApi() {
-    if (!usesCampusApiForKey('schoolerp-jd-audit-findings-v1')) return Promise.resolve(false)
-    return hydrateCampusKey('schoolerp-jd-audit-findings-v1', [])
+    if (!usesCampusApiForKey(FINDINGS_STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(FINDINGS_STORAGE_KEY, [])
 }
+export const usesApiStore = () => usesCampusApiForKey(FINDINGS_STORAGE_KEY)
 /** @deprecated Use getFindings() after hydrate — constant was the old mock seed. */
 export const FINDINGS = []

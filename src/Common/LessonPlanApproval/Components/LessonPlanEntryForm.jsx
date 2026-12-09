@@ -1,14 +1,16 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Upload } from 'lucide-react'
+import { toast } from 'react-toastify'
 import {
     ACADEMIC_YEAR_OPTIONS,
     MONTH_OPTIONS,
-    addLessonPlan,
+    submitNewLessonPlan,
     CLASS_OPTIONS,
     SECTION_OPTIONS,
     SUBJECT_OPTIONS,
 } from '../lessonPlanApprovalData'
+import { canUseLessonPlansApi } from '../../../services/lessonPlansApi'
 import { PLANNING_COLUMNS, emptyPlanningRow } from '../lessonPlanTemplate'
 
 const inputClass = 'text-sm text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-2 w-full bg-white'
@@ -53,20 +55,35 @@ const LessonPlanEntryForm = ({ submitterName, submitterRole, successPath }) => {
     const setHeaderField = (key, value) => setHeader((current) => ({ ...current, [key]: value }))
     const updateRow = (id, key, value) => setRows((current) => current.map((row) => (row.id === id ? { ...row, [key]: value } : row)))
 
-    const submit = () => {
-        if (!header.subject || !header.className || !header.section || !header.academicYear || !header.month || !header.weekNo || !header.fromDate || !header.toDate) return
+    const [saving, setSaving] = useState(false)
+
+    const submit = async () => {
+        if (!header.subject || !header.className || !header.section || !header.academicYear || !header.month || !header.weekNo || !header.fromDate || !header.toDate) {
+            toast.error('Fill subject, class, section, year, month, week and dates.')
+            return
+        }
         if (!rows.length) return
-        addLessonPlan({
-            ...header,
-            ...summary,
-            fromDate: toDisplayDate(header.fromDate),
-            toDate: toDisplayDate(header.toDate),
-            planningRows: rows,
-            attachment: header.attachmentName,
-            submitterName,
-            submitterRole,
-        })
-        navigate(successPath)
+        setSaving(true)
+        try {
+            await submitNewLessonPlan({
+                ...header,
+                ...summary,
+                fromDate: toDisplayDate(header.fromDate),
+                toDate: toDisplayDate(header.toDate),
+                planningRows: rows,
+                attachment: header.attachmentName,
+                submitterName,
+                submitterRole,
+            })
+            toast.success(canUseLessonPlansApi()
+                ? 'Lesson plan submitted for academic approval.'
+                : 'Lesson plan saved locally (API off).')
+            navigate(successPath)
+        } catch (err) {
+            toast.error(err?.message || 'Lesson plan could not be submitted.')
+        } finally {
+            setSaving(false)
+        }
     }
 
     return (
@@ -146,7 +163,14 @@ const LessonPlanEntryForm = ({ submitterName, submitterRole, successPath }) => {
                         <label key={key} className='text-sm'>{label}<input className={inputClass} value={summary[key]} onChange={(e) => setSummary({ ...summary, [key]: e.target.value })} /></label>
                     ))}
                 </div>
-                <button type='button' onClick={submit} className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md cursor-pointer'>Submit for Approval</button>
+                <button
+                    type='button'
+                    onClick={submit}
+                    disabled={saving}
+                    className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md cursor-pointer disabled:opacity-60'
+                >
+                    {saving ? 'Submitting…' : 'Submit for Approval'}
+                </button>
             </div>
         </section>
     )

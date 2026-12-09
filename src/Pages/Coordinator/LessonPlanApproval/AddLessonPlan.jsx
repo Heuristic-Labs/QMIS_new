@@ -6,7 +6,7 @@ const AddLessonPlan = () => (
     <LessonPlanEntryForm
         submitterName={COORDINATOR_NAME}
         submitterRole={COORDINATOR_ROLE}
-        successPath='/coordinator/lesson-plan-approval'
+        successPath='/coordinator/lesson-plan/submissions'
     />
 )
 

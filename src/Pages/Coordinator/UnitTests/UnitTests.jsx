@@ -14,9 +14,11 @@ import {
     filterUnitTests,
     formatTestDate,
     getUnitTests,
+    hydrateUnitTestsFromApi,
     ROUTE_BASE,
     SECTIONS,
     SUBJECTS,
+    UNIT_TESTS_UPDATED_EVENT,
 } from './unitTestsData'
 
 const emptyFilters = {
@@ -263,10 +265,33 @@ const UnitTestsList = ({ items }) => {
 const UnitTests = () => {
     const location = useLocation()
     const [items, setItems] = useState(() => getUnitTests())
+    const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        setItems(getUnitTests())
+        let cancelled = false
+        const sync = () => {
+            if (!cancelled) setItems(getUnitTests())
+        }
+        setLoading(true)
+        hydrateUnitTestsFromApi()
+            .finally(() => {
+                sync()
+                if (!cancelled) setLoading(false)
+            })
+        window.addEventListener(UNIT_TESTS_UPDATED_EVENT, sync)
+        return () => {
+            cancelled = true
+            window.removeEventListener(UNIT_TESTS_UPDATED_EVENT, sync)
+        }
     }, [location.key])
+
+    if (loading) {
+        return (
+            <section className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>
+                Loading unit tests…
+            </section>
+        )
+    }
 
     if (items.length === 0) {
         return (

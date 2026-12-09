@@ -341,5 +341,8 @@ export const getRcaById = (id) =>
 export const getRcaByObservationId = (observationId) =>
     getRcaRecords().find((item) => item.observationId === observationId) ?? null
 
-export const hydrateFromApi = (seed = DEFAULT_RCA_RECORDS) => hydrateCampusKey(STORAGE_KEY, seed)
+export const hydrateFromApi = (seed = []) => {
+    if (!usesCampusApiForKey(STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(STORAGE_KEY, seed)
+}
 export const usesApiStore = () => usesCampusApiForKey(STORAGE_KEY)

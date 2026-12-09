@@ -26,11 +26,13 @@ import {
     filterUnitTests,
     formatTestDate,
     getUnitTests,
+    hydrateUnitTestsFromApi,
     saveUnitTests,
     calculateGrade,
     ROUTE_BASE,
     SECTIONS,
     SUBJECTS,
+    UNIT_TESTS_UPDATED_EVENT,
 } from './unitTestsData'
 import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
@@ -52,7 +54,7 @@ const DEFAULT_STUDENT_MARKS = [
 ]
 
 const UnitTests = () => {
-    const { role } = useAuth()
+    const { role, name: authName, email: authEmail } = useAuth()
     const canDelete = canRoleDelete(role)
     const isTeacher = role === 'teacher'
 
@@ -68,19 +70,28 @@ const UnitTests = () => {
     const [studentScores, setStudentScores] = useState([])
 
     useEffect(() => {
-        setAllTests(getUnitTests())
+        let cancelled = false
+        const sync = () => {
+            if (!cancelled) setAllTests(getUnitTests())
+        }
+        hydrateUnitTestsFromApi().finally(sync)
+        window.addEventListener(UNIT_TESTS_UPDATED_EVENT, sync)
+        return () => {
+            cancelled = true
+            window.removeEventListener(UNIT_TESTS_UPDATED_EVENT, sync)
+        }
     }, [])
 
-    // Restrict visibility: Teachers only see their own tests (Anita Verma / Mathematics)
-    // Higher roles (Coordinator, Principal, Director, Admin) see all tests
+    // Teachers see their authored rows (createdBy / teacher match). Other roles see the full hydrated list.
     const roleScopedTests = useMemo(() => {
-        if (isTeacher) {
-            return allTests.filter(
-                (test) => test.teacher === 'Anita Verma' || test.subject === 'Mathematics'
-            )
-        }
-        return allTests
-    }, [allTests, isTeacher])
+        if (!isTeacher) return allTests
+        const me = String(authEmail || authName || '').trim().toLowerCase()
+        if (!me) return allTests
+        return allTests.filter((test) => {
+            const owner = String(test.createdBy || test.teacher || test.teacherId || '').trim().toLowerCase()
+            return !owner || owner === me || owner.includes(me) || me.includes(owner)
+        })
+    }, [allTests, isTeacher, authEmail, authName])
 
     const filteredItems = useMemo(
         () => filterUnitTests(roleScopedTests, filters),

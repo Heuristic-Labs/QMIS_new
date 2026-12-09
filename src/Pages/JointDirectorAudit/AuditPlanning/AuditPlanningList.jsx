@@ -1,27 +1,60 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, EllipsisIcon, Plus, Download } from 'lucide-react'
 import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 import {
-    AUDIT_PLANS,
     AUDIT_TYPES,
     DEPARTMENTS,
     STATUS_OPTIONS,
+    getAuditPlans,
+    hydrateAuditPlansFromApi,
     priorityBadgeColor,
     statusBadgeColor,
     auditTypeBadgeColor,
+    usesApiStore,
 } from './auditPlanningData'
 
 const AuditPlanningList = () => {
+    const [plans, setPlans] = useState(() => getAuditPlans())
+    const [apiNotice, setApiNotice] = useState(usesApiStore() ? 'connected' : 'demo')
     const [fromDate, setFromDate] = useState(new Date())
     const [toDate, setToDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
 
+    useEffect(() => {
+        let cancelled = false
+        if (usesApiStore()) {
+            hydrateAuditPlansFromApi()
+                .then((ok) => {
+                    if (!cancelled) {
+                        setApiNotice(ok ? 'connected' : 'failed')
+                        setPlans(getAuditPlans())
+                    }
+                })
+        } else {
+            setPlans(getAuditPlans())
+        }
+        return () => { cancelled = true }
+    }, [])
+
     return (
         <section>
+            <IntegrationNotice
+                state={apiNotice}
+                title={apiNotice === 'connected' ? 'Live audit plans' : apiNotice === 'failed' ? 'Audit plans unavailable' : 'Local audit plans'}
+                description={
+                    apiNotice === 'connected'
+                        ? 'Plans load from the campus audit API. Empty means none scheduled yet.'
+                        : apiNotice === 'failed'
+                            ? 'Could not load plans from the server. Showing empty list (no demo seed).'
+                            : 'Plans are browser-stored until you sign in to the audit API.'
+                }
+                className='mb-4'
+            />
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <p className='text-sm text-[#667085] mb-4'>
                     Create and schedule audits across departments. Track planned, in-progress, and completed audit cycles.
@@ -142,7 +175,7 @@ const AuditPlanningList = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {AUDIT_PLANS.map((plan) => (
+                            {plans.map((plan) => (
                                 <tr key={plan.id} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7]'>
                                     <td className='px-2 py-4 font-medium text-[#1E1E1E] rounded-s-lg'>{plan.id}</td>
                                     <td className='px-2 py-4 max-w-[180px] truncate' title={plan.title}>{plan.title}</td>
@@ -188,7 +221,7 @@ const AuditPlanningList = () => {
             </div>
 
             <div className='flex justify-between items-center px-4 mt-4'>
-                <p className='text-sm font-medium text-[#515DEF]'>Showing 1 to {AUDIT_PLANS.length} of {AUDIT_PLANS.length} entries</p>
+                <p className='text-sm font-medium text-[#515DEF]'>Showing 1 to {plans.length} of {plans.length} entries</p>
                 <div className='flex justify-center gap-x-2 flex-wrap'>
                     <button type='button' className='size-8 flex justify-center items-center p-2 bg-white text-[#515DEF] border border-[#E2E8F0] hover:bg-[#515DEF] hover:text-white rounded-full cursor-pointer'>
                         <ChevronLeft size={16} />

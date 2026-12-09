@@ -3,15 +3,22 @@ import { NavLink, useLocation } from 'react-router-dom'
 
 /**
  * One "Lesson Plan" area for Teacher and Coordinator: the submission list (all statuses, add new)
- * and the approved plans used for delivery (Mark as Done). Both keep their existing URLs.
+ * and the approved plans used for delivery (Mark as Done). Coordinators also get the review queue.
  */
 const LessonPlanTabs = () => {
     const { pathname } = useLocation()
-    const prefix = pathname.startsWith('/coordinator') ? '/coordinator' : '/teacher'
-    const tabs = [
-        { to: `${prefix}/lesson-plan-approval`, label: 'My Submissions', hint: 'Add plans and track approval' },
-        { to: `${prefix}/lesson-plan/my-lesson-plan`, label: 'Approved & Delivery', hint: 'Mark approved plans as done' },
-    ]
+    const isCoordinator = pathname.startsWith('/coordinator')
+    const prefix = isCoordinator ? '/coordinator' : '/teacher'
+    const tabs = isCoordinator
+        ? [
+            { to: `${prefix}/lesson-plan/submissions`, label: 'My Submissions', hint: 'Add plans and track approval' },
+            { to: `${prefix}/lesson-plan-approval`, label: 'Review queue', hint: 'Approve plans waiting for you' },
+            { to: `${prefix}/lesson-plan/my-lesson-plan`, label: 'Approved & Delivery', hint: 'Mark approved plans as done' },
+        ]
+        : [
+            { to: `${prefix}/lesson-plan-approval`, label: 'My Submissions', hint: 'Add plans and track approval' },
+            { to: `${prefix}/lesson-plan/my-lesson-plan`, label: 'Approved & Delivery', hint: 'Mark approved plans as done' },
+        ]
 
     return (
         <nav aria-label='Lesson plan sections' className='flex gap-6 border-b border-[#F2F4F7] mb-6 overflow-x-auto'>

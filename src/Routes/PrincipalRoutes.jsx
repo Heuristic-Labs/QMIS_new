@@ -49,6 +49,8 @@ import PrincipalMarkEntryReview from '../Pages/Principal/MarkEntryApproval/Princ
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import LiveAcademicAnalyticsPage from '../Common/Academic/LiveAcademicAnalyticsPage'
 import PrincipalMarkEntry from '../Pages/Principal/MarkEntryApproval/PrincipalMarkEntry'
+import LessonPlanApproval from '../Pages/Principal/LessonPlanApproval/LessonPlanApproval'
+import LessonPlanGroupDetail from '../Common/LessonPlanApproval/Components/LessonPlanGroupDetail'
 import HostelGatePassApprovals from '../Pages/Principal/GatePass/HostelGatePassApprovals'
 
 const PrincipalRoutes = () => {
@@ -71,6 +73,8 @@ const PrincipalRoutes = () => {
             <Route path="/principal/mark-entry-approval" element={<PrincipalMarkEntryApproval />} />
             <Route path="/principal/mark-entry-approval/review/:contextKey" element={<PrincipalMarkEntryReview />} />
             <Route path="/principal/student-evaluation/mark-entry-approval" element={<Navigate to="/principal/mark-entry-approval" replace />} />
+            <Route path="/principal/lesson-plan-approval" element={<LessonPlanApproval />} />
+            <Route path="/principal/lesson-plan-approval/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />
             <Route path="/principal/student-evaluation/report-cards" element={<ReportCardsPage />} />
             <Route path="/principal/student-evaluation/analytics" element={<LiveAcademicAnalyticsPage />} />
             <Route path="/principal/class-timetable" element={<ClassTimetableList />} />

@@ -7,6 +7,7 @@ import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import {
     getRcaRecords,
+    hydrateFromApi,
     DEPARTMENTS,
     PRIORITIES,
     RCA_STATUSES,
@@ -22,7 +23,11 @@ const RootCauseAnalysis = () => {
     const [exportModal, setExportModal] = useState(false)
 
     useEffect(() => {
-        setRecords(getRcaRecords())
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setRecords(getRcaRecords())
+        })
+        return () => { cancelled = true }
     }, [location.pathname])
 
     return (

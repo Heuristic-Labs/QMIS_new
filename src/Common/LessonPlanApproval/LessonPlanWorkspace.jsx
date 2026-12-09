@@ -20,19 +20,23 @@ import {
     getApprovedLessonPlansBySubmitter,
     getLessonPlansBySubmitter,
     groupLessonPlansByTeacherSubject,
+    hydrateLessonPlansFromApi,
     SECTION_OPTIONS,
     SUBJECT_OPTIONS,
 } from './lessonPlanApprovalData'
+import { canUseLessonPlansApi } from '../../services/lessonPlansApi'
 import { getLessonPlanWorkspaceConfig } from './lessonPlanWorkspaceConfig'
 
 const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
     const config = getLessonPlanWorkspaceConfig(role)
+    const api = canUseLessonPlansApi()
     const [urlParams, setUrlParams] = useSearchParams()
     const initialTableState = parseTableState(urlParams)
-    const loadPlans = () => mode === 'approved'
+    const loadLocalPlans = () => mode === 'approved'
         ? getApprovedLessonPlansBySubmitter(config?.submitterName)
         : getLessonPlansBySubmitter(config?.submitterName)
-    const [plans, setPlans] = useState(loadPlans)
+    const [plans, setPlans] = useState(() => (api ? [] : loadLocalPlans()))
+    const [loading, setLoading] = useState(api)
     const [search, setSearch] = useState(initialTableState.query)
     const [subject, setSubject] = useState(initialTableState.filters.subject || '')
     const [className, setClassName] = useState(initialTableState.filters.className || '')
@@ -42,6 +46,29 @@ const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
     const [toDate, setToDate] = useState(initialTableState.filters.toDate || '')
     const [page, setPage] = useState(initialTableState.page)
     const [pageSize, setPageSize] = useState(urlParams.has('pageSize') ? initialTableState.pageSize : 5)
+
+    const refreshPlans = () => {
+        if (!api) {
+            setPlans(loadLocalPlans())
+            setLoading(false)
+            return Promise.resolve()
+        }
+        setLoading(true)
+        return hydrateLessonPlansFromApi({ mine: true })
+            .then((rows) => {
+                const next = mode === 'approved'
+                    ? rows.filter((plan) => plan.approvalStatus === 'Approved')
+                    : rows
+                setPlans(next)
+            })
+            .catch(() => setPlans([]))
+            .finally(() => setLoading(false))
+    }
+
+    useEffect(() => {
+        refreshPlans()
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when mode/api flips
+    }, [api, mode, role])
 
     const filteredPlans = useMemo(() => filterLessonPlans(plans, {
         search,
@@ -127,7 +154,9 @@ const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
             <PageHeader
                 title={title}
                 description={description}
-                context={`${config.submitterName} · ${counts.total} browser-stored plans`}
+                context={api
+                    ? `${counts.total} live plan${counts.total === 1 ? '' : 's'}`
+                    : `${config.submitterName} · ${counts.total} browser-stored plans`}
                 actions={mode === 'submitted' ? (
                     <NavLink to={config.createRoute} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'>
                         <Plus aria-hidden='true' size={16} /> Add lesson plan
@@ -136,9 +165,11 @@ const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
             />
 
             <IntegrationNotice
-                state='demo'
-                title='Local lesson-plan workflow'
-                description='Drafts and decisions are browser-stored demonstration records. Production review must be persisted by the academic API with version history, reviewer identity, notifications and published visibility rules.'
+                state={api ? 'connected' : 'demo'}
+                title={api ? 'Live lesson-plan workflow' : 'Local lesson-plan workflow'}
+                description={api
+                    ? 'Your submissions are loaded from the academic API. Create and submit writes through create + submit endpoints.'
+                    : 'Drafts and decisions are browser-stored demonstration records. Sign in to use the academic API.'}
             />
 
             <div className='grid grid-cols-2 gap-3 lg:grid-cols-5'>
@@ -201,7 +232,7 @@ const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
                     )}
                     actions={(
                         <>
-                            <button type='button' onClick={() => setPlans(loadPlans())} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'>
+                            <button type='button' onClick={() => refreshPlans()} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'>
                                 <RefreshCw aria-hidden='true' size={16} /> Refresh
                             </button>
                             <button type='button' disabled title='Lesson-plan export API is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'>
@@ -212,11 +243,15 @@ const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
                 />
                 <DataTable
                     caption={title}
-                    rows={pagination.rows}
+                    rows={loading ? [] : pagination.rows}
                     columns={columns}
                     rowKey='key'
-                    emptyTitle={plans.length ? 'No matching lesson plans' : 'No lesson plans yet'}
-                    emptyDescription={plans.length ? 'Clear or adjust the filters to see more plan groups.' : 'Create a lesson plan to begin the review workflow.'}
+                    emptyTitle={loading ? 'Loading lesson plans…' : plans.length ? 'No matching lesson plans' : 'No lesson plans yet'}
+                    emptyDescription={loading
+                        ? 'Fetching your plans from the academic API.'
+                        : plans.length
+                            ? 'Clear or adjust the filters to see more plan groups.'
+                            : 'Create a lesson plan to begin the review workflow.'}
                     renderActions={(group) => (
                         <NavLink
                             to={buildLessonPlanGroupHref(config.routePrefix, group.submitterName, group.subject, mode === 'approved' ? 'mark-as-done' : 'submissions')}

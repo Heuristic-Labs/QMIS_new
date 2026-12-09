@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
     ArrowLeft,
@@ -12,9 +12,12 @@ import { IntegrationNotice, StatusBadge } from '../../../Common/ui'
 import { getFindingLifecycle } from '../../../Common/AuditGovernance/auditGovernanceState'
 import {
     getFindingById,
+    getFindings,
+    hydrateFindingsFromApi,
     severityBadgeColor,
     statusBadgeColor,
     complianceBadgeColor,
+    usesApiStore,
 } from './findingsComplianceData'
 
 const Section = ({ title, icon, children }) => (
@@ -39,8 +42,27 @@ const Field = ({ label, value }) => (
 const ViewFinding = () => {
     const navigate = useNavigate()
     const { id } = useParams()
-    const finding = getFindingById(id)
+    const apiOn = usesApiStore()
+    const [finding, setFinding] = useState(() => getFindingById(id))
+    const [apiNotice, setApiNotice] = useState(apiOn ? 'connected' : 'demo')
     const lifecycle = finding ? getFindingLifecycle(finding) : []
+
+    useEffect(() => {
+        let cancelled = false
+        if (apiOn) {
+            hydrateFindingsFromApi()
+                .then((ok) => {
+                    if (!cancelled) {
+                        setApiNotice(ok ? 'connected' : 'failed')
+                        void getFindings()
+                        setFinding(getFindingById(id))
+                    }
+                })
+        } else {
+            setFinding(getFindingById(id))
+        }
+        return () => { cancelled = true }
+    }, [apiOn, id])
 
     if (!finding) {
         return (
@@ -97,9 +119,15 @@ const ViewFinding = () => {
             </div>
 
             <IntegrationNotice
-                state='demo'
-                title='Governance record preview'
-                description='The record below exposes the intended finding lifecycle. Evidence binaries, auditee RCA/CAPA submissions, immutable timestamps, reviewer signatures and closure approval must come from backend services.'
+                state={apiNotice}
+                title={apiNotice === 'connected' ? 'Live finding record' : apiNotice === 'failed' ? 'Finding load failed' : 'Governance record preview'}
+                description={
+                    apiNotice === 'connected'
+                        ? 'This finding is loaded from the campus audit API.'
+                        : apiNotice === 'failed'
+                            ? 'Could not refresh this finding from the server.'
+                            : 'Evidence binaries, auditee RCA/CAPA submissions, immutable timestamps, reviewer signatures and closure approval require the audit API.'
+                }
             />
 
             <div className='rounded-2xl border border-[var(--erp-line)] bg-white p-4 shadow-sm' aria-label='Finding lifecycle'>

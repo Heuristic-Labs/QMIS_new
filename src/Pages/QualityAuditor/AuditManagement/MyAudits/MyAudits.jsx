@@ -5,9 +5,12 @@ import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download, EllipsisIcon } from 'lucide-react'
 import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
+import IntegrationNotice from '../../../../Common/ui/IntegrationNotice'
 import {
     getMyAudits,
+    hydrateFromApi,
     updateAuditStatus,
+    usesApiStore,
     DEPARTMENTS,
     AUDIT_TYPES,
     PRIORITIES,
@@ -20,12 +23,25 @@ const MyAudits = () => {
     const location = useLocation()
     const navigate = useNavigate()
     const [audits, setAudits] = useState(() => getMyAudits())
+    const [apiNotice, setApiNotice] = useState(usesApiStore() ? 'connected' : 'demo')
     const [fromDate, setFromDate] = useState(new Date())
     const [toDate, setToDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
 
     useEffect(() => {
-        setAudits(getMyAudits())
+        let cancelled = false
+        if (usesApiStore()) {
+            hydrateFromApi()
+                .then((ok) => {
+                    if (!cancelled) {
+                        setApiNotice(ok ? 'connected' : 'failed')
+                        setAudits(getMyAudits())
+                    }
+                })
+        } else {
+            setAudits(getMyAudits())
+        }
+        return () => { cancelled = true }
     }, [location.pathname])
 
     const handleStartOrResume = (id) => {
@@ -70,6 +86,18 @@ const MyAudits = () => {
 
     return (
         <section>
+            <IntegrationNotice
+                state={apiNotice}
+                title={apiNotice === 'connected' ? 'Live assigned audits' : apiNotice === 'failed' ? 'Assigned audits unavailable' : 'Local assigned audits'}
+                description={
+                    apiNotice === 'connected'
+                        ? 'Assignments load from the campus audit API.'
+                        : apiNotice === 'failed'
+                            ? 'Could not load assignments. Showing empty list (no demo seed).'
+                            : 'Assignments are browser-stored until you sign in to the audit API.'
+                }
+                className='mb-4'
+            />
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <p className='text-sm text-[#667085] mb-4'>
                     Shows audits assigned to the logged-in auditor.

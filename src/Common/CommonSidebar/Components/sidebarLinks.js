@@ -1819,7 +1819,7 @@ export const coordinatorSidebarLinks = [
         subLinks: [
             { icon: CalendarDays, title: "Class Timetable", to: "/coordinator/class/class-timetable" },
             { icon: UserPlus, title: "Section assignment", to: "/coordinator/student-placement" },
-            { icon: NotebookPen, title: "Lesson Plan", to: "/coordinator/lesson-plan/my-lesson-plan" },
+            { icon: NotebookPen, title: "Lesson Plan", to: "/coordinator/lesson-plan/submissions" },
             { icon: ClipboardCheck, title: "Lesson Plan Approval", to: "/coordinator/lesson-plan-approval" },
             { icon: UserPlus, title: "Extended Class", to: "/coordinator/class/extra-class" },
             { icon: MonitorPlay, title: "Online Class", to: "/coordinator/class/online-class" },
@@ -3129,6 +3129,12 @@ export const principalSidebarLinks = [
             { icon: FileText, title: "Progress Report Cards", to: "/principal/student-evaluation/report-cards" },
             { icon: BarChart3, title: "Performance Analytics", to: "/principal/student-evaluation/analytics" },
         ],
+    },
+    {
+        id: "principal-lesson-plans",
+        title: "Lesson Plan Approval",
+        to: "/principal/lesson-plan-approval",
+        icon: ClipboardCheck,
     },
     {
         id: 4,

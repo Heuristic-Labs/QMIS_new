@@ -55,6 +55,7 @@ import AcademicCalendar from '../Pages/Coordinator/AcademicCalendar/AcademicCale
 import SubmitLessonPlan from '../Pages/Coordinator/LessonPlanApproval/SubmitLessonPlan'
 import AddLessonPlan from '../Pages/Coordinator/LessonPlanApproval/AddLessonPlan'
 import MyLessonPlan from '../Pages/Coordinator/LessonPlanApproval/MyLessonPlan'
+import LessonPlanReview from '../Pages/Coordinator/LessonPlanReview/LessonPlanReview'
 import LessonPlanGroupDetail from '../Common/LessonPlanApproval/Components/LessonPlanGroupDetail'
 import AnnouncementList from '../Pages/Coordinator/Announcement/AnnouncementList'
 import ViewAnnouncement from '../Pages/Coordinator/Announcement/ViewAnnouncement'
@@ -122,9 +123,11 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/announcement" element={<AnnouncementList />} />
             <Route path="/coordinator/announcement/view/:id" element={<ViewAnnouncement />} />
             <Route path="/coordinator/academic-calendar" element={<AcademicCalendar />} />
-            <Route path="/coordinator/lesson-plan-approval" element={<SubmitLessonPlan />} />
+            <Route path="/coordinator/lesson-plan-approval" element={<LessonPlanReview />} />
+            <Route path="/coordinator/lesson-plan-review" element={<Navigate to="/coordinator/lesson-plan-approval" replace />} />
             <Route path="/coordinator/lesson-plan-approval/add" element={<AddLessonPlan />} />
             <Route path="/coordinator/lesson-plan-approval/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />
+            <Route path="/coordinator/lesson-plan/submissions" element={<SubmitLessonPlan />} />
             <Route path="/coordinator/lesson-plan/my-lesson-plan" element={<MyLessonPlan />} />
             <Route path="/coordinator/lesson-plan/my-lesson-plan/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />
             <Route path="/coordinator/academic/coordinator-grade-bands" element={<CoordinatorGradeBands />} />

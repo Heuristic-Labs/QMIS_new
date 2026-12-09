@@ -4,9 +4,37 @@ import { appendApprovalDecision } from '../approvals/approvalHistory.js'
 import { lessonPlanClassLabel } from './classLabel.js'
 import {
     canUseLessonPlansApi,
+    completeLessonPlanApi,
+    createLessonPlanApi,
+    decideLessonPlanApi,
     listLessonPlansApi,
     mapLessonPlanFromApi,
+    submitLessonPlanApi,
 } from '../../services/lessonPlansApi.js'
+
+const MONTH_INDEX = {
+    January: 1, February: 2, March: 3, April: 4, May: 5, June: 6,
+    July: 7, August: 8, September: 9, October: 10, November: 11, December: 12,
+}
+
+/** API expects month as YYYY-MM. UI often uses a month name + academic year. */
+export function toLessonPlanApiMonth(month, academicYear = '') {
+    const raw = String(month || '').trim()
+    if (/^\d{4}-\d{2}$/.test(raw)) return raw
+    const idx = MONTH_INDEX[raw] || 0
+    if (!idx) {
+        const now = new Date()
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    }
+    const yearPart = String(academicYear || '').match(/(\d{4})/)
+    let year = yearPart ? Number(yearPart[1]) : new Date().getFullYear()
+    // Academic years like 2026-27: Jan–May belong to the second calendar year.
+    if (idx <= 5 && yearPart) {
+        const short = String(academicYear).match(/-(\d{2})\s*$/)
+        if (short) year = 2000 + Number(short[1])
+    }
+    return `${year}-${String(idx).padStart(2, '0')}`
+}
 
 const STORAGE_KEY = 'school-erp-lesson-plan-approvals'
 
@@ -196,6 +224,53 @@ export const addLessonPlan = (payload) => {
     return record
 }
 
+/**
+ * Create + submit a lesson plan through the academic API when signed in.
+ * Falls back to browser store only when the lesson-plans API is off.
+ */
+export async function submitNewLessonPlan(payload) {
+    if (!canUseLessonPlansApi()) {
+        return addLessonPlan(payload)
+    }
+    const content = {
+        submitterName: payload.submitterName || '',
+        submitterRole: payload.submitterRole || 'Teacher',
+        academicYear: payload.academicYear || '',
+        month: payload.month || '',
+        weekNo: payload.weekNo || '',
+        numberOfSessions: payload.numberOfSessions || '',
+        chapterName: payload.chapterName || '',
+        title: payload.chapterName || payload.title || '',
+        fromDate: payload.fromDate || '',
+        toDate: payload.toDate || '',
+        planningRows: Array.isArray(payload.planningRows) ? payload.planningRows : [],
+        specialAttention: payload.specialAttention || '',
+        classroomSetup: payload.classroomSetup || '',
+        teacherNotes: payload.teacherNotes || '',
+        reflection: payload.reflection || '',
+        subjectMentor: payload.subjectMentor || '',
+        evaluator: payload.evaluator || '',
+        coordinatorSignoff: payload.coordinatorSignoff || '',
+        sdgPlanned: payload.sdgPlanned || '',
+        sdcPlanned: payload.sdcPlanned || '',
+        worksheetsPlanned: payload.worksheetsPlanned || '',
+        attachment: payload.attachment || '',
+        description: payload.description || payload.chapterName || '',
+    }
+    const created = await createLessonPlanApi({
+        className: payload.className,
+        section: payload.section || null,
+        subject: payload.subject,
+        month: toLessonPlanApiMonth(payload.month, payload.academicYear),
+        title: payload.chapterName || payload.title || `${payload.subject} week ${payload.weekNo || ''}`.trim(),
+        content,
+    })
+    const submitted = await submitLessonPlanApi(created.id)
+    const mapped = mapLessonPlanFromApi(submitted)
+    saveLessonPlans([mapped, ...getLessonPlans().filter((p) => p.id !== mapped.id)])
+    return mapped
+}
+
 export const addLessonPlans = (payloads) => {
     if (!payloads.length) return []
 
@@ -234,6 +309,33 @@ export const updateLessonPlanStatus = (id, approvalStatus, decision = {}) => {
     })
     saveLessonPlans(updated)
     return updated
+}
+
+/** Approve/deny through the academic approvals API when signed in; otherwise browser store. */
+export async function decideLessonPlan(plan, { approve, remarks = '', actor = '', actorRole = 'Director' } = {}) {
+    if (!plan?.id) throw new Error('Lesson plan is required.')
+    if (canUseLessonPlansApi()) {
+        if (!plan.approvalId) throw new Error('This plan is not in the approval chain yet.')
+        await decideLessonPlanApi(plan.approvalId, approve ? 'approve' : 'deny', remarks)
+        return hydrateLessonPlansFromApi({ mine: false })
+    }
+    return updateLessonPlanStatus(plan.id, approve ? 'Approved' : 'Rejected', {
+        actor,
+        actorRole,
+        remarks,
+    })
+}
+
+/** Mark an approved plan as taught (API complete, or local store). */
+export async function completeLessonPlan(plan, remarks = '') {
+    if (!plan?.id) throw new Error('Lesson plan is required.')
+    if (canUseLessonPlansApi()) {
+        const row = await completeLessonPlanApi(plan.id, remarks)
+        const mapped = mapLessonPlanFromApi(row)
+        saveLessonPlans([mapped, ...getLessonPlans().filter((p) => p.id !== mapped.id)])
+        return getLessonPlans()
+    }
+    return markLessonPlanAsDone(plan.id, remarks)
 }
 
 export const getSummaryCounts = (plans) => ({

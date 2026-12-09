@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { ArrowRight, Download, RotateCcw, Search } from 'lucide-react'
 import {
@@ -8,7 +8,13 @@ import {
     StatusBadge,
 } from '../../../Common/ui'
 import { filterGovernanceFindings } from '../../../Common/AuditGovernance/auditGovernanceState'
-import { FINDINGS, DEPARTMENTS, SEVERITY_OPTIONS } from './findingsComplianceData'
+import {
+    DEPARTMENTS,
+    SEVERITY_OPTIONS,
+    getFindings,
+    hydrateFindingsFromApi,
+    usesApiStore,
+} from './findingsComplianceData'
 
 const INITIAL_FILTERS = {
     query: '', department: '', severity: '', rcaStatus: '', capaStatus: '', verificationStatus: '', closureStatus: '',
@@ -34,8 +40,26 @@ const FilterSelect = ({ label, value, options, onChange }) => (
 
 const FindingsComplianceList = () => {
     const [filters, setFilters] = useState(INITIAL_FILTERS)
-    const records = useMemo(() => filterGovernanceFindings(FINDINGS, filters), [filters])
+    const [findings, setFindings] = useState(() => getFindings())
+    const [apiNotice, setApiNotice] = useState(usesApiStore() ? 'connected' : 'demo')
+    const records = useMemo(() => filterGovernanceFindings(findings, filters), [findings, filters])
     const updateFilter = (field, value) => setFilters((current) => ({ ...current, [field]: value }))
+
+    useEffect(() => {
+        let cancelled = false
+        if (usesApiStore()) {
+            hydrateFindingsFromApi()
+                .then((ok) => {
+                    if (!cancelled) {
+                        setApiNotice(ok ? 'connected' : 'failed')
+                        setFindings(getFindings())
+                    }
+                })
+        } else {
+            setFindings(getFindings())
+        }
+        return () => { cancelled = true }
+    }, [])
 
     const columns = [
         { key: 'id', label: 'Finding', render: (row) => <span className='font-semibold text-[var(--erp-primary)]'>{row.id}</span> },
@@ -53,11 +77,22 @@ const FindingsComplianceList = () => {
             <PageHeader
                 title='Findings & compliance'
                 description='Review risk, ownership, root cause, corrective action, independent verification and closure as one governed record.'
-                context={`${records.length} of ${FINDINGS.length} reference findings`}
+                context={`${records.length} of ${findings.length} findings`}
                 actions={<button type='button' disabled title='Requires reporting and document services' className='inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-lg bg-[var(--erp-primary)] px-4 py-2 text-sm font-semibold text-white opacity-50'><Download size={16} aria-hidden='true' /> Export</button>}
             />
 
-            <IntegrationNotice state='demo' title='Reference audit records' description='These records are static frontend reference data. Authoritative evidence files, auditee submissions, immutable history, reminders, verification signatures, closure approvals and export require the audit backend.' className='mb-5' />
+            <IntegrationNotice
+                state={apiNotice}
+                title={apiNotice === 'connected' ? 'Live findings' : apiNotice === 'failed' ? 'Findings unavailable' : 'Local findings'}
+                description={
+                    apiNotice === 'connected'
+                        ? 'Findings load from the campus audit API. Empty means none raised yet.'
+                        : apiNotice === 'failed'
+                            ? 'Could not load findings from the server. Showing empty list (no demo seed).'
+                            : 'These records are browser-stored until you sign in to the audit API.'
+                }
+                className='mb-5'
+            />
 
             <div className='mb-5 rounded-[var(--erp-radius-surface)] border border-[var(--erp-line)] bg-white p-4 shadow-[var(--erp-shadow-subtle)]'>
                 <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4'>

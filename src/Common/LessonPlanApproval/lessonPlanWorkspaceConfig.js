@@ -8,6 +8,7 @@ const CONFIG = {
         submitterName: 'Ms. Priya Nair',
         routePrefix: '/coordinator',
         createRoute: '/coordinator/lesson-plan-approval/add',
+        listRoute: '/coordinator/lesson-plan/submissions',
     },
 }
 

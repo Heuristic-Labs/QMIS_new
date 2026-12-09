@@ -76,9 +76,12 @@ export const saveActionsReports = (data) => {
 export const getActionsReports = () => {
     try {
         const stored = loadCampusJson(STORAGE_KEY, null)
-    if (stored) return stored
+        if (stored) return stored
     } catch {
         /* ignore */
+    }
+    if (usesCampusApiForKey(STORAGE_KEY)) {
+        return { pending: buildPendingFromObservations(), closed: buildClosedFromObservations() }
     }
     const data = DEFAULT_DATA
     saveActionsReports(data)
@@ -103,5 +106,8 @@ export const daysLeftBadgeClass = (daysLeft) => {
     return 'text-[#667085]'
 }
 
-export const hydrateFromApi = (seed = []) => hydrateCampusKey(STORAGE_KEY, seed)
+export const hydrateFromApi = (seed = []) => {
+    if (!usesCampusApiForKey(STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(STORAGE_KEY, seed)
+}
 export const usesApiStore = () => usesCampusApiForKey(STORAGE_KEY)

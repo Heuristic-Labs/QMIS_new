@@ -1,71 +1,118 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
-import ApprovalHistoryTimeline from '../../approvals/ApprovalHistoryTimeline'
+import { toast } from 'react-toastify'
+import ApprovalHistoryTimeline from '../../Approvals/ApprovalHistoryTimeline'
 import { ConfirmAction, IntegrationNotice, PageHeader } from '../../ui'
 import { useAuth } from '../../../context/AuthContext'
+import { approverRoleForPath, stepAction } from '../../Approvals/approvalStep'
+import { canUseLessonPlansApi } from '../../../services/lessonPlansApi'
 import AttachmentChip from './AttachmentChip'
 import LessonPlanTemplateView from './LessonPlanTemplateView'
 import MarkAsDoneConfirmModal from './MarkAsDoneConfirmModal'
 import StatusBadge from './StatusBadge'
 import {
+    completeLessonPlan,
+    decideLessonPlan,
     getApprovedLessonPlansBySubmitter,
     getLessonPlanApprovalHistory,
     getLessonPlans,
     getLessonPlansBySubmitter,
-    markLessonPlanAsDone,
+    hydrateLessonPlansFromApi,
     TEACHER_NAME,
-    updateLessonPlanStatus,
 } from '../lessonPlanApprovalData'
 
 const getRoutePrefix = (pathname) => {
     if (pathname.startsWith('/coordinator')) return '/coordinator'
     if (pathname.startsWith('/director')) return '/director'
+    if (pathname.startsWith('/principal')) return '/principal'
     return '/teacher'
 }
 
 const getVariant = (pathname) => {
     if (pathname.includes('/my-lesson-plan/group')) return 'mark-as-done'
-    if (pathname.startsWith('/director')) return 'director-approval'
+    if (
+        pathname.includes('/lesson-plan-approval/group')
+        && (pathname.startsWith('/director')
+            || pathname.startsWith('/principal')
+            || pathname.startsWith('/coordinator'))
+    ) {
+        return 'approval'
+    }
     return 'submissions'
 }
 
 const LessonPlanGroupDetail = () => {
     const { teacherName, subject } = useParams()
     const location = useLocation()
-    const { name, email } = useAuth()
+    const { name, email, role } = useAuth()
     const routePrefix = getRoutePrefix(location.pathname)
     const variant = getVariant(location.pathname)
+    const approverRole = approverRoleForPath(location.pathname) || String(role || '').toLowerCase()
+    const api = canUseLessonPlansApi()
 
     const decodedTeacher = decodeURIComponent(teacherName ?? '')
     const decodedSubject = decodeURIComponent(subject ?? '')
 
     const selectScopedPlans = (sourcePlans) => sourcePlans.filter(
-        (plan) => plan.submitterName === decodedTeacher && plan.subject === decodedSubject
+        (plan) => plan.submitterName === decodedTeacher && plan.subject === decodedSubject,
     )
-    const loadScopedPlans = () => {
+
+    const loadLocalScopedPlans = () => {
         if (variant === 'mark-as-done') return selectScopedPlans(getApprovedLessonPlansBySubmitter(decodedTeacher))
-        if (variant === 'director-approval') return selectScopedPlans(getLessonPlans())
+        if (variant === 'approval') return selectScopedPlans(getLessonPlans())
         return selectScopedPlans(getLessonPlansBySubmitter(TEACHER_NAME))
     }
 
-    const [plans, setPlans] = useState(loadScopedPlans)
+    const [plans, setPlans] = useState(() => (api ? [] : loadLocalScopedPlans()))
+    const [loading, setLoading] = useState(api)
+    const [busy, setBusy] = useState(false)
     const [expandedPlanId, setExpandedPlanId] = useState(null)
     const [confirmPlan, setConfirmPlan] = useState(null)
     const [decision, setDecision] = useState(null)
     const [decisionRemarks, setDecisionRemarks] = useState('')
 
+    useEffect(() => {
+        if (!api) {
+            setPlans(loadLocalScopedPlans())
+            setLoading(false)
+            return undefined
+        }
+        let cancelled = false
+        setLoading(true)
+        hydrateLessonPlansFromApi({ mine: variant === 'submissions' || variant === 'mark-as-done' })
+            .then((rows) => {
+                if (cancelled) return
+                const source = variant === 'mark-as-done'
+                    ? rows.filter((item) => item.approvalStatus === 'Approved')
+                    : rows
+                setPlans(selectScopedPlans(source))
+            })
+            .catch(() => {
+                if (!cancelled) setPlans([])
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
+        return () => {
+            cancelled = true
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when route identity changes
+    }, [api, variant, decodedTeacher, decodedSubject, location.key])
+
     const listBackPath =
         variant === 'mark-as-done'
             ? `${routePrefix}/lesson-plan/my-lesson-plan`
-            : `${routePrefix}/lesson-plan-approval`
+            : variant === 'approval' && routePrefix === '/coordinator'
+                ? `${routePrefix}/lesson-plan-approval`
+                : `${routePrefix}/lesson-plan-approval`
 
     const pageTitle =
         variant === 'mark-as-done'
             ? 'My Lesson Plan'
-            : variant === 'director-approval'
-              ? 'Lesson Plan Review'
-              : 'Lesson Plans'
+            : variant === 'approval'
+                ? 'Lesson Plan Review'
+                : 'Lesson Plans'
 
     const sortedPlans = useMemo(
         () =>
@@ -73,7 +120,7 @@ const LessonPlanGroupDetail = () => {
                 if (a.fromDate && b.fromDate) return a.fromDate.localeCompare(b.fromDate)
                 return a.id.localeCompare(b.id)
             }),
-        [plans]
+        [plans],
     )
 
     const openDecision = (plan, type) => {
@@ -86,16 +133,25 @@ const LessonPlanGroupDetail = () => {
         setDecisionRemarks('')
     }
 
-    const handleDecision = () => {
-        if (!decision) return
+    const handleDecision = async () => {
+        if (!decision || busy) return
         if (decision.type === 'reject' && !decisionRemarks.trim()) return
-        const updated = updateLessonPlanStatus(decision.plan.id, decision.type === 'approve' ? 'Approved' : 'Rejected', {
-            actor: name || email || 'Director',
-            actorRole: 'Director',
-            remarks: decisionRemarks.trim(),
-        })
-        setPlans(selectScopedPlans(updated))
-        closeDecision()
+        setBusy(true)
+        try {
+            const updated = await decideLessonPlan(decision.plan, {
+                approve: decision.type === 'approve',
+                remarks: decisionRemarks.trim(),
+                actor: name || email || 'Approver',
+                actorRole: approverRole || 'Director',
+            })
+            setPlans(selectScopedPlans(updated))
+            toast.success(decision.type === 'approve' ? 'Lesson plan approved.' : 'Lesson plan rejected.')
+            closeDecision()
+        } catch (err) {
+            toast.error(err?.message || 'Decision could not be saved.')
+        } finally {
+            setBusy(false)
+        }
     }
 
     const handleMarkAsDoneClick = (plan) => {
@@ -103,11 +159,23 @@ const LessonPlanGroupDetail = () => {
         setConfirmPlan(plan)
     }
 
-    const handleConfirmMarkAsDone = (remarks) => {
-        if (!confirmPlan) return
-        const updated = markLessonPlanAsDone(confirmPlan.id, remarks)
-        setPlans(selectScopedPlans(updated))
-        setConfirmPlan(null)
+    const handleConfirmMarkAsDone = async (remarks) => {
+        if (!confirmPlan || busy) return
+        setBusy(true)
+        try {
+            const updated = await completeLessonPlan(confirmPlan, remarks)
+            setPlans(selectScopedPlans(
+                Array.isArray(updated)
+                    ? updated.filter((item) => item.approvalStatus === 'Approved')
+                    : getApprovedLessonPlansBySubmitter(decodedTeacher),
+            ))
+            toast.success('Lesson plan marked as done.')
+            setConfirmPlan(null)
+        } catch (err) {
+            toast.error(err?.message || 'Could not mark plan as done.')
+        } finally {
+            setBusy(false)
+        }
     }
 
     const togglePlanDetails = (planId) => {
@@ -141,23 +209,32 @@ const LessonPlanGroupDetail = () => {
                 context={`${sortedPlans.length} lesson plan${sortedPlans.length === 1 ? '' : 's'} in this group`}
             />
 
-            {variant === 'director-approval' ? (
+            {variant === 'approval' ? (
                 <IntegrationNotice
-                    state='demo'
-                    title='Local lesson-plan approval queue'
-                    description='Decision history is stored in this browser. Production requires immutable academic API events, reviewer permissions, notifications and versioned lesson-plan content.'
+                    state={api ? 'connected' : 'demo'}
+                    title={api ? 'Live lesson-plan approval' : 'Local lesson-plan approval queue'}
+                    description={api
+                        ? 'Approve or reject writes through the academic approvals API and advances the review chain.'
+                        : 'Decision history is stored in this browser. Sign in to use the academic API.'}
                 />
             ) : null}
 
             <div className='bg-white rounded-2xl shadow-md p-4 space-y-4'>
                 <h2 className='text-xl font-medium text-black'>Lesson Plans</h2>
 
-                {sortedPlans.length === 0 ? (
+                {loading ? (
+                    <p className='text-center text-[#667085] py-8'>Loading lesson plans…</p>
+                ) : sortedPlans.length === 0 ? (
                     <p className='text-center text-[#667085] py-8'>No lesson plans found in this group.</p>
                 ) : (
                     sortedPlans.map((plan, index) => {
                         const isExpanded = expandedPlanId === plan.id
                         const planTitle = plan.title?.trim() || `Lesson Plan ${index + 1}`
+                        const canDecide = variant === 'approval' && (
+                            api
+                                ? stepAction(plan, approverRole, email).canAct
+                                : plan.approvalStatus === 'Pending'
+                        )
 
                         return (
                             <div
@@ -177,7 +254,7 @@ const LessonPlanGroupDetail = () => {
                                         </p>
                                         <div className='flex flex-wrap items-center gap-2'>
                                             <StatusBadge status={plan.approvalStatus} type='approval' />
-                                            {(variant === 'director-approval' || variant === 'mark-as-done') ? (
+                                            {(variant === 'approval' || variant === 'mark-as-done') ? (
                                                 <StatusBadge status={plan.trackStatus} type='track' />
                                             ) : null}
                                             {variant === 'mark-as-done' && plan.markAsDone ? (
@@ -190,19 +267,21 @@ const LessonPlanGroupDetail = () => {
                                     </div>
 
                                     <div className='flex flex-wrap items-center gap-3 shrink-0'>
-                                        {variant === 'director-approval' && plan.approvalStatus === 'Pending' ? (
+                                        {canDecide ? (
                                             <>
                                                 <button
                                                     type='button'
+                                                    disabled={busy}
                                                     onClick={() => openDecision(plan, 'approve')}
-                                                    className='bg-[#4CAF50] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all cursor-pointer'
+                                                    className='bg-[#4CAF50] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all cursor-pointer disabled:opacity-60'
                                                 >
                                                     Approve
                                                 </button>
                                                 <button
                                                     type='button'
+                                                    disabled={busy}
                                                     onClick={() => openDecision(plan, 'reject')}
-                                                    className='bg-white text-[#FF0000] text-sm px-4 py-2 rounded-md border border-[#FF0000] hover:bg-[#FF0000] hover:text-white transition-all cursor-pointer'
+                                                    className='bg-white text-[#FF0000] text-sm px-4 py-2 rounded-md border border-[#FF0000] hover:bg-[#FF0000] hover:text-white transition-all cursor-pointer disabled:opacity-60'
                                                 >
                                                     Reject
                                                 </button>
@@ -223,7 +302,7 @@ const LessonPlanGroupDetail = () => {
                                                 <input
                                                     type='checkbox'
                                                     checked={Boolean(plan.markAsDone)}
-                                                    disabled={Boolean(plan.markAsDone)}
+                                                    disabled={Boolean(plan.markAsDone) || busy}
                                                     onChange={() => handleMarkAsDoneClick(plan)}
                                                     className='size-4 accent-[#515DEF] cursor-pointer disabled:cursor-default'
                                                 />
@@ -248,7 +327,7 @@ const LessonPlanGroupDetail = () => {
                                             ) : null}
                                         </div>
                                         <LessonPlanTemplateView plan={plan} />
-                                        {variant === 'director-approval' ? <ApprovalHistoryTimeline history={getLessonPlanApprovalHistory(plan)} /> : null}
+                                        {variant === 'approval' ? <ApprovalHistoryTimeline history={getLessonPlanApprovalHistory(plan)} /> : null}
                                     </div>
                                 ) : null}
                             </div>
@@ -269,9 +348,10 @@ const LessonPlanGroupDetail = () => {
                 onClose={closeDecision}
                 onConfirm={handleDecision}
                 title={decision?.type === 'approve' ? 'Approve this lesson plan?' : 'Reject this lesson plan?'}
-                description={decision?.type === 'approve' ? 'The plan will move into the approved teaching workflow.' : 'The plan will return to the author for revision.'}
+                description={decision?.type === 'approve' ? 'The plan will move to the next approver or into the approved teaching workflow.' : 'The plan will return to the author for revision.'}
                 confirmLabel={decision?.type === 'approve' ? 'Approve plan' : 'Confirm rejection'}
                 tone={decision?.type === 'reject' ? 'danger' : 'primary'}
+                busy={busy}
                 confirmDisabled={decision?.type === 'reject' && !decisionRemarks.trim()}
             >
                 <label htmlFor='lesson-decision-remarks' className='block font-semibold text-[var(--erp-ink)]'>

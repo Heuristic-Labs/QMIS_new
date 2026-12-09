@@ -7,6 +7,7 @@ import Dropdown from '../../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import {
     getAuditReports,
+    hydrateFromApi,
     DEPARTMENTS,
     CAMPUSES,
     REPORT_STATUSES,
@@ -21,7 +22,11 @@ const AuditReports = () => {
     const [exportModal, setExportModal] = useState(false)
 
     useEffect(() => {
-        setRecords(getAuditReports())
+        let cancelled = false
+        hydrateFromApi().finally(() => {
+            if (!cancelled) setRecords(getAuditReports())
+        })
+        return () => { cancelled = true }
     }, [location.pathname])
 
     return (
