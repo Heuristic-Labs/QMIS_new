@@ -7,6 +7,7 @@ import Dashboard from '../Pages/Teacher/Dashboard/Dashboard'
 import MyAttendance from '../Pages/Teacher/Attendance/MyAttendance'
 import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetableList'
 import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
+import ExamHallDuty from '../Pages/Teacher/ExamHallDuty/ExamHallDuty'
 import LiveClassAttendance from '../Pages/Teacher/Attendance/LiveClassAttendance'
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import ExtraClass from '../Pages/Teacher/ExtraClass/ExtraClass'
@@ -103,6 +104,7 @@ const TeacherRoutes = () => {
             <Route path="/teacher/student-evaluation/mark-entry" element={<MarkEntry />} />
             <Route path="/teacher/student-evaluation/exam-schedule" element={<ExaminationTimetableList />} />
             <Route path="/teacher/student-evaluation/exam-schedule/create" element={<Navigate to="/teacher/student-evaluation/exam-schedule" replace />} />
+            <Route path="/teacher/student-evaluation/exam-hall-duty" element={<ExamHallDuty />} />
             <Route path="/teacher/student-evaluation/report-cards" element={<ReportCardsPage />} />
             <Route path="/teacher/star-ratings" element={<EnterpriseRecognitionPage view="som" defaultDomain="academic" />} />
             <Route path="/teacher/user-management/students-list" element={<StudentsList />} />

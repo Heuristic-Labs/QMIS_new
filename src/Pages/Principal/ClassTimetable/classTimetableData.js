@@ -90,7 +90,7 @@ export const getTimetableRoutes = (pathname = '') => {
             createPath: CREATE_ROUTE,
             editPath: (id) => `/director/edit-class-timetable/${id}`,
             reviewer: 'Director',
-            canApprove: false,
+            canApprove: true,
             canEdit: true,
         }
     }

@@ -133,8 +133,8 @@ const ClassTimetableList = () => {
             {!routes.canApprove ? (
                 <IntegrationNotice
                     state='connected'
-                    title='Timetable approval is owned by Principal'
-                    description={`This ${routes.reviewer} screen can create and edit class timetables. Pending schedules stay hidden from students until Principal → Class Timetable approves them.`}
+                    title='Timetable approval is owned by Principal / Director'
+                    description={`This ${routes.reviewer} screen can create and edit class timetables. Pending schedules stay hidden from students until Principal or Director approves them.`}
                 />
             ) : null}
             <div className='bg-white rounded-2xl shadow-md p-4'>
@@ -178,7 +178,7 @@ const ClassTimetableList = () => {
 
             <div className='bg-white rounded-2xl shadow-md p-4 mt-8'>
                 <h2 className='text-xl font-medium text-black'>Timetable change requests</h2>
-                <p className='text-sm text-[#667085] mt-1 mb-3'>Only the Principal approves or rejects these requests.</p>
+                <p className='text-sm text-[#667085] mt-1 mb-3'>Principal or Director approves or rejects these requests.</p>
                 <input value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder='Rejection reason' className='text-sm border border-[#D9D9D9] rounded-md px-2 py-2 w-full max-w-md mb-3' />
                 {changes.length === 0 && <p className='text-sm text-[#667085]'>No change requests yet.</p>}
                 <ul className='space-y-2'>

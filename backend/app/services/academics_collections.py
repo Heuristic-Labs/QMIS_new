@@ -45,6 +45,7 @@ COLLECTIONS: dict[str, str] = {
     "sample-questions": "SQ",
     "home-fun": "HF",
     "study-materials": "SM",
+    "exam-hall-duties": "EHD",
 }
 
 _FULL_WRITERS = {"principal", "admin", "superadmin", "managing_director", "director"}
@@ -53,8 +54,10 @@ _ALLOCATION_WRITERS = {"principal", "superadmin", "managing_director"}
 _CHANGE_WRITERS = _FULL_WRITERS | {"teacher", "coordinator"}
 _EXTRA_WRITERS = _CHANGE_WRITERS
 # Coordinators create/edit class timetables; teachers use change-requests only.
-# Timetable *change approval* is Principal-only (see _normalize_timetable_approvals).
+# Timetable publish approval: Principal + Director (DA) — see _normalize_timetable_approvals.
 _TIMETABLE_WRITERS = _FULL_WRITERS | {"coordinator"}
+# Exam hall duties: Coordinator posts; Teacher reads only. Leadership may also post/edit.
+_HALL_DUTY_WRITERS = _FULL_WRITERS | {"coordinator"}
 _STAFF_DELIVERABLE_COLLECTIONS = {
     "extra-classes",
     "online-classes",
@@ -75,6 +78,7 @@ _CLASS_CONTENT_COLLECTIONS = {
     "unit-tests",
     "extra-classes",
     "online-classes",
+    "exam-hall-duties",
 }
 # Submission tracking on home-fun items is staff data; it must never reach a parent/student response.
 _PORTAL_HIDDEN_FIELDS = ("studentDetails",)
@@ -96,6 +100,7 @@ _ALLOCATION_SCOPED_COLLECTIONS = {
     "sample-questions",
     "home-fun",
     "study-materials",
+    "exam-hall-duties",
 }
 # Scoped writers must not wipe out-of-scope rows via whole-list PUT.
 _SCOPED_REPLACE_COLLECTIONS = _ALLOCATION_SCOPED_COLLECTIONS | {"class-timetable-change-requests"}
@@ -163,6 +168,8 @@ def _can_write(db: Session, actor: User, collection: str) -> bool:
         return code in _CHANGE_WRITERS
     if collection == "class-timetables":
         return code in _TIMETABLE_WRITERS
+    if collection == "exam-hall-duties":
+        return code in _HALL_DUTY_WRITERS
     if collection in _STAFF_DELIVERABLE_COLLECTIONS:
         return code in _EXTRA_WRITERS
     return code in _FULL_WRITERS
@@ -339,6 +346,24 @@ def _timetable_owned_by(item: dict, identity_keys: set[str]) -> bool:
     return False
 
 
+def _hall_duty_assigned_to(item: dict, identity_keys: set[str]) -> bool:
+    """True when the duty names this teacher by email, employee id, user id, or display name key."""
+    for key in (
+        "teacherEmail",
+        "email",
+        "employeeId",
+        "teacherId",
+        "userId",
+        "teacherUserId",
+        "teacherName",
+        "teacher",
+    ):
+        value = str(item.get(key) or "").strip().lower()
+        if value and value in identity_keys:
+            return True
+    return False
+
+
 def _staff_scoped_items(db: Session, actor: User, role: str, collection: str, items: list[dict]) -> list[dict]:
     """Teachers/coordinators only see allocation / grade-band rows — never campus-wide lists."""
     if role in _UNSCOPED_STAFF:
@@ -372,6 +397,10 @@ def _staff_scoped_items(db: Session, actor: User, role: str, collection: str, it
                 item for item in items
                 if _item_in_teacher_scope(item, scope_pairs) or _timetable_owned_by(item, identity)
             ]
+        if collection == "exam-hall-duties":
+            # Teachers only see duties assigned to them (read-only via _HALL_DUTY_WRITERS).
+            identity = _staff_identity_keys(db, actor)
+            return [item for item in items if _hall_duty_assigned_to(item, identity)]
         return [item for item in items if _item_in_teacher_scope(item, scope_pairs)]
     if role == "coordinator":
         band = _coordinator_band(db, actor)
@@ -585,8 +614,8 @@ def _validate_teacher_allocation_subjects(db: Session, campus_id: UUID, items: l
                 )
 
 
-# Client review: timetable change / publish approval is Principal-owned (MD/Super Admin override).
-_TIMETABLE_APPROVERS = frozenset({"principal", "superadmin", "managing_director"})
+# Timetable publish: Principal + Director (DA). MD / Super Admin may override.
+_TIMETABLE_APPROVERS = frozenset({"principal", "director", "superadmin", "managing_director"})
 
 
 def _parse_clock_minutes(value: str) -> int | None:
@@ -772,7 +801,7 @@ def _timetable_content(item: dict) -> dict:
 
 
 def _normalize_timetable_approvals(actor_code: str, items: list, existing: list | None = None) -> None:
-    """TT-05: only Principal (or MD/Super Admin) may set Approved/Denied; others stay Pending.
+    """TT-05: only Principal / Director (or MD/Super Admin) may set Approved/Denied; others stay Pending.
 
     A non-approver's PUT carries the whole visible list back. A timetable whose content is unchanged keeps
     its stored approval, so saving one new timetable does not un-publish the others (or hidden ones).
@@ -1008,6 +1037,63 @@ def _validate_student_star_ratings(items: list) -> None:
         else:
             raw["attachmentFileId"] = None
             raw["attachmentName"] = ""
+
+
+_HALL_DUTY_REQUIRED = (
+    "examName",
+    "className",
+    "section",
+    "examDate",
+    "hallNumber",
+    "examStartTime",
+    "examEndTime",
+)
+
+
+def _validate_exam_hall_duties(db: Session, campus_id: UUID, items: list) -> None:
+    """Coordinator posts hall duties against a class/section; teacher assignee required."""
+    subject_names = _campus_subject_names(db, campus_id)
+    class_sections = _campus_class_section_index(db, campus_id)
+    for index, raw in enumerate(items):
+        if not isinstance(raw, dict):
+            fail(422, "invalid_body", "Each exam hall duty must be an object.")
+        label = f"Exam hall duty item {index + 1}"
+        missing = [field for field in _HALL_DUTY_REQUIRED if not str(raw.get(field) or "").strip()]
+        if missing:
+            fail(422, "validation_error", f"{label} is missing required fields: {', '.join(missing)}.")
+        teacher = (
+            str(raw.get("teacherEmail") or "").strip()
+            or str(raw.get("teacherName") or "").strip()
+            or str(raw.get("teacher") or "").strip()
+            or str(raw.get("employeeId") or "").strip()
+        )
+        if not teacher:
+            fail(422, "validation_error", f"{label}: assign a teacher (teacherEmail or teacherName).")
+        class_name = str(raw.get("className") or "").strip()
+        section = str(raw.get("section") or "").strip()
+        ck = class_key(class_name)
+        sk = section_key(section)
+        if class_sections:
+            if ck not in class_sections:
+                fail(422, "validation_error", f"{label}: unknown class {class_name!r}.")
+            if sk and sk not in class_sections[ck]:
+                fail(422, "validation_error", f"{label}: unknown section {section!r} for {class_name}.")
+        subject = str(raw.get("subject") or "").strip()
+        if subject and subject_names and not _subject_in_catalog(subject, subject_names):
+            fail(422, "validation_error", f"{label}: unknown subject {subject!r}.")
+        date_value = str(raw.get("examDate") or "").strip()
+        if date_value and not _parse_extra_class_date(date_value):
+            fail(422, "validation_error", f"{label}: examDate {date_value!r} is not a valid date.")
+        start = str(raw.get("examStartTime") or "").strip()
+        end = str(raw.get("examEndTime") or "").strip()
+        start_m = _parse_clock_minutes(start) if start else None
+        end_m = _parse_clock_minutes(end) if end else None
+        if start_m is None or end_m is None:
+            fail(422, "validation_error", f"{label}: exam start/end time must look like 10:30 AM or 10:30.")
+        if start_m >= end_m:
+            fail(422, "validation_error", f"{label}: exam end time must be after start time.")
+        raw.setdefault("dutyId", str(raw.get("id") or "").strip())
+        raw["assignedBy"] = str(raw.get("assignedBy") or "").strip()[:120]
 
 
 def _campus_items_unscoped(db: Session, actor: User, collection: str) -> list[dict]:
@@ -1296,6 +1382,9 @@ def replace_records(db: Session, actor: User, collection: str, items: list) -> l
 
     if collection == "student-star-ratings":
         _validate_student_star_ratings(working_items)
+
+    if collection == "exam-hall-duties":
+        _validate_exam_hall_duties(db, actor.campus_id, working_items)
 
     if collection == "class-timetables":
         prior_status = {

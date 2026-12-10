@@ -1,4 +1,3 @@
-import { getAccessToken, isApiAuthEnabled } from '../../../services/apiClient'
 import { getCoordinators, getTeachers } from '../TeacherAllocation/teacherAllocationData'
 
 export const MAX_STARS = 3
@@ -30,17 +29,9 @@ export const ACADEMIC_YEAR_MONTHS = [
     'March 2026',
 ]
 
-export const TEACHER_OPTIONS = [
-    { id: 'TEA-1001', name: 'Mr. Ravi Kumar', department: 'Mathematics' },
-    { id: 'TEA-1002', name: 'Ms. Anitha Verma', department: 'English' },
-    { id: 'TEA-1003', name: 'Rajesh Kumar', department: 'Science' },
-]
-
-export const COORDINATOR_OPTIONS = [
-    { id: 'COO-1001', name: 'Sandy Selva', department: 'Science' },
-    { id: 'COO-1002', name: 'John Milton', department: 'Mathematics' },
-    { id: 'COO-1003', name: 'Priya Nair', department: 'English' },
-]
+/** Live roster comes from teacher allocation / HR — never invent staff here. */
+export const TEACHER_OPTIONS = []
+export const COORDINATOR_OPTIONS = []
 
 const buildSomRating = ({
     ratingId,
@@ -64,24 +55,8 @@ const buildSomRating = ({
     description,
 })
 
-export const MOCK_SOM_RATINGS = [
-    buildSomRating({ ratingId: 'SOM-001', month: 'June 2025', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1001', employeeName: 'Mr. Ravi Kumar', department: 'Mathematics', rating: 3, description: 'Outstanding classroom delivery and student outcomes.' }),
-    buildSomRating({ ratingId: 'SOM-002', month: 'June 2025', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1002', employeeName: 'Ms. Anitha Verma', department: 'English', rating: 2, description: 'Good engagement; consistent assignment follow-up.' }),
-    buildSomRating({ ratingId: 'SOM-003', month: 'June 2025', academicYear: '2025-2026', employeeType: 'coordinator', employeeId: 'COO-1001', employeeName: 'Sandy Selva', department: 'Science', rating: 3, description: 'Excellent department coordination.' }),
-    buildSomRating({ ratingId: 'SOM-004', month: 'July 2025', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1001', employeeName: 'Mr. Ravi Kumar', department: 'Mathematics', rating: 3, description: 'Maintained high teaching standards.' }),
-    buildSomRating({ ratingId: 'SOM-005', month: 'July 2025', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1003', employeeName: 'Rajesh Kumar', department: 'Science', rating: 2, description: 'Solid lab sessions and student support.' }),
-    buildSomRating({ ratingId: 'SOM-006', month: 'July 2025', academicYear: '2025-2026', employeeType: 'coordinator', employeeId: 'COO-1002', employeeName: 'John Milton', department: 'Mathematics', rating: 2, description: 'Effective exam scheduling support.' }),
-    buildSomRating({ ratingId: 'SOM-007', month: 'August 2025', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1002', employeeName: 'Ms. Anitha Verma', department: 'English', rating: 3, description: 'Exceptional literary club leadership.' }),
-    buildSomRating({ ratingId: 'SOM-008', month: 'August 2025', academicYear: '2025-2026', employeeType: 'coordinator', employeeId: 'COO-1001', employeeName: 'Sandy Selva', department: 'Science', rating: 2, description: 'Good inter-department liaison.' }),
-    buildSomRating({ ratingId: 'SOM-009', month: 'September 2025', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1001', employeeName: 'Mr. Ravi Kumar', department: 'Mathematics', rating: 2, description: 'Strong term assessment preparation.' }),
-    buildSomRating({ ratingId: 'SOM-010', month: 'September 2025', academicYear: '2025-2026', employeeType: 'coordinator', employeeId: 'COO-1003', employeeName: 'Priya Nair', department: 'English', rating: 3, description: 'Proactive curriculum alignment.' }),
-    buildSomRating({ ratingId: 'SOM-011', month: 'October 2025', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1003', employeeName: 'Rajesh Kumar', department: 'Science', rating: 3, description: 'Science fair coordination excellence.' }),
-    buildSomRating({ ratingId: 'SOM-012', month: 'November 2025', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1001', employeeName: 'Mr. Ravi Kumar', department: 'Mathematics', rating: 3, description: 'Top performer for mid-year review.' }),
-    buildSomRating({ ratingId: 'SOM-013', month: 'December 2025', academicYear: '2025-2026', employeeType: 'coordinator', employeeId: 'COO-1001', employeeName: 'Sandy Selva', department: 'Science', rating: 3, description: 'Holiday event planning executed well.' }),
-    buildSomRating({ ratingId: 'SOM-014', month: 'January 2026', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1002', employeeName: 'Ms. Anitha Verma', department: 'English', rating: 2, description: 'Steady progress in board prep classes.' }),
-    buildSomRating({ ratingId: 'SOM-015', month: 'February 2026', academicYear: '2025-2026', employeeType: 'teacher', employeeId: 'TEA-1001', employeeName: 'Mr. Ravi Kumar', department: 'Mathematics', rating: 3, description: 'Consistent excellence through Term 2.' }),
-    buildSomRating({ ratingId: 'SOM-016', month: 'March 2026', academicYear: '2025-2026', employeeType: 'coordinator', employeeId: 'COO-1001', employeeName: 'Sandy Selva', department: 'Science', rating: 3, description: 'Year-end department review leadership.' }),
-]
+/** Staff SOM ratings come from live saves / API — never invent demo teachers. */
+export const MOCK_SOM_RATINGS = []
 
 export const getEmployeeTypeLabel = (type) =>
     EMPLOYEE_TYPE_OPTIONS.find((opt) => opt.value === type)?.label ?? type
@@ -140,15 +115,11 @@ export const getStarOfYear = (academicYear = '2025-2026') => {
     return consolidated[0] ?? null
 }
 
-/**
- * Teachers and co-ordinators to rate. With a server session they come from the HR directory; the fixed
- * demo names are only for the browser-only demo.
- */
+/** Teachers and co-ordinators to rate — allocation/HR roster only; blank if empty. */
 export const getEmployeesByType = (employeeType) => {
     const roster = employeeType === 'coordinator' ? getCoordinators() : getTeachers()
     if (roster.length) {
         return roster.map((item) => ({ id: item.employeeId, name: item.name, department: item.department }))
     }
-    if (isApiAuthEnabled() && getAccessToken()) return []
-    return employeeType === 'coordinator' ? COORDINATOR_OPTIONS : TEACHER_OPTIONS
+    return []
 }

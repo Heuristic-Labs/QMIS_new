@@ -8,6 +8,23 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 10 December 2026 — Fix Director timetable approve + live Exam Hall Duty
+
+- Director class-timetable publish: added `director` to `_TIMETABLE_APPROVERS`; FE `/director/class-timetable-approvals` now `canApprove: true`.
+- Exam Hall Duty: new academics collection `exam-hall-duties` (Coordinator write / Teacher read-only by assignee); shared live page + Teacher/Coordinator routes and sidebar; static Sep-2025 demo lists removed.
+- Tests: `tests/test_exam_hall_duty_and_director_timetable.py` — **2 passed**. Live on `:8000`: Director approve → Approved; EHD GET/PUT OK.
+- Cleared orphan uvicorn workers that had been serving stale code on port 8000.
+
+---
+
+## 10 December 2026 — Academic Stages 1–13 live UAT
+
+- Ran live API UAT against local `:8000` / `:5173` for academic Stages 1–13 (script: `backend/scripts/live_academic_uat.py`). Result: **64 PASS / 3 FAIL** (before the Director/EHD fix above).
+- Stage 1 UI spot-check (Admin): Class Details shows Grade 6-A; Subjects shows Mathematics; Academic Years shows 2026-27 current.
+- Checklist corrections vs “known gaps”: Principal lesson-plan approval route **exists**; timetable edit routes **exist**; teachers cannot create exams (**by design**); teachers cannot place students (**by design**).
+
+---
+
 ## 9 December 2026 — Front Office + Finance demo purge
 
 - Front Office: emptied GRP/MGP/re-enrollment/gate directory seeds; Parent Database wired to `GET /parents` + student detail (no inventing parents); PRM sidebar Parent Database link; view route `/front-office/view-parent/:id`.

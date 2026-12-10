@@ -63,6 +63,8 @@ import MarkEntry from '../Pages/Coordinator/StudentEvaluation/MarkEntry/MarkEntr
 import CoordinatorMarkEntryApproval from '../Pages/Coordinator/StudentEvaluation/MarkEntryApproval/CoordinatorMarkEntryApproval'
 import CoordinatorMarkEntryReview from '../Pages/Coordinator/StudentEvaluation/MarkEntryApproval/CoordinatorMarkEntryReview'
 import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
+import ExamHallDuty from '../Pages/Coordinator/ExamHallDuty/ExamHallDuty'
+import ExamHallDuty from '../Pages/Coordinator/ExamHallDuty/ExamHallDuty'
 import CreateExaminationTimetable from '../Pages/Principal/ExaminationTimetable/CreateExaminationTimetable'
 import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecognitionPage'
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'
@@ -112,6 +114,7 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/student-evaluation/mark-entry-approval/review/:contextKey" element={<CoordinatorMarkEntryReview />} />
             <Route path="/coordinator/student-evaluation/exam-schedule" element={<ExaminationTimetableList />} />
             <Route path="/coordinator/student-evaluation/exam-schedule/create" element={<CreateExaminationTimetable />} />
+            <Route path="/coordinator/student-evaluation/exam-hall-duty" element={<ExamHallDuty />} />
             <Route path="/coordinator/student-evaluation/report-cards" element={<ReportCardsPage />} />
             <Route path="/coordinator/star-ratings" element={<EnterpriseRecognitionPage view="som" defaultDomain="academic" />} />
             <Route path="/coordinator/user-management/students-list" element={<StudentsList />} />
