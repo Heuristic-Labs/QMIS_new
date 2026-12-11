@@ -8,7 +8,15 @@ import ExportModal from '../../../../Common/CommonComponents/ExportModal'
 import EditRequestModal from '../../../../Common/CommonComponents/EditRequestModal'
 import DeleteRequestModal from '../../../../Common/CommonComponents/DeleteRequestModal'
 import pdf_icon from '../../../../assets/images/pdf-icon.png'
-import { getQuestionBanks, EXAM_TYPES, SUBJECTS, CLASSES, SECTIONS } from './questionBanksData'
+import {
+    EXAM_TYPES,
+    SUBJECTS,
+    CLASSES,
+    SECTIONS,
+    QUESTION_BANKS_UPDATED_EVENT,
+    getQuestionBanks,
+    hydrateQuestionBanksFromApi,
+} from './questionBanksData'
 import { useAuth } from '../../../../context/AuthContext'
 import { canRoleDelete } from '../../../../Common/RBAC/actionPermissions'
 
@@ -16,7 +24,7 @@ const QuestionBanks = () => {
     const { role } = useAuth()
     const canDelete = canRoleDelete(role)
     const location = useLocation()
-    const [records, setRecords] = useState(() => getQuestionBanks())
+    const [records, setRecords] = useState([])
     const [fromDate, setFromDate] = useState(new Date())
     const [toDate, setToDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
@@ -24,7 +32,16 @@ const QuestionBanks = () => {
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
 
     useEffect(() => {
-        setRecords(getQuestionBanks())
+        let cancelled = false
+        const sync = () => {
+            if (!cancelled) setRecords(getQuestionBanks())
+        }
+        hydrateQuestionBanksFromApi().finally(sync)
+        window.addEventListener(QUESTION_BANKS_UPDATED_EVENT, sync)
+        return () => {
+            cancelled = true
+            window.removeEventListener(QUESTION_BANKS_UPDATED_EVENT, sync)
+        }
     }, [location.pathname])
 
     return (

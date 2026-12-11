@@ -24,11 +24,21 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
+class LoginUserOut(BaseModel):
+    id: str | None = None
+    email: CampusEmail | None = None
+    role: str | None = None
+    full_name: str = ""
+    name: str = ""
+    must_change_password: bool = False
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     role: str
     must_change_password: bool
+    user: LoginUserOut | None = None
 
 
 class OtpChallengeRequest(BaseModel):
@@ -58,6 +68,8 @@ class CampusOut(BaseModel):
 class MeResponse(BaseModel):
     id: UUID
     email: CampusEmail
+    full_name: str = ""
+    name: str = ""
     role: str
     role_name: str
     campus: CampusOut | None

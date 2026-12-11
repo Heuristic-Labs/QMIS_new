@@ -314,6 +314,15 @@ def _ensure_demo_staff_hr_links(db: Session, campus: Campus) -> None:
             "designation": "Principal",
             "role_title": "Principal",
         },
+        {
+            "email": settings.teacher_seed_email.lower(),
+            "employee_code": "EMP-TCH-001",
+            "first_name": "Priya",
+            "last_name": "Menon",
+            "department": "Department of Mathematics",
+            "designation": "Senior PGT Mathematics",
+            "role_title": "Teacher",
+        },
     )
     for profile in profiles:
         user = db.scalar(select(User).where(User.email == profile["email"]))
@@ -350,4 +359,8 @@ def _ensure_demo_staff_hr_links(db: Session, campus: Campus) -> None:
                 row.department = profile["department"]
             if not row.designation:
                 row.designation = profile["designation"]
+            if not (row.first_name or "").strip():
+                row.first_name = profile["first_name"]
+            if not (row.last_name or "").strip():
+                row.last_name = profile["last_name"]
     db.flush()

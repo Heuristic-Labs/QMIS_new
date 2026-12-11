@@ -4,10 +4,8 @@ import React from 'react'
 import CentralActivitiesWorkspace from '../Common/Activities/CentralActivitiesWorkspace'
 import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
 import Dashboard from '../Pages/Principal/Dashboard/Dashboard'
-import StarRatings from '../Pages/Principal/StarRatings/StarRatings'
-import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecognitionPage'
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'
-import AddRatings from '../Pages/Principal/StarRatings/AddRatings'
+import { StudentStarRatingsRoutes } from '../Common/StudentStarRatings/StudentStarRatingsRoutes'
 import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
 import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetableList'
 import CreateClassTimetable from '../Pages/Principal/ClassTimetable/CreateClassTimetable'
@@ -64,10 +62,7 @@ const PrincipalRoutes = () => {
             <Route path="/principal/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             <Route path="/principal/attendance/my-attendance" element={<AttendanceAndLeaveWorkspace defaultTab="records" />} />
             {TaskManagementRoutes({ basePath: '/principal' })}
-            <Route path="/principal/star-ratings/star-of-month" element={<EnterpriseRecognitionPage view="som" />} />
-            <Route path="/principal/star-ratings/star-of-year" element={<EnterpriseRecognitionPage view="soy" />} />
-            <Route path="/principal/star-ratings/add-ratings" element={<AddRatings />} />
-            <Route path="/principal/star-ratings-list" element={<Navigate to="/principal/star-ratings/star-of-month" replace />} />
+            {StudentStarRatingsRoutes({ basePath: '/principal' })}
             <Route path="/principal/examination-timetable" element={<ExaminationTimetableList />} />
             <Route path="/principal/create-examination-timetable" element={<Navigate to="/principal/examination-timetable" replace />} />
             <Route path="/principal/student-evaluation/mark-entry" element={<PrincipalMarkEntry />} />

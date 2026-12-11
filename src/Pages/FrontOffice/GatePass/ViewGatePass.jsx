@@ -1,7 +1,13 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Printer, Shield, CheckCircle2, Clock } from 'lucide-react'
-import { getStudentGatePassById, formatOutTimeForDisplay, statusBadgeColor } from './gatePassData'
+import { frontOfficeApiOn } from '../frontOfficeStore'
+import {
+    getStudentGatePassById,
+    hydrateStudentGatePassesFromApi,
+    formatOutTimeForDisplay,
+    statusBadgeColor,
+} from './gatePassData'
 import { CAMPUS_NAME } from '../../../Common/GatePassSecurity/gatePassSecurityData'
 
 const Field = ({ label, value }) => (
@@ -14,7 +20,39 @@ const Field = ({ label, value }) => (
 const ViewGatePass = () => {
     const { id } = useParams()
     const navigate = useNavigate()
-    const record = useMemo(() => getStudentGatePassById(id), [id])
+    const api = frontOfficeApiOn()
+    const [record, setRecord] = useState(() => (api ? null : getStudentGatePassById(id)))
+    const [loading, setLoading] = useState(() => api)
+
+    useEffect(() => {
+        let cancelled = false
+        const load = async () => {
+            if (api) {
+                try {
+                    await hydrateStudentGatePassesFromApi()
+                } catch {
+                    /* leave empty */
+                }
+            }
+            if (cancelled) return
+            setRecord(getStudentGatePassById(id))
+            setLoading(false)
+        }
+        load()
+        return () => {
+            cancelled = true
+        }
+    }, [api, id])
+
+    if (loading) {
+        return (
+            <section className='space-y-6'>
+                <div className='bg-white rounded-2xl shadow-xs border border-slate-200 p-8 text-center text-slate-500 text-sm'>
+                    Loading gate pass…
+                </div>
+            </section>
+        )
+    }
 
     if (!record) {
         return (
@@ -55,7 +93,6 @@ const ViewGatePass = () => {
             </div>
 
             <div className='rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden'>
-                {/* Header Banner */}
                 <div className='bg-slate-900 p-6 text-white flex items-center justify-between'>
                     <div>
                         <div className='flex items-center gap-2'>
@@ -63,7 +100,8 @@ const ViewGatePass = () => {
                             <h2 className='text-base font-bold uppercase tracking-wider'>{CAMPUS_NAME}</h2>
                         </div>
                         <p className='text-xs text-slate-400 mt-1'>
-                            Student Security Gate Pass • Pass ID: <span className='font-mono font-bold text-white'>{record.gatePassId || record.id}</span>
+                            Student Security Gate Pass • Pass ID:{' '}
+                            <span className='font-mono font-bold text-white'>{record.gatePassId || record.id}</span>
                         </p>
                     </div>
                     <span className={`rounded-full border px-3 py-1 text-xs font-bold ${badgeClass}`}>
@@ -72,32 +110,33 @@ const ViewGatePass = () => {
                 </div>
 
                 <div className='p-6 space-y-6'>
-                    {/* Student Info Grid */}
                     <div className='grid grid-cols-1 md:grid-cols-3 gap-6 pb-6 border-b border-slate-100'>
                         <Field label='Student Full Name' value={record.studentName} />
                         <Field label='Student ID' value={record.studentId} />
                         <Field label='Class & Section' value={record.classSection} />
                         <Field label='Academic Department' value={record.department || 'Academics - Secondary'} />
                         <Field label='Date of Movement' value={record.date} />
+                        <Field label='Requested By' value={record.requesterName || record.createdBy} />
                         <Field label='Parent / Guardian Contact' value={record.parentGuardianInfo || record.mobileNumber} />
                     </div>
 
-                    {/* Movement Logistics */}
                     <div className='grid grid-cols-1 md:grid-cols-3 gap-6 pb-6 border-b border-slate-100'>
-                        <Field label='Expected Departure Time' value={formatOutTimeForDisplay(record.expectedDepartureTime || record.outTime)} />
+                        <Field
+                            label='Expected Departure Time'
+                            value={formatOutTimeForDisplay(record.expectedDepartureTime || record.outTime)}
+                        />
                         <Field label='Expected Return Time' value={formatOutTimeForDisplay(record.expectedReturnTime)} />
                         <Field label='Accompanying Escort' value={record.accompanyingPerson || 'Parent / Guardian'} />
                         <div className='md:col-span-3'>
                             <Field label='Reason for Leaving' value={record.reason} />
                         </div>
-                        {record.remarks && (
+                        {record.remarks ? (
                             <div className='md:col-span-3'>
                                 <Field label='Special Security Instructions' value={record.remarks} />
                             </div>
-                        )}
+                        ) : null}
                     </div>
 
-                    {/* Executive Approval & Security Log */}
                     <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
                         <div className='rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-1.5'>
                             <div className='text-xs font-bold uppercase text-emerald-800 flex items-center gap-1.5'>
@@ -106,8 +145,12 @@ const ViewGatePass = () => {
                             {record.approvedBy ? (
                                 <>
                                     <div className='font-bold text-emerald-950 text-sm'>{record.approvedBy.name}</div>
-                                    <div className='text-xs text-emerald-700'>{record.approvedBy.roleLabel} • {record.approvedBy.timestamp}</div>
-                                    <div className='text-xs text-emerald-800 italic mt-1'>"{record.approvedBy.remarks}"</div>
+                                    <div className='text-xs text-emerald-700'>
+                                        {record.approvedBy.roleLabel} • {record.approvedBy.timestamp}
+                                    </div>
+                                    {record.approvedBy.remarks ? (
+                                        <div className='text-xs text-emerald-800 italic mt-1'>"{record.approvedBy.remarks}"</div>
+                                    ) : null}
                                 </>
                             ) : (
                                 <div className='text-xs text-amber-700 italic flex items-center gap-1'>
@@ -121,9 +164,24 @@ const ViewGatePass = () => {
                                 <Shield size={14} className='text-slate-500' /> Gate Security Terminal Clearance
                             </div>
                             <div className='text-xs text-slate-600'>
-                                <div>Actual Exit: <span className='font-medium text-slate-900'>{record.actualDepartureTime || 'Pending Gate Scan'}</span></div>
-                                <div>Actual Return: <span className='font-medium text-slate-900'>{record.actualReturnTime || 'Pending Return'}</span></div>
-                                <div>Gate Officer: <span className='font-medium text-slate-900'>{record.exitGatekeeper || 'Ram Singh (Gate #1)'}</span></div>
+                                <div>
+                                    Actual Exit:{' '}
+                                    <span className='font-medium text-slate-900'>
+                                        {record.actualDepartureTime || 'Pending Gate Scan'}
+                                    </span>
+                                </div>
+                                <div>
+                                    Actual Return:{' '}
+                                    <span className='font-medium text-slate-900'>
+                                        {record.actualReturnTime || 'Pending Return'}
+                                    </span>
+                                </div>
+                                <div>
+                                    Gate Officer:{' '}
+                                    <span className='font-medium text-slate-900'>
+                                        {record.exitGatekeeper || 'Pending gate clearance'}
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     </div>

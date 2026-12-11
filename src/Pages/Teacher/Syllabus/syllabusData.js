@@ -1,4 +1,10 @@
 import { CLASSES, SECTIONS, SUBJECTS } from '../AssignedClass/assignedClassData'
+import {
+    createAcademicsCollectionStore,
+    nextPrefixedId,
+} from '../../../services/academicsCollectionStore'
+
+export { CLASSES, SECTIONS, SUBJECTS }
 
 export const COMPLETION_STATUSES = ['Completed', 'In-Process', 'Pending']
 
@@ -8,94 +14,127 @@ export const statusBadgeColor = {
     Pending: 'bg-[#FF980033] text-[#FF9800]',
 }
 
-export const SYLLABUS_LIST = [
-    {
-        id: 'SYL-1001',
-        syllabusId: 'SYL-1001',
-        subject: 'Mathematics',
-        className: '10',
-        section: 'A',
-        chapterName: 'Real Numbers',
-        syllabusDescription: 'Euclid\'s division lemma, fundamental theorem of arithmetic, irrational numbers, and decimal expansions.',
-        targetCompletionDate: '15-06-2026',
-        actualCompletionDate: '14-06-2026',
-        uploadDate: '01-04-2026',
-        uploadedBy: 'Mr. Anand Kumar',
-        completionStatus: 'Completed',
-    },
-    {
-        id: 'SYL-1002',
-        syllabusId: 'SYL-1002',
-        subject: 'Mathematics',
-        className: '10',
-        section: 'A',
-        chapterName: 'Polynomials',
-        syllabusDescription: 'Zeros of polynomials, relationship between zeros and coefficients, division algorithm for polynomials.',
-        targetCompletionDate: '30-06-2026',
-        actualCompletionDate: '—',
-        uploadDate: '01-04-2026',
-        uploadedBy: 'Mr. Anand Kumar',
-        completionStatus: 'In-Process',
-    },
-    {
-        id: 'SYL-1003',
-        syllabusId: 'SYL-1003',
-        subject: 'Mathematics',
-        className: '10',
-        section: 'A',
-        chapterName: 'Pair of Linear Equations in Two Variables',
-        syllabusDescription: 'Graphical and algebraic methods of solving linear equations, substitution, elimination, and cross-multiplication.',
-        targetCompletionDate: '20-07-2026',
-        actualCompletionDate: '—',
-        uploadDate: '01-04-2026',
-        uploadedBy: 'Mr. Anand Kumar',
-        completionStatus: 'Pending',
-    },
-    {
-        id: 'SYL-1004',
-        syllabusId: 'SYL-1004',
-        subject: 'Mathematics',
-        className: '10',
-        section: 'B',
-        chapterName: 'Quadratic Equations',
-        syllabusDescription: 'Standard form, factorisation, completing the square, quadratic formula, and nature of roots.',
-        targetCompletionDate: '10-08-2026',
-        actualCompletionDate: '—',
-        uploadDate: '05-04-2026',
-        uploadedBy: 'Mr. Anand Kumar',
-        completionStatus: 'Pending',
-    },
-    {
-        id: 'SYL-1005',
-        syllabusId: 'SYL-1005',
-        subject: 'Mathematics',
-        className: '9',
-        section: 'A',
-        chapterName: 'Number Systems',
-        syllabusDescription: 'Review of rational and irrational numbers, laws of exponents for real numbers, and representation on number line.',
-        targetCompletionDate: '25-06-2026',
-        actualCompletionDate: '24-06-2026',
-        uploadDate: '02-04-2026',
-        uploadedBy: 'Mr. Anand Kumar',
-        completionStatus: 'Completed',
-    },
-    {
-        id: 'SYL-1006',
-        syllabusId: 'SYL-1006',
-        subject: 'Mathematics',
-        className: '11',
-        section: 'A',
-        chapterName: 'Sets',
-        syllabusDescription: 'Sets and their representations, types of sets, operations on sets, and Venn diagrams.',
-        targetCompletionDate: '05-07-2026',
-        actualCompletionDate: '—',
-        uploadDate: '08-04-2026',
-        uploadedBy: 'Mr. Anand Kumar',
-        completionStatus: 'In-Process',
-    },
-]
+export const ROUTE_BASE = '/teacher/class/syllabus'
+export const SYLLABUS_UPDATED_EVENT = 'schoolerp-syllabus-updated'
 
-export const getSyllabusById = (id) =>
-    SYLLABUS_LIST.find((item) => item.id === id) ?? null
+const formatDisplayDate = (value) => {
+    if (!value) return '—'
+    const raw = String(value).trim()
+    if (!raw || raw === '—') return '—'
+    if (/^\d{2}-\d{2}-\d{4}$/.test(raw)) return raw
+    const iso = raw.slice(0, 10)
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+    if (!match) return raw
+    return `${match[3]}-${match[2]}-${match[1]}`
+}
 
-export { CLASSES, SECTIONS, SUBJECTS }
+const todayDisplay = () => {
+    const now = new Date()
+    const day = String(now.getDate()).padStart(2, '0')
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    return `${day}-${month}-${now.getFullYear()}`
+}
+
+const normalizeRecord = (raw) => {
+    const id = String(raw?.id || raw?.syllabusId || '').trim()
+    return {
+        id,
+        syllabusId: String(raw?.syllabusId || id).trim() || id,
+        subject: String(raw?.subject || '').trim(),
+        className: String(raw?.className || '').trim(),
+        section: String(raw?.section || '').trim(),
+        chapterName: String(raw?.chapterName || raw?.title || '').trim(),
+        syllabusDescription: String(raw?.syllabusDescription || raw?.description || '').trim(),
+        targetCompletionDate: formatDisplayDate(raw?.targetCompletionDate || raw?.targetDate),
+        actualCompletionDate: formatDisplayDate(raw?.actualCompletionDate || ''),
+        uploadDate: formatDisplayDate(raw?.uploadDate || raw?.createdAt || ''),
+        uploadedBy: String(raw?.uploadedBy || raw?.createdBy || '').trim(),
+        completionStatus: String(raw?.completionStatus || raw?.status || 'Pending').trim() || 'Pending',
+        createdBy: String(raw?.createdBy || '').trim(),
+        createdAt: String(raw?.createdAt || '').trim(),
+    }
+}
+
+const store = createAcademicsCollectionStore({
+    collection: 'syllabus',
+    storageKey: 'teacher-class-syllabus',
+    eventName: SYLLABUS_UPDATED_EVENT,
+    normalize: normalizeRecord,
+    offlineFallback: () => [],
+})
+
+export const hydrateSyllabusFromApi = store.hydrate
+export const clearSyllabusMemory = store.clearMemory
+
+export const getSyllabusList = () => store.getAll()
+
+/** @deprecated Prefer getSyllabusList — kept for older imports. */
+export const SYLLABUS_LIST = []
+
+export const saveSyllabusList = (records) => store.saveAll(records)
+
+export const getSyllabusById = (id) => {
+    const key = String(id || '')
+    return getSyllabusList().find((item) => item.id === key || item.syllabusId === key) ?? null
+}
+
+export const addSyllabus = async (values, meta = {}) => {
+    await store.ensureHydrated()
+    const existing = getSyllabusList()
+    const syllabusId = nextPrefixedId(existing, 'SYL', 1001)
+    const record = normalizeRecord({
+        ...values,
+        id: syllabusId,
+        syllabusId,
+        uploadDate: values?.uploadDate || todayDisplay(),
+        actualCompletionDate: values?.actualCompletionDate || '—',
+        completionStatus: values?.completionStatus || 'Pending',
+        uploadedBy: meta.createdBy || values?.uploadedBy || '',
+        createdBy: meta.createdBy || '',
+        createdAt: new Date().toISOString(),
+    })
+    await saveSyllabusList([record, ...existing])
+    return record
+}
+
+export const updateSyllabusStatus = async (id, completionStatus) => {
+    await store.ensureHydrated()
+    const key = String(id || '')
+    const list = getSyllabusList()
+    const index = list.findIndex((item) => item.id === key || item.syllabusId === key)
+    if (index < 0) return null
+    const existing = list[index]
+    const nextStatus = String(completionStatus || existing.completionStatus).trim() || 'Pending'
+    const record = normalizeRecord({
+        ...existing,
+        completionStatus: nextStatus,
+        actualCompletionDate: nextStatus === 'Completed' ? todayDisplay() : existing.actualCompletionDate,
+    })
+    const next = [...list]
+    next[index] = record
+    await saveSyllabusList(next)
+    return record
+}
+
+export const filterSyllabus = (items, filters = {}) =>
+    items.filter((item) => {
+        const search = String(filters.search || '').trim().toLowerCase()
+        const matchesSearch =
+            !search ||
+            item.syllabusId?.toLowerCase().includes(search) ||
+            item.chapterName?.toLowerCase().includes(search) ||
+            item.syllabusDescription?.toLowerCase().includes(search) ||
+            item.subject?.toLowerCase().includes(search)
+
+        const matchesSubject = !filters.subject || item.subject === filters.subject
+        const matchesClass = !filters.className || item.className === filters.className
+        const matchesSection = !filters.section || item.section === filters.section
+        const matchesStatus = !filters.completionStatus || item.completionStatus === filters.completionStatus
+
+        return matchesSearch && matchesSubject && matchesClass && matchesSection && matchesStatus
+    })
+
+export const syllabusRouteBaseFromPath = (pathname = '') => {
+    if (String(pathname).startsWith('/coordinator')) return '/coordinator/class/syllabus'
+    return ROUTE_BASE
+}

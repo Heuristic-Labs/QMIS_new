@@ -4,7 +4,13 @@ import { apiRequest, clearAccessToken, setAccessToken } from './apiClient.js'
 const normalizeLogin = (data) => {
     const role = data?.user?.role || data?.role || null
     const email = data?.user?.email || null
-    const fullName = data?.user?.full_name || data?.user?.name || null
+    const fullName =
+        data?.user?.full_name ||
+        data?.user?.fullName ||
+        data?.user?.name ||
+        data?.full_name ||
+        data?.fullName ||
+        null
     return {
         ...data,
         access_token: data.access_token,
@@ -14,6 +20,7 @@ const normalizeLogin = (data) => {
             role,
             email,
             full_name: fullName,
+            name: fullName,
             must_change_password: Boolean(data?.must_change_password ?? data?.user?.must_change_password),
         },
     }
@@ -50,10 +57,12 @@ export async function apiMe() {
     const data = await apiRequest('/auth/me')
     // Partner MeResponse has role at top level
     if (data && !data.user) {
+        const fullName = data.full_name || data.fullName || data.name || data.role_name || data.email
         return {
             ...data,
             role: data.role,
-            full_name: data.role_name || data.email,
+            full_name: fullName,
+            name: fullName,
             email: data.email,
         }
     }

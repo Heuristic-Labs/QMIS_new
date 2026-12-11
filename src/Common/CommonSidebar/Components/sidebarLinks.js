@@ -1697,6 +1697,7 @@ export const teacherSidebarLinks = [
         icon: School,
         subLinks: [
             { icon: CalendarDays, title: "Class Timetable", to: "/teacher/class/class-timetable" },
+            { icon: BookOpen, title: "Syllabus", to: "/teacher/class/syllabus" },
             { icon: NotebookPen, title: "Lesson Plan", to: "/teacher/lesson-plan/my-lesson-plan" },
             { icon: ClipboardCheck, title: "Lesson Plan Approval", to: "/teacher/lesson-plan-approval" },
             { icon: UserPlus, title: "Extended Class", to: "/teacher/class/extra-class" },
@@ -1712,7 +1713,7 @@ export const teacherSidebarLinks = [
             { icon: Users, title: "My class students", to: "/teacher/student-allocation" },
             { icon: GraduationCap, title: "Students List", to: "/teacher/user-management/students-list" },
             { icon: FileText, title: "CA / PCA", to: "/teacher/unit-tests" },
-            { icon: CalendarCheck, title: "Exam", to: "/teacher/student-evaluation/exam" },
+            { icon: CalendarCheck, title: "Exam", to: "/teacher/student-evaluation/exam-schedule" },
             { icon: DoorOpen, title: "Exam Hall Duty", to: "/teacher/student-evaluation/exam-hall-duty" },
             { icon: CircleHelp, title: "Question Bank", to: "/teacher/student-deliverables/sample-questions" },
             { icon: ClipboardPen, title: "Mark Entry", to: "/teacher/student-evaluation/mark-entry" },
@@ -1821,6 +1822,7 @@ export const coordinatorSidebarLinks = [
         icon: School,
         subLinks: [
             { icon: CalendarDays, title: "Class Timetable", to: "/coordinator/class/class-timetable" },
+            { icon: BookOpen, title: "Syllabus", to: "/coordinator/class/syllabus" },
             { icon: UserPlus, title: "Section assignment", to: "/coordinator/student-placement" },
             { icon: NotebookPen, title: "Lesson Plan", to: "/coordinator/lesson-plan/submissions" },
             { icon: ClipboardCheck, title: "Lesson Plan Approval", to: "/coordinator/lesson-plan-approval" },

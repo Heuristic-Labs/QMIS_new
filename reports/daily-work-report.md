@@ -8,6 +8,45 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 10 December 2026 — FO3 Student Gate Pass → live API
+
+- Front Office student gate pass SoT is `/front-office/student-gate-passes` (not Gatekeeper ops dual path).
+- Data layer hydrates/creates/updates/deletes via FO collection; empty until UI create; no offline demo directory.
+- List / Add / Edit / View await hydrate + persist; requester uses signed-in `useAuth()` name/role.
+- Form loads enrolled students from API roster; removed hardcoded gate-officer demo name.
+- Smoke: admin create → `SGP-0001`; pytest FO create/list + decision + static FE guard **3 passed**.
+
+---
+
+## 10 December 2026 — FO2 Material Gate Pass → live API
+
+- Front Office MGP data layer no longer uses `localStorage` as SoT when API auth is on; hydrates/creates/updates/deletes via `/front-office/material-gate-passes`.
+- List / Add / Edit / View await hydrate + persist; createdBy uses signed-in user; empty until UI create.
+- Stores Procurement workspace hydrates MGP alongside GRP; store approve/sign awaits API update.
+- Smoke: admin create → `MGP-*`; pytest MGP + GRP create/list passed.
+
+---
+
+## 10 December 2026 — FO1 Goods Received Pass → live API
+
+- Front Office GRP data layer no longer uses `localStorage` as SoT when API auth is on; hydrates/creates/updates/deletes via `/front-office/goods-received-passes`.
+- List / Add / Edit / View await hydrate + persist; createdBy uses signed-in user; empty until UI create.
+- Stores Procurement workspace hydrates GRP from the same collection (approve/sign awaits API update).
+- Smoke: admin create → `GRP-0001`; pytest GRP create/list **2 passed**.
+
+---
+
+## 10 December 2026 — Remaining academic gaps (Syllabus, QB, SOM, Director edit, names)
+
+- Syllabus: new academics collection `syllabus` (empty-by-default, Teacher/Coordinator write + allocation scope); live list/add UI at `/teacher|coordinator/class/syllabus`; sidebar + titles wired.
+- Question Banks: legacy pages/data now persist via `sample-questions`; old `/student-evaluation/questions-banks` routes redirect to sample-questions.
+- Principal SOM: Principal star-ratings routes use shared `StudentStarRatingsRoutes` (live `student-star-ratings` + Som matrix / add ratings).
+- Director class timetable: added `/director/create-class-timetable` and `/director/edit-class-timetable/:id` (matches existing `editPath`).
+- Teacher display name: seed HR profile for demo teacher (Priya Menon); login/`/auth/me` return `full_name` from HR/profile.
+- Exam create UX: teacher exam timetable list copy clarifies view-only; create stays Coordinator/Principal.
+
+---
+
 ## 10 December 2026 — Fix Director timetable approve + live Exam Hall Duty
 
 - Director class-timetable publish: added `director` to `_TIMETABLE_APPROVERS`; FE `/director/class-timetable-approvals` now `canApprove: true`.

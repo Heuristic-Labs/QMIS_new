@@ -1,23 +1,26 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download, EllipsisIcon, Plus, Printer } from 'lucide-react'
 import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
-import { useAuth } from '../../../Context/AuthContext'
+import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
+import { frontOfficeApiOn } from '../frontOfficeStore'
 import {
+    MGP_UPDATED_EVENT,
     STATUS_OPTIONS,
     deleteMaterialGatePass,
     formatDisplayTime,
     getMaterialGatePasses,
+    hydrateMaterialGatePassesFromApi,
     statusBadgeColor,
 } from './materialGatePassData'
 
 const parseDate = (value) => {
     if (!value) return null
-    const [day, month, year] = value.split('-').map(Number)
+    const [day, month, year] = String(value).split('-').map(Number)
     if (!day || !month || !year) return null
     return new Date(year, month - 1, day)
 }
@@ -25,7 +28,10 @@ const parseDate = (value) => {
 const MaterialGatePassList = () => {
     const { role } = useAuth()
     const canDelete = canRoleDelete(role)
-    const [records, setRecords] = useState(() => getMaterialGatePasses())
+    const api = frontOfficeApiOn()
+    const [records, setRecords] = useState(() => (api ? [] : getMaterialGatePasses()))
+    const [loading, setLoading] = useState(() => api)
+    const [loadError, setLoadError] = useState('')
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const [fromDate, setFromDate] = useState(null)
@@ -35,19 +41,57 @@ const MaterialGatePassList = () => {
     const [exportModal, setExportModal] = useState(false)
     const [deleteModal, setDeleteModal] = useState(false)
     const [selectedId, setSelectedId] = useState(null)
+    const [actionError, setActionError] = useState('')
+
+    const syncRecords = () => setRecords(getMaterialGatePasses())
+
+    useEffect(() => {
+        let cancelled = false
+        const onUpdate = () => {
+            if (!cancelled) syncRecords()
+        }
+        window.addEventListener(MGP_UPDATED_EVENT, onUpdate)
+
+        if (!api) {
+            syncRecords()
+            return () => {
+                cancelled = true
+                window.removeEventListener(MGP_UPDATED_EVENT, onUpdate)
+            }
+        }
+
+        hydrateMaterialGatePassesFromApi()
+            .then(() => {
+                if (cancelled) return
+                syncRecords()
+                setLoadError('')
+            })
+            .catch((error) => {
+                if (cancelled) return
+                setRecords([])
+                setLoadError(error?.message || 'Could not load material gate passes.')
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
+
+        return () => {
+            cancelled = true
+            window.removeEventListener(MGP_UPDATED_EVENT, onUpdate)
+        }
+    }, [api])
 
     const filteredRecords = useMemo(() => {
         return records.filter((record) => {
             const query = search.trim().toLowerCase()
             const matchesSearch =
                 !query ||
-                record.mgpNo.toLowerCase().includes(query) ||
-                record.driverName.toLowerCase().includes(query) ||
-                record.vehicleNo.toLowerCase().includes(query) ||
-                record.createdBy.toLowerCase().includes(query)
+                String(record.mgpNo || '').toLowerCase().includes(query) ||
+                String(record.driverName || '').toLowerCase().includes(query) ||
+                String(record.vehicleNo || '').toLowerCase().includes(query) ||
+                String(record.createdBy || '').toLowerCase().includes(query)
 
             const matchesStatus = !statusFilter || record.status === statusFilter
-
             const recordDate = parseDate(record.date)
             const matchesFrom = !fromDate || (recordDate && recordDate >= fromDate)
             const matchesTo = !toDate || (recordDate && recordDate <= toDate)
@@ -67,12 +111,17 @@ const MaterialGatePassList = () => {
         setCurrentPage(1)
     }
 
-    const handleDelete = () => {
+    const handleDelete = async () => {
         if (!selectedId) return
-        deleteMaterialGatePass(selectedId)
-        setRecords(getMaterialGatePasses())
-        setDeleteModal(false)
-        setSelectedId(null)
+        setActionError('')
+        try {
+            await deleteMaterialGatePass(selectedId)
+            syncRecords()
+            setDeleteModal(false)
+            setSelectedId(null)
+        } catch (err) {
+            setActionError(err?.message || 'Could not delete material gate pass.')
+        }
     }
 
     return (
@@ -159,7 +208,10 @@ const MaterialGatePassList = () => {
 
             <div className='bg-white rounded-2xl shadow-md p-4 mt-8'>
                 <div className='flex justify-between items-center sm:flex-row flex-col gap-y-2 mb-4'>
-                    <h2 className='text-xl font-medium text-black'>Material Gate Pass List</h2>
+                    <div>
+                        <h2 className='text-xl font-medium text-black'>Material Gate Pass List</h2>
+                        <p className='text-sm text-[#667085] mt-1'>Empty until a pass is created. Records persist on the server when signed in.</p>
+                    </div>
                     <div className='flex gap-x-2'>
                         <NavLink
                             to='/front-office/add-material-gate-pass'
@@ -178,6 +230,12 @@ const MaterialGatePassList = () => {
                         </button>
                     </div>
                 </div>
+
+                {loadError || actionError ? (
+                    <p role='alert' className='mb-3 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-4 py-2'>
+                        {loadError || actionError}
+                    </p>
+                ) : null}
 
                 <div className='flex gap-x-2 items-center my-2'>
                     <select
@@ -212,7 +270,11 @@ const MaterialGatePassList = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {paginatedRecords.length === 0 ? (
+                            {loading ? (
+                                <tr>
+                                    <td colSpan={10} className='px-2 py-8 text-center text-[#667085]'>Loading…</td>
+                                </tr>
+                            ) : paginatedRecords.length === 0 ? (
                                 <tr>
                                     <td colSpan={10} className='px-2 py-8 text-center text-[#667085]'>
                                         No material gate pass records found.
@@ -239,16 +301,7 @@ const MaterialGatePassList = () => {
                                                 <NavLink to={`/front-office/material-gate-pass/view/${record.id}`} className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>View</NavLink>
                                                 <NavLink to={`/front-office/material-gate-pass/edit/${record.id}`} className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>Edit</NavLink>
                                                 {canDelete && (
-                                                    <button
-                                                        type='button'
-                                                        onClick={() => {
-                                                            setSelectedId(record.id)
-                                                            setDeleteModal(true)
-                                                        }}
-                                                        className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'
-                                                    >
-                                                        Delete
-                                                    </button>
+                                                    <button type='button' onClick={() => { setSelectedId(record.id); setDeleteModal(true) }} className='w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>Delete</button>
                                                 )}
                                                 <NavLink to={`/front-office/material-gate-pass/view/${record.id}?print=1`} className='block w-full text-left p-2 hover:bg-[#515DEF] hover:text-white rounded cursor-pointer'>
                                                     <span className='inline-flex items-center gap-1'><Printer size={14} /> Print</span>
@@ -268,44 +321,18 @@ const MaterialGatePassList = () => {
                     Showing {filteredRecords.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} to {Math.min(currentPage * pageSize, filteredRecords.length)} of {filteredRecords.length} entries
                 </p>
                 <div className='flex gap-x-2'>
-                    <button
-                        type='button'
-                        disabled={currentPage === 1}
-                        onClick={() => setCurrentPage((page) => page - 1)}
-                        className='size-8 flex justify-center items-center p-2 bg-white text-[#515DEF] border border-[#E2E8F0] hover:bg-[#515DEF] hover:text-white rounded-full cursor-pointer disabled:opacity-50'
-                    >
-                        <ChevronLeft size={16} />
-                    </button>
+                    <button type='button' disabled={currentPage === 1} onClick={() => setCurrentPage((page) => page - 1)} className='size-8 flex justify-center items-center p-2 bg-white text-[#515DEF] border border-[#E2E8F0] hover:bg-[#515DEF] hover:text-white rounded-full cursor-pointer disabled:opacity-50'><ChevronLeft size={16} /></button>
                     {Array.from({ length: totalPages }, (_, i) => i + 1).slice(0, 5).map((page) => (
-                        <button
-                            key={page}
-                            type='button'
-                            onClick={() => setCurrentPage(page)}
-                            className={`size-8 flex justify-center items-center p-2 border border-[#E2E8F0] rounded-full cursor-pointer ${currentPage === page ? 'bg-[#515DEF] text-white' : 'bg-white text-[#515DEF] hover:bg-[#515DEF] hover:text-white'}`}
-                        >
-                            {page}
-                        </button>
+                        <button key={page} type='button' onClick={() => setCurrentPage(page)} className={`size-8 flex justify-center items-center p-2 border border-[#E2E8F0] rounded-full cursor-pointer ${currentPage === page ? 'bg-[#515DEF] text-white' : 'bg-white text-[#515DEF] hover:bg-[#515DEF] hover:text-white'}`}>{page}</button>
                     ))}
-                    <button
-                        type='button'
-                        disabled={currentPage === totalPages}
-                        onClick={() => setCurrentPage((page) => page + 1)}
-                        className='size-8 flex justify-center items-center p-2 bg-white text-[#515DEF] border border-[#E2E8F0] hover:bg-[#515DEF] hover:text-white rounded-full cursor-pointer disabled:opacity-50'
-                    >
-                        <ChevronRight size={16} />
-                    </button>
+                    <button type='button' disabled={currentPage === totalPages} onClick={() => setCurrentPage((page) => page + 1)} className='size-8 flex justify-center items-center p-2 bg-white text-[#515DEF] border border-[#E2E8F0] hover:bg-[#515DEF] hover:text-white rounded-full cursor-pointer disabled:opacity-50'><ChevronRight size={16} /></button>
                 </div>
             </div>
 
             <ExportModal
                 exportModal={exportModal}
                 setExportModal={setExportModal}
-                exportDescription={
-                    <>
-                        You are exporting {filteredRecords.length} record{filteredRecords.length === 1 ? '' : 's'}{' '}
-                        {statusFilter && <span className='text-[#515DEF]'>( Filtered: {statusFilter} )</span>}
-                    </>
-                }
+                exportDescription={<>You are exporting {filteredRecords.length} record{filteredRecords.length === 1 ? '' : 's'} {statusFilter && <span className='text-[#515DEF]'>( Filtered: {statusFilter} )</span>}</>}
             />
 
             {canDelete && deleteModal && (

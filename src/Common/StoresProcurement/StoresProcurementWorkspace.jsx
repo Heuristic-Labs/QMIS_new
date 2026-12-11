@@ -68,11 +68,13 @@ import {
 import { hydrateCampusKey } from '../../services/campusJsonStore'
 import {
     getGoodsReceivedPasses,
-    updateGoodsReceivedPass
+    hydrateGoodsReceivedPassesFromApi,
+    updateGoodsReceivedPass,
 } from '../../Pages/FrontOffice/GoodsReceivedPass/goodsReceivedPassData'
 import {
     getMaterialGatePasses,
-    updateMaterialGatePass
+    hydrateMaterialGatePassesFromApi,
+    updateMaterialGatePass,
 } from '../../Pages/FrontOffice/MaterialGatePass/materialGatePassData'
 
 export default function StoresProcurementWorkspace({ defaultTab = 'overview', roleOverride = null }) {
@@ -188,6 +190,19 @@ export default function StoresProcurementWorkspace({ defaultTab = 'overview', ro
             setActiveTab(availableTabs[0]?.id || 'inventory')
         }
     }, [defaultTab, availableTabs, activeTab])
+
+    useEffect(() => {
+        let cancelled = false
+        Promise.all([
+            hydrateGoodsReceivedPassesFromApi().catch(() => null),
+            hydrateMaterialGatePassesFromApi().catch(() => null),
+        ]).then(() => {
+            if (!cancelled) setRefreshKey((key) => key + 1)
+        })
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     // ==========================================
     // METRICS / KPIS
@@ -463,15 +478,15 @@ export default function StoresProcurementWorkspace({ defaultTab = 'overview', ro
         }
     }
 
-    const handleApproveGoodsPass = (passId) => {
+    const handleApproveGoodsPass = async (passId) => {
         try {
             const pass = goodsReceivedPasses.find((p) => p.id === passId)
             if (!pass) return
-            const updated = updateGoodsReceivedPass(passId, {
+            const updated = await updateGoodsReceivedPass(passId, {
                 signatories: {
                     ...pass.signatories,
-                    storeKeeper: { role: 'Store Keeper', name: authName || 'Selvam R.' },
-                }
+                    storeKeeper: { role: 'Store Keeper', name: authName || 'Store Manager' },
+                },
             })
             notify(`Goods Received Pass ${updated.grNo} signed and approved by Store!`)
             setRefreshKey((k) => k + 1)
@@ -480,15 +495,15 @@ export default function StoresProcurementWorkspace({ defaultTab = 'overview', ro
         }
     }
 
-    const handleApproveMaterialGatePass = (passId) => {
+    const handleApproveMaterialGatePass = async (passId) => {
         try {
             const pass = materialGatePasses.find((p) => p.id === passId)
             if (!pass) return
-            const updated = updateMaterialGatePass(passId, {
+            const updated = await updateMaterialGatePass(passId, {
                 approvals: {
                     ...pass.approvals,
-                    storeKeeper: { role: 'Store Keeper', name: authName || 'Selvam R.' }
-                }
+                    storeKeeper: { role: 'Store Keeper', name: authName || 'Store Manager' },
+                },
             })
             notify(`Material Gate Pass ${updated.mgpNo} signed and approved by Store!`)
             setRefreshKey((k) => k + 1)

@@ -134,7 +134,9 @@ const ExaminationTimetableList = () => {
                         <p className='text-sm text-[#667085] mt-1'>
                             {routes.canCreate
                                 ? 'Coordinator creates schedules for a whole grade or one section; Director approval follows submit.'
-                                : 'Exam schedules are created by the Coordinator and approved by the Director.'}
+                                : role === 'teacher'
+                                    ? 'View-only for teachers. Ask a Coordinator or Principal to create and submit the examination timetable.'
+                                    : 'Exam schedules are created by the Coordinator and approved by the Director.'}
                         </p>
                     </div>
                     <div className='flex gap-x-2'>

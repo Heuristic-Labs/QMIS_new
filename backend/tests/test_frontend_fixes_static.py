@@ -299,6 +299,18 @@ def test_principal_edit_timetable_route_exists():
     assert 'path="/principal/edit-class-timetable/:id"' in _read("Routes/PrincipalRoutes.jsx")
 
 
+def test_director_edit_timetable_route_exists():
+    director = _read("Routes/DirectorRoutes.jsx")
+    assert 'path="/director/edit-class-timetable/:id"' in director
+    assert 'path="/director/create-class-timetable"' in director
+
+
+def test_syllabus_routes_exist_for_teacher_and_coordinator():
+    assert 'path="/teacher/class/syllabus"' in _read("Routes/TeacherRoutes.jsx")
+    assert 'path="/teacher/class/syllabus/add"' in _read("Routes/TeacherRoutes.jsx")
+    assert 'path="/coordinator/class/syllabus"' in _read("Routes/CoordinatorRoutes.jsx")
+
+
 def test_student_daily_timetable_reads_cells_by_slot_label():
     code = _code("Pages/Student/Class/TimeTableDetails.jsx")
     assert "schedule?.[slot.label]" in code
@@ -896,3 +908,31 @@ def test_list_filtering_helper_node_unit_suite():
         timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_fo_student_gate_pass_uses_front_office_student_gate_passes_api():
+    """FO student gate pass pages persist via campus student-gate-passes, not ops dual SoT."""
+    data = _code("Pages/FrontOffice/GatePass/gatePassData.js")
+    assert "student-gate-passes" in data
+    assert "createFrontOfficeItem" in data
+    assert "hydrateFrontOfficeCollection" in data
+    assert "localStorage" not in data
+    assert "Kavita" not in data
+
+    list_page = _code("Pages/FrontOffice/GatePass/GatePassList.jsx")
+    assert "hydrateStudentGatePassesFromApi" in list_page
+    assert "await deleteStudentGatePass" in list_page
+    assert "Ram Singh" not in list_page
+
+    add_page = _code("Pages/FrontOffice/GatePass/AddGatePass.jsx")
+    assert "await addStudentGatePass" in add_page
+    assert "useAuth" in add_page
+    assert "requesterName" in add_page
+
+    edit_page = _code("Pages/FrontOffice/GatePass/EditGatePass.jsx")
+    assert "hydrateStudentGatePassesFromApi" in edit_page
+    assert "await updateStudentGatePass" in edit_page
+
+    view_page = _code("Pages/FrontOffice/GatePass/ViewGatePass.jsx")
+    assert "hydrateStudentGatePassesFromApi" in view_page
+    assert "Ram Singh" not in view_page

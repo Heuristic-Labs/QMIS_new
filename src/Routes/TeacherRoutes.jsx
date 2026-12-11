@@ -39,6 +39,8 @@ import ViewSampleQuestion from '../Pages/Teacher/StudentDeliverables/SampleQuest
 import UnitTests from '../Pages/Teacher/UnitTests/UnitTests'
 import AddUnitTest from '../Pages/Teacher/UnitTests/AddUnitTest'
 import ViewUnitTest from '../Pages/Teacher/UnitTests/ViewUnitTest'
+import Syllabus from '../Pages/Teacher/Syllabus/Syllabus'
+import AddSyllabus from '../Pages/Teacher/Syllabus/AddSyllabus'
 import BiometricAttendancePage from '../Common/Attendance/BiometricAttendancePage'
 import MyProfilePage from '../Pages/Common/Profile/MyProfilePage'
 import PerformanceAnalytics from '../Pages/Teacher/StudentEvaluation/PerformanceAnalytics'
@@ -76,6 +78,8 @@ const TeacherRoutes = () => {
             <Route path="/teacher/attendance/class-attendance" element={<LiveClassAttendance />} />
             <Route path="/teacher/class/class-routine" element={<ClassTimetableList />} />
             <Route path="/teacher/class/class-timetable" element={<ClassTimetableList />} />
+            <Route path="/teacher/class/syllabus" element={<Syllabus />} />
+            <Route path="/teacher/class/syllabus/add" element={<AddSyllabus />} />
             <Route path="/teacher/class/extra-class" element={<ExtraClass />} />
             <Route path="/teacher/class/extra-class/add" element={<AddExtraClass />} />
             <Route path="/teacher/class/extra-class/view/:id" element={<ViewExtraClass />} />
@@ -97,6 +101,9 @@ const TeacherRoutes = () => {
             <Route path="/teacher/student-deliverables/sample-questions" element={<SampleQuestions />} />
             <Route path="/teacher/student-deliverables/sample-questions/add" element={<AddSampleQuestion />} />
             <Route path="/teacher/student-deliverables/sample-questions/view/:id" element={<ViewSampleQuestion />} />
+            <Route path="/teacher/student-evaluation/questions-banks" element={<Navigate to="/teacher/student-deliverables/sample-questions" replace />} />
+            <Route path="/teacher/student-evaluation/questions-banks/add" element={<Navigate to="/teacher/student-deliverables/sample-questions/add" replace />} />
+            <Route path="/teacher/student-evaluation/questions-banks/view/:id" element={<Navigate to="/teacher/student-deliverables/sample-questions" replace />} />
             <Route path="/teacher/unit-tests" element={<UnitTests />} />
             <Route path="/teacher/unit-tests/add" element={<AddUnitTest />} />
             <Route path="/teacher/unit-tests/view/:id" element={<ViewUnitTest />} />

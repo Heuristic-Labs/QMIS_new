@@ -1,5 +1,16 @@
+import {
+    createFrontOfficeItem,
+    deleteFrontOfficeItem,
+    frontOfficeApiOn,
+    hydrateFrontOfficeCollection,
+    peekFrontOfficeCollection,
+    updateFrontOfficeItem,
+} from '../frontOfficeStore'
+
 const STORAGE_KEY = 'material-gate-pass-front-office'
 const MGP_COUNTER_KEY = 'material-gate-pass-mgp-counter'
+const COLLECTION = 'material-gate-passes'
+export const MGP_UPDATED_EVENT = 'schoolerp-material-gate-passes-updated'
 
 export const APPROVAL_ROLES = [
     { key: 'storeKeeper', label: 'Store Keeper', useRoleSelect: true },
@@ -65,8 +76,6 @@ export const normalizeApprovals = (approvals = {}) =>
         return acc
     }, {})
 
-const DEFAULT_MATERIAL_GATE_PASSES = []
-
 export const calculateTotalItems = (materials = []) =>
     materials.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
 
@@ -90,11 +99,44 @@ const parsePassNumber = (value) => {
 
 const formatPassNumber = (num) => String(num).padStart(4, '0')
 
+const emitUpdated = () => {
+    try {
+        window.dispatchEvent(new CustomEvent(MGP_UPDATED_EVENT))
+    } catch {
+        /* ignore */
+    }
+}
+
+const purgeBrowserCopies = () => {
+    try {
+        localStorage.removeItem(STORAGE_KEY)
+        localStorage.removeItem(MGP_COUNTER_KEY)
+    } catch {
+        /* ignore */
+    }
+}
+
+const readOfflineRecords = () => {
+    try {
+        const stored = localStorage.getItem(STORAGE_KEY)
+        if (!stored) return []
+        const parsed = JSON.parse(stored)
+        return Array.isArray(parsed) ? parsed : []
+    } catch {
+        return []
+    }
+}
+
+const writeOfflineRecords = (records) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records))
+}
+
 const syncMgpCounter = (records = []) => {
     const maxInRecords = records.reduce(
-        (max, record) => Math.max(max, parsePassNumber(record.mgpNo)),
+        (max, record) => Math.max(max, parsePassNumber(record.mgpNo || record.id)),
         0,
     )
+    if (frontOfficeApiOn()) return maxInRecords
     const stored = localStorage.getItem(MGP_COUNTER_KEY)
     const counter = stored !== null ? Number(stored) || 0 : maxInRecords
     const nextCounter = Math.max(counter, maxInRecords)
@@ -102,53 +144,119 @@ const syncMgpCounter = (records = []) => {
     return nextCounter
 }
 
-export const generateMgpNo = () => {
-    const records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-    syncMgpCounter(Array.isArray(records) ? records : [])
-    const current = Number(localStorage.getItem(MGP_COUNTER_KEY) || 0)
-    const next = current + 1
-    localStorage.setItem(MGP_COUNTER_KEY, String(next))
-    return formatPassNumber(next)
+const mgpNoFromId = (id) => {
+    const raw = String(id || '').trim()
+    if (!raw) return ''
+    const stripped = raw.replace(/^MGP-?/i, '')
+    return stripped || raw
 }
 
-const hydrateRecord = (record) => ({
-    ...record,
-    passType: record.passType ?? 'Non-Returnable',
-    approvals: normalizeApprovals(record.approvals),
-    totalItems: calculateTotalItems(record.materials),
-    status: record.status ?? deriveOverallStatus(record.approvals),
-})
+export const hydrateRecord = (record = {}) => {
+    const id = String(record.id || record.gatePassId || '').trim()
+    const approvals = normalizeApprovals(record.approvals)
+    const materials = Array.isArray(record.materials) ? record.materials : []
+    return {
+        ...record,
+        id,
+        gatePassId: String(record.gatePassId || id).trim() || id,
+        mgpNo: String(record.mgpNo || mgpNoFromId(id)).trim() || mgpNoFromId(id),
+        passType: String(record.passType || 'Non-Returnable').trim() || 'Non-Returnable',
+        date: String(record.date || '').trim(),
+        time: String(record.time || '').trim(),
+        timePeriod: String(record.timePeriod || '').trim(),
+        driverName: String(record.driverName || '').trim(),
+        vehicleNo: String(record.vehicleNo || '').trim(),
+        materials,
+        approvals,
+        totalItems: calculateTotalItems(materials),
+        status: record.status ?? deriveOverallStatus(approvals),
+        createdBy: String(record.createdBy || '').trim() || 'Front Office',
+        createdAt: String(record.createdAt || '').trim(),
+    }
+}
+
+export const hydrateMaterialGatePassesFromApi = async () => {
+    if (!frontOfficeApiOn()) return getMaterialGatePasses()
+    const rows = await hydrateFrontOfficeCollection(COLLECTION)
+    purgeBrowserCopies()
+    const normalized = (Array.isArray(rows) ? rows : []).map(hydrateRecord)
+    emitUpdated()
+    return normalized
+}
 
 export const getMaterialGatePasses = () => {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) {
-        try {
-            const parsed = JSON.parse(stored)
-            const records = (Array.isArray(parsed) ? parsed : []).map(hydrateRecord)
-            syncMgpCounter(records)
-            return records
-        } catch {
-            /* ignore */
-        }
+    if (frontOfficeApiOn()) {
+        return peekFrontOfficeCollection(COLLECTION).map(hydrateRecord)
     }
-    return []
+    const records = readOfflineRecords().map(hydrateRecord)
+    syncMgpCounter(records)
+    return records
 }
 
 export const saveMaterialGatePasses = (records) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records))
+    if (frontOfficeApiOn()) return
+    writeOfflineRecords(Array.isArray(records) ? records : [])
+    emitUpdated()
 }
 
-export const getMaterialGatePassById = (id) =>
-    getMaterialGatePasses().find((record) => record.id === id) ?? null
+export const getMaterialGatePassById = (id) => {
+    const key = String(id || '').trim()
+    if (!key) return null
+    return (
+        getMaterialGatePasses().find(
+            (record) => record.id === key || record.mgpNo === key || record.gatePassId === key,
+        ) ?? null
+    )
+}
 
-export const addMaterialGatePass = (payload) => {
+export const generateMgpNo = () => {
     const records = getMaterialGatePasses()
-    const mgpNo = generateMgpNo()
+    const current = syncMgpCounter(records)
+    const next = current + 1
+    if (!frontOfficeApiOn()) {
+        localStorage.setItem(MGP_COUNTER_KEY, String(next))
+    }
+    return formatPassNumber(next)
+}
+
+export const getNextMgpPreview = () => {
+    const records = getMaterialGatePasses()
+    const current = syncMgpCounter(records)
+    return formatPassNumber(current + 1)
+}
+
+const buildPayload = (payload, existing = null) => {
+    const materials = Array.isArray(payload.materials) ? payload.materials : []
+    const approvals = normalizeApprovals(payload.approvals ?? existing?.approvals)
+    const status = deriveOverallStatus(approvals)
+    return {
+        passType: String(payload.passType || existing?.passType || 'Non-Returnable').trim() || 'Non-Returnable',
+        date: String(payload.date || existing?.date || '').trim(),
+        time: String(payload.time || existing?.time || '').trim(),
+        timePeriod: String(payload.timePeriod || existing?.timePeriod || '').trim(),
+        driverName: String(payload.driverName || existing?.driverName || '').trim(),
+        vehicleNo: String(payload.vehicleNo || existing?.vehicleNo || '').trim(),
+        materials,
+        approvals,
+        status: payload.status || status,
+        createdBy: String(payload.createdBy || existing?.createdBy || 'Front Office').trim() || 'Front Office',
+        totalItems: calculateTotalItems(materials),
+    }
+}
+
+export const addMaterialGatePass = async (payload) => {
+    const mgpNo = String(payload.mgpNo || '').trim() || generateMgpNo()
+    const body = { ...buildPayload(payload), mgpNo }
+
+    if (frontOfficeApiOn()) {
+        const row = await createFrontOfficeItem(COLLECTION, body)
+        emitUpdated()
+        return hydrateRecord({ ...row, mgpNo: row.mgpNo || mgpNo || mgpNoFromId(row.id) })
+    }
+
     const record = hydrateRecord({
-        id: `mgp-${mgpNo}`,
-        mgpNo,
-        ...payload,
-        status: deriveOverallStatus(payload.approvals),
+        id: `MGP-${mgpNo}`,
+        ...body,
         createdAt: new Date().toLocaleString('en-IN', {
             day: '2-digit',
             month: '2-digit',
@@ -158,31 +266,53 @@ export const addMaterialGatePass = (payload) => {
             hour12: true,
         }).replace(',', ''),
     })
-    saveMaterialGatePasses([record, ...records])
+    writeOfflineRecords([record, ...readOfflineRecords()])
+    emitUpdated()
     return record
 }
 
-export const updateMaterialGatePass = (id, payload) => {
-    const records = getMaterialGatePasses()
-    const index = records.findIndex((record) => record.id === id)
-    if (index === -1) return null
+export const updateMaterialGatePass = async (id, payload) => {
+    const existing = getMaterialGatePassById(id)
+    if (!existing) return null
+    const body = buildPayload(payload, existing)
+
+    if (frontOfficeApiOn()) {
+        const row = await updateFrontOfficeItem(COLLECTION, existing.id, {
+            ...body,
+            id: existing.id,
+            mgpNo: existing.mgpNo || mgpNoFromId(existing.id),
+            gatePassId: existing.id,
+        })
+        emitUpdated()
+        return hydrateRecord(row)
+    }
+
+    const records = readOfflineRecords().map(hydrateRecord)
+    const index = records.findIndex((record) => record.id === existing.id)
+    if (index < 0) return null
     const updated = hydrateRecord({
         ...records[index],
-        ...payload,
-        status: deriveOverallStatus(payload.approvals ?? records[index].approvals),
+        ...body,
+        id: records[index].id,
+        mgpNo: records[index].mgpNo,
     })
     records[index] = updated
-    saveMaterialGatePasses(records)
+    writeOfflineRecords(records)
+    emitUpdated()
     return updated
 }
 
-export const deleteMaterialGatePass = (id) => {
-    const records = getMaterialGatePasses().filter((record) => record.id !== id)
-    saveMaterialGatePasses(records)
-}
+export const deleteMaterialGatePass = async (id) => {
+    const existing = getMaterialGatePassById(id)
+    if (!existing) return { success: false, message: 'Material gate pass not found.' }
 
-export const getNextMgpPreview = () => {
-    const records = getMaterialGatePasses()
-    const current = syncMgpCounter(records)
-    return formatPassNumber(current + 1)
+    if (frontOfficeApiOn()) {
+        await deleteFrontOfficeItem(COLLECTION, existing.id)
+        emitUpdated()
+        return { success: true }
+    }
+
+    writeOfflineRecords(readOfflineRecords().filter((record) => record.id !== existing.id))
+    emitUpdated()
+    return { success: true }
 }

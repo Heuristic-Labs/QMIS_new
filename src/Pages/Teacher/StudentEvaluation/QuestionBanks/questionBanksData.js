@@ -1,8 +1,19 @@
+/**
+ * Legacy Question Banks module — persists through the live sample-questions academics collection.
+ * UI entry points redirect to /student-deliverables/sample-questions; this store keeps older forms working.
+ */
 import { CLASSES, SECTIONS, SUBJECTS } from '../../AssignedClass/assignedClassData'
-
 import { EXAM_TYPES } from '../../../../Common/demoDomain/examTypes'
+import {
+    addSampleQuestion,
+    getSampleQuestionById,
+    getSampleQuestions,
+    hydrateSampleQuestionsFromApi,
+    saveSampleQuestions,
+    SAMPLE_QUESTIONS_UPDATED_EVENT,
+} from '../../StudentDeliverables/SampleQuestions/sampleQuestionsData'
 
-export { EXAM_TYPES }
+export { EXAM_TYPES, CLASSES, SECTIONS, SUBJECTS }
 
 export const COGNITIVE_LEVELS = [
     'Remembering / Knowledge (Level 1)',
@@ -23,8 +34,7 @@ export const QUESTION_TYPES = [
     'Diagram / Chemical Equation',
 ]
 
-
-const STORAGE_KEY = 'teacher-question-banks'
+export const QUESTION_BANKS_UPDATED_EVENT = SAMPLE_QUESTIONS_UPDATED_EVENT
 
 export const formatDate = (date) => {
     if (!date) return ''
@@ -36,59 +46,70 @@ export const formatDate = (date) => {
     return `${day}-${month}-${year}`
 }
 
-const DEFAULT_QUESTION_BANKS = []
-
-let apiMemoryBanks = null
-
-export const saveQuestionBanks = (records) => {
-    apiMemoryBanks = Array.isArray(records) ? records : []
-    try {
-        localStorage.removeItem(STORAGE_KEY)
-    } catch {
-        /* ignore */
+const toQuestionBank = (row) => {
+    if (!row) return null
+    const id = String(row.id || row.entryId || '').trim()
+    const className = String(row.className || '').trim()
+    const section = String(row.section || '').trim()
+    return {
+        id,
+        documentId: String(row.entryId || id).trim() || id,
+        subject: String(row.subject || '').trim(),
+        className,
+        section,
+        classSection: className && section ? `${className} - ${section}` : className || section,
+        examType: String(row.examType || '').trim(),
+        paperTitle: String(row.title || row.paperTitle || '').trim(),
+        fileName: String(row.fileName || '—').trim() || '—',
+        fileType: String(row.fileType || 'pdf').trim() || 'pdf',
+        fileId: row.fileId || null,
+        description: String(row.description || '').trim(),
+        uploadDate: String(row.createdAt || row.uploadDate || '').trim(),
+        createdBy: String(row.createdBy || '').trim(),
     }
 }
 
-/** Empty until saved or wired to a campus collection. Never seeds DEFAULT_QUESTION_BANKS. */
-export const getQuestionBanks = () => {
-    if (Array.isArray(apiMemoryBanks)) return apiMemoryBanks.map((row) => ({ ...row }))
-    try {
-        localStorage.removeItem(STORAGE_KEY)
-    } catch {
-        /* ignore */
-    }
-    apiMemoryBanks = []
-    return []
+export const hydrateQuestionBanksFromApi = hydrateSampleQuestionsFromApi
+
+export const getQuestionBanks = () => getSampleQuestions().map(toQuestionBank).filter(Boolean)
+
+export const saveQuestionBanks = async (records) => {
+    const mapped = (Array.isArray(records) ? records : []).map((row) => ({
+        id: row.id || row.documentId,
+        entryId: row.documentId || row.id,
+        subject: row.subject,
+        className: row.className,
+        section: row.section,
+        title: row.paperTitle || row.title || '',
+        description: row.description || '',
+        fileName: row.fileName || '—',
+        fileType: row.fileType || 'pdf',
+        fileId: row.fileId || null,
+        examType: row.examType || '',
+        createdBy: row.createdBy || '',
+        createdAt: row.uploadDate || row.createdAt || new Date().toISOString(),
+    }))
+    await saveSampleQuestions(mapped)
 }
 
-export const getQuestionBankById = (id) =>
-    getQuestionBanks().find((item) => item.id === id || item.documentId === id) ?? null
-
-export const addQuestionBank = (payload) => {
-    const list = getQuestionBanks()
-    const maxId = list.reduce((max, item) => {
-        const num = parseInt(String(item.documentId).replace('QB-', ''), 10)
-        return Number.isNaN(num) ? max : Math.max(max, num)
-    }, 1000)
-    const documentId = `QB-${maxId + 1}`
-
-    const record = {
-        id: documentId,
-        documentId,
-        subject: payload.subject,
-        className: payload.className,
-        section: payload.section,
-        classSection: `${payload.className} - ${payload.section}`,
-        examType: payload.examType,
-        paperTitle: payload.paperTitle,
-        fileName: payload.fileName || '—',
-        description: payload.description,
-        uploadDate: payload.uploadDate,
-    }
-
-    const next = [...list, record]
-    saveQuestionBanks(next)
-    return record
+export const getQuestionBankById = (id) => {
+    const row = getSampleQuestionById(id)
+    return toQuestionBank(row)
 }
 
-export { CLASSES, SECTIONS, SUBJECTS }
+export const addQuestionBank = async (payload, meta = {}) => {
+    const created = await addSampleQuestion(
+        {
+            subject: payload.subject,
+            className: payload.className,
+            section: payload.section,
+            title: payload.paperTitle || payload.title || '',
+            description: payload.description || '',
+            fileName: payload.fileName || '—',
+            examType: payload.examType || '',
+            pendingFiles: payload.pendingFiles,
+        },
+        meta,
+    )
+    return toQuestionBank(created)
+}

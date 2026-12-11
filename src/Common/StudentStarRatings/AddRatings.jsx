@@ -21,7 +21,11 @@ const AddRatings = () => {
     const navigate = useNavigate()
     const { pathname } = useLocation()
     const routeBase = useStarRatingsRouteBase()
-    const ratedByRole = pathname.startsWith('/coordinator') ? 'Coordinator' : 'Teacher'
+    const ratedByRole = pathname.startsWith('/principal')
+        ? 'Principal'
+        : pathname.startsWith('/coordinator')
+            ? 'Coordinator'
+            : 'Teacher'
 
     const [classSection, setClassSection] = useState('')
     const [selectedStudentId, setSelectedStudentId] = useState('')

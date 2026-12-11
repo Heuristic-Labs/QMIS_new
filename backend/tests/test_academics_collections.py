@@ -598,6 +598,7 @@ def test_unit_tests_and_deliverables_collections(client):
     for collection, item_id in (
         ("unit-tests", "UT-2001"),
         ("sample-questions", "SQ-2001"),
+        ("syllabus", "SYL-2001"),
         ("home-fun", "HF-2001"),
         ("study-materials", "SM-2001"),
     ):

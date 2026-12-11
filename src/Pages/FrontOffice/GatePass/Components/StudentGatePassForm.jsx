@@ -1,15 +1,17 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Select from 'react-select'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, User, Clock, ShieldCheck, Info } from 'lucide-react'
 import {
     getEnrolledStudentSelectOptions,
+    hydrateGatePassStudentsFromApi,
     mapStudentForGatePass,
     parseGatePassDate,
     formatGatePassDate,
     parseOutTimeForInput,
 } from '../gatePassData'
+import { isApiStudentsEnabled } from '../../../../services/apiClient'
 
 const inputClass =
     'text-sm font-normal text-slate-800 border border-slate-300 rounded-lg px-3 py-2.5 w-full focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white'
@@ -50,7 +52,28 @@ const selectStyles = {
 }
 
 const StudentGatePassForm = ({ formData, onChange, errors = {} }) => {
-    const studentOptions = useMemo(() => getEnrolledStudentSelectOptions(), [])
+    const [studentOptions, setStudentOptions] = useState(() => getEnrolledStudentSelectOptions())
+    const [loadingStudents, setLoadingStudents] = useState(() => isApiStudentsEnabled())
+
+    useEffect(() => {
+        let cancelled = false
+        if (!isApiStudentsEnabled()) {
+            setStudentOptions(getEnrolledStudentSelectOptions())
+            setLoadingStudents(false)
+            return undefined
+        }
+        setLoadingStudents(true)
+        hydrateGatePassStudentsFromApi()
+            .then(() => {
+                if (!cancelled) setStudentOptions(getEnrolledStudentSelectOptions())
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingStudents(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     const selectedStudent = useMemo(
         () => studentOptions.find((option) => option.value === formData.studentId) ?? null,
@@ -122,12 +145,24 @@ const StudentGatePassForm = ({ formData, onChange, errors = {} }) => {
                             onChange={handleStudentChange}
                             isClearable
                             isSearchable
-                            placeholder='Search student ID, name or class...'
-                            noOptionsMessage={() => 'No students found'}
+                            isLoading={loadingStudents}
+                            placeholder={
+                                loadingStudents
+                                    ? 'Loading enrolled students…'
+                                    : studentOptions.length
+                                        ? 'Search student ID, name or class...'
+                                        : 'No enrolled students found'
+                            }
+                            noOptionsMessage={() => 'No matching students'}
                             styles={selectStyles}
                             classNamePrefix='student-gate-pass-select'
                         />
                         {errors.studentId && <p className='text-xs text-rose-500'>{errors.studentId}</p>}
+                        {!loadingStudents && studentOptions.length === 0 ? (
+                            <p className='text-xs text-slate-500'>
+                                Enroll students from the Admission List before creating a gate pass.
+                            </p>
+                        ) : null}
                     </div>
 
                     <div className='flex flex-col gap-1.5'>

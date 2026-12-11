@@ -30,7 +30,7 @@ SENIOR = ("coord.senior@qmis.edu", "Staff-Login-2026-z")
 PW = "Portal-Phase3a-2026"
 FUTURE = (date.today() + timedelta(days=30)).isoformat()
 FUTURE_END = (date.today() + timedelta(days=33)).isoformat()
-CONTENT = ["home-fun", "study-materials", "sample-questions", "unit-tests", "extra-classes", "online-classes"]
+CONTENT = ["home-fun", "study-materials", "sample-questions", "unit-tests", "syllabus", "extra-classes", "online-classes"]
 
 
 def _ok(response, status=200):

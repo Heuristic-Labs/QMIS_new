@@ -214,12 +214,45 @@ def change_password(
     return {"ok": True, "must_change_password": False}
 
 
+def _display_name_for_user(db: Session, user: User) -> str:
+    """Prefer HR employee name, then self profile, else a readable email local-part."""
+    hr = db.scalar(
+        select(HrEmployee).where(
+            HrEmployee.campus_id == user.campus_id,
+            HrEmployee.user_id == user.id,
+        )
+    )
+    if hr is None:
+        hr = db.scalar(
+            select(HrEmployee).where(
+                HrEmployee.campus_id == user.campus_id,
+                HrEmployee.email == (user.email or "").lower(),
+            )
+        )
+    if hr is not None:
+        full = f"{hr.first_name or ''} {hr.last_name or ''}".strip()
+        if full:
+            return full
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
+    if profile is not None:
+        full = " ".join(
+            part for part in (profile.first_name, profile.middle_name, profile.last_name) if part
+        ).strip()
+        if full:
+            return full
+    local = (user.email or "Staff").split("@", 1)[0].replace(".", " ").replace("_", " ").strip()
+    return local.title() if local else "Staff"
+
+
 def me_payload(db: Session, user: User) -> dict:
     role = db.get(Role, user.role_id)
     campus = db.get(Campus, user.campus_id)
+    full_name = _display_name_for_user(db, user)
     return {
         "id": user.id,
         "email": user.email,
+        "full_name": full_name,
+        "name": full_name,
         "role": role.code if role else "",
         "role_name": role.name if role else "",
         "campus": {
@@ -370,9 +403,18 @@ def update_my_profile(db: Session, user: User, changes: dict) -> dict:
 
 def _token_payload(db: Session, user: User) -> dict:
     role = role_code_for(db, user)
+    full_name = _display_name_for_user(db, user)
     return {
         "access_token": create_access_token(user_id=str(user.id), role=role),
         "token_type": "bearer",
         "role": role,
         "must_change_password": user.must_change_password,
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "role": role,
+            "full_name": full_name,
+            "name": full_name,
+            "must_change_password": user.must_change_password,
+        },
     }

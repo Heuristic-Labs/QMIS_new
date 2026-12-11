@@ -17,17 +17,19 @@ import {
     X,
     Eye,
     Trash2,
-    QrCode
 } from 'lucide-react'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
-import { useAuth } from '../../../Context/AuthContext'
+import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
+import { frontOfficeApiOn } from '../frontOfficeStore'
 import {
     STATUS_OPTIONS,
+    STUDENT_GATE_PASS_UPDATED_EVENT,
     deleteStudentGatePass,
     filterStudentGatePasses,
     formatOutTimeForDisplay,
     getStudentGatePasses,
+    hydrateStudentGatePassesFromApi,
     statusBadgeColor,
 } from './gatePassData'
 import { CAMPUS_NAME } from '../../../Common/GatePassSecurity/gatePassSecurityData'
@@ -35,6 +37,7 @@ import { CAMPUS_NAME } from '../../../Common/GatePassSecurity/gatePassSecurityDa
 const GatePassList = () => {
     const { role } = useAuth()
     const canDelete = canRoleDelete(role)
+    const api = frontOfficeApiOn()
     const [fromDate, setFromDate] = useState(null)
     const [toDate, setToDate] = useState(null)
     const [exportModal, setExportModal] = useState(false)
@@ -42,24 +45,53 @@ const GatePassList = () => {
     const [status, setStatus] = useState('')
     const [entriesPerPage, setEntriesPerPage] = useState(10)
     const [currentPage, setCurrentPage] = useState(1)
-    const [records, setRecords] = useState(() => getStudentGatePasses())
+    const [records, setRecords] = useState(() => (api ? [] : getStudentGatePasses()))
+    const [loading, setLoading] = useState(() => api)
+    const [loadError, setLoadError] = useState('')
     const [selectedPass, setSelectedPass] = useState(null)
+    const [deletingId, setDeletingId] = useState(null)
 
     const refresh = () => setRecords(getStudentGatePasses())
 
     useEffect(() => {
-        const handleSync = () => refresh()
-        if (typeof window !== 'undefined') {
-            window.addEventListener('schoolerp-gatepass-security-sync', handleSync)
-            window.addEventListener('schoolerp-gate-pass-updated', handleSync)
+        let cancelled = false
+        const handleSync = () => {
+            if (!cancelled) refresh()
         }
-        return () => {
-            if (typeof window !== 'undefined') {
-                window.removeEventListener('schoolerp-gatepass-security-sync', handleSync)
+        window.addEventListener(STUDENT_GATE_PASS_UPDATED_EVENT, handleSync)
+        window.addEventListener('schoolerp-gate-pass-updated', handleSync)
+
+        if (!api) {
+            refresh()
+            setLoading(false)
+            return () => {
+                cancelled = true
+                window.removeEventListener(STUDENT_GATE_PASS_UPDATED_EVENT, handleSync)
                 window.removeEventListener('schoolerp-gate-pass-updated', handleSync)
             }
         }
-    }, [])
+
+        hydrateStudentGatePassesFromApi()
+            .then(() => {
+                if (cancelled) return
+                refresh()
+                setLoadError('')
+            })
+            .catch((error) => {
+                if (cancelled) return
+                setRecords([])
+                setLoadError(error?.message || 'Could not load student gate passes.')
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
+
+        return () => {
+            cancelled = true
+            window.removeEventListener(STUDENT_GATE_PASS_UPDATED_EVENT, handleSync)
+            window.removeEventListener('schoolerp-gate-pass-updated', handleSync)
+        }
+    }, [api])
 
     const filteredRecords = useMemo(
         () => filterStudentGatePasses(records, { search, status }),
@@ -80,8 +112,11 @@ const GatePassList = () => {
         setCurrentPage(1)
     }
 
-    const handleDelete = (id) => {
-        const result = deleteStudentGatePass(id)
+    const handleDelete = async (id) => {
+        if (deletingId) return
+        setDeletingId(id)
+        const result = await deleteStudentGatePass(id)
+        setDeletingId(null)
         if (result.success) {
             refresh()
             toast.success('Gate pass cancelled.')
@@ -102,7 +137,7 @@ const GatePassList = () => {
                     <div>
                         <h2 className='text-base font-bold text-slate-900'>Student Gate Pass Management</h2>
                         <p className='text-xs text-slate-500'>
-                            Front-office issuance, OR-based executive approval tracking, and gate departure verification.
+                            Campus Front Office student-gate-passes. Empty until created; Principal / Director decide on the server record.
                         </p>
                     </div>
                     <div className='flex items-center gap-2.5'>
@@ -206,6 +241,9 @@ const GatePassList = () => {
 
             {/* Passes Table */}
             <div className='rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden'>
+                {loadError ? (
+                    <div className='px-4 py-3 text-xs text-rose-600 border-b border-rose-100 bg-rose-50'>{loadError}</div>
+                ) : null}
                 <div className='overflow-x-auto'>
                     <table className='w-full text-left text-xs'>
                         <thead>
@@ -222,10 +260,16 @@ const GatePassList = () => {
                             </tr>
                         </thead>
                         <tbody className='divide-y divide-slate-100 text-slate-700'>
-                            {visibleRecords.length === 0 ? (
+                            {loading ? (
                                 <tr>
                                     <td colSpan={9} className='py-8 text-center text-slate-400'>
-                                        No student gate passes found matching your filters.
+                                        Loading student gate passes…
+                                    </td>
+                                </tr>
+                            ) : visibleRecords.length === 0 ? (
+                                <tr>
+                                    <td colSpan={9} className='py-8 text-center text-slate-400'>
+                                        No student gate passes yet. Create one to persist on the server.
                                     </td>
                                 </tr>
                             ) : (
@@ -308,7 +352,8 @@ const GatePassList = () => {
                                                         <button
                                                             type='button'
                                                             onClick={() => handleDelete(r.id)}
-                                                            className='rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer'
+                                                            disabled={deletingId === r.id}
+                                                            className='rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer disabled:opacity-50'
                                                             title='Cancel Request'
                                                         >
                                                             <Trash2 size={13} />
@@ -491,8 +536,8 @@ const GatePassList = () => {
                                 <div className='grid grid-cols-2 gap-2 text-[11px] text-slate-600'>
                                     <div>Actual Departure: <span className='font-medium text-slate-900'>{selectedPass.actualDepartureTime || 'Pending Gate Scan'}</span></div>
                                     <div>Actual Return: <span className='font-medium text-slate-900'>{selectedPass.actualReturnTime || 'Pending Return'}</span></div>
-                                    <div>Clearance Officer: <span className='font-medium text-slate-900'>{selectedPass.exitGatekeeper || 'Ram Singh (Gate #1)'}</span></div>
-                                    <div>Campus: <span className='font-medium text-slate-900'>Main Campus Gate #1</span></div>
+                                    <div>Clearance Officer: <span className='font-medium text-slate-900'>{selectedPass.exitGatekeeper || 'Pending gate clearance'}</span></div>
+                                    <div>Campus: <span className='font-medium text-slate-900'>{selectedPass.campusGate || '—'}</span></div>
                                 </div>
                             </div>
                         </div>

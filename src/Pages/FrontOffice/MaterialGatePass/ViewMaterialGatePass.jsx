@@ -1,12 +1,14 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Printer } from 'lucide-react'
+import { frontOfficeApiOn } from '../frontOfficeStore'
 import ApprovalSection from './Components/ApprovalSection'
 import {
     calculateTotalItems,
     formatDisplayTime,
     getMaterialGatePassById,
     getPassTypeTitle,
+    hydrateMaterialGatePassesFromApi,
     statusBadgeColor,
 } from './materialGatePassData'
 
@@ -14,13 +16,40 @@ const ViewMaterialGatePass = () => {
     const { id } = useParams()
     const [searchParams] = useSearchParams()
     const navigate = useNavigate()
-    const record = getMaterialGatePassById(id)
+    const api = frontOfficeApiOn()
+    const [record, setRecord] = useState(() => (api ? null : getMaterialGatePassById(id)))
+    const [loading, setLoading] = useState(() => api)
+
+    useEffect(() => {
+        if (!api) return undefined
+        let cancelled = false
+        hydrateMaterialGatePassesFromApi()
+            .then(() => {
+                if (!cancelled) setRecord(getMaterialGatePassById(id))
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [api, id])
 
     useEffect(() => {
         if (searchParams.get('print') === '1' && record) {
             window.print()
         }
     }, [searchParams, record])
+
+    if (loading) {
+        return (
+            <section>
+                <div className='bg-white rounded-2xl shadow-md p-8 text-center text-[#667085]'>
+                    Loading material gate pass…
+                </div>
+            </section>
+        )
+    }
 
     if (!record) {
         return (
@@ -98,8 +127,8 @@ const ViewMaterialGatePass = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {record.materials.map((item, index) => (
-                                    <tr key={item.id} className='border-t border-[#E4E7EC]'>
+                                {(record.materials || []).map((item, index) => (
+                                    <tr key={item.id || index} className='border-t border-[#E4E7EC]'>
                                         <td className='px-3 py-3'>{index + 1}</td>
                                         <td className='px-3 py-3'>{item.description}</td>
                                         <td className='px-3 py-3'>{item.quantity}</td>
@@ -141,7 +170,7 @@ const ViewMaterialGatePass = () => {
                         </div>
                         <div>
                             <p className='text-xs font-medium text-[#808080]'>Created At</p>
-                            <p className='text-sm text-[#1E1E1E] mt-1'>{record.createdAt}</p>
+                            <p className='text-sm text-[#1E1E1E] mt-1'>{record.createdAt || '—'}</p>
                         </div>
                     </div>
                 </div>

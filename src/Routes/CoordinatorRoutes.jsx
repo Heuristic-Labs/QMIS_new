@@ -46,6 +46,8 @@ import ViewSampleQuestion from '../Pages/Teacher/StudentDeliverables/SampleQuest
 import UnitTests from '../Pages/Coordinator/UnitTests/UnitTests'
 import AddUnitTest from '../Pages/Coordinator/UnitTests/AddUnitTest'
 import ViewUnitTest from '../Pages/Coordinator/UnitTests/ViewUnitTest'
+import Syllabus from '../Pages/Coordinator/Syllabus/Syllabus'
+import AddSyllabus from '../Pages/Coordinator/Syllabus/AddSyllabus'
 import EscalationList from '../Pages/Coordinator/EscalationManagement/EscalationList'
 import AddEscalation from '../Pages/Coordinator/EscalationManagement/AddEscalation'
 import ViewEscalation from '../Pages/Coordinator/EscalationManagement/ViewEscalation'
@@ -84,6 +86,8 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/class/class-timetable" element={<ClassTimetableList />} />
             <Route path="/coordinator/class/create-class-timetable" element={<CreateClassTimetable />} />
             <Route path="/coordinator/class/edit-class-timetable/:id" element={<CreateClassTimetable />} />
+            <Route path="/coordinator/class/syllabus" element={<Syllabus />} />
+            <Route path="/coordinator/class/syllabus/add" element={<AddSyllabus />} />
             <Route path="/coordinator/class/extra-class" element={<ExtraClass />} />
             <Route path="/coordinator/class/extra-class/add" element={<AddExtraClass />} />
             <Route path="/coordinator/class/extra-class/view/:id" element={<ViewExtraClass />} />
@@ -105,6 +109,9 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/student-deliverables/sample-questions" element={<SampleQuestions routeBase="/coordinator/student-deliverables/sample-questions" viewMode="coordinator" />} />
             <Route path="/coordinator/student-deliverables/sample-questions/add" element={<AddSampleQuestion routeBase="/coordinator/student-deliverables/sample-questions" />} />
             <Route path="/coordinator/student-deliverables/sample-questions/view/:id" element={<ViewSampleQuestion routeBase="/coordinator/student-deliverables/sample-questions" />} />
+            <Route path="/coordinator/student-evaluation/questions-banks" element={<Navigate to="/coordinator/student-deliverables/sample-questions" replace />} />
+            <Route path="/coordinator/student-evaluation/questions-banks/add" element={<Navigate to="/coordinator/student-deliverables/sample-questions/add" replace />} />
+            <Route path="/coordinator/student-evaluation/questions-banks/view/:id" element={<Navigate to="/coordinator/student-deliverables/sample-questions" replace />} />
             <Route path="/coordinator/unit-tests" element={<UnitTests />} />
             <Route path="/coordinator/unit-tests/add" element={<AddUnitTest />} />
             <Route path="/coordinator/unit-tests/view/:id" element={<ViewUnitTest />} />

@@ -1,23 +1,26 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download, EllipsisIcon, Plus, Printer } from 'lucide-react'
 import Dropdown from '../../../Common/CommonComponents/Dropdown'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
-import { useAuth } from '../../../Context/AuthContext'
+import { useAuth } from '../../../context/AuthContext'
 import { canRoleDelete } from '../../../Common/RBAC/actionPermissions'
+import { frontOfficeApiOn } from '../frontOfficeStore'
 import {
+    GRP_UPDATED_EVENT,
     STATUS_OPTIONS,
     deleteGoodsReceivedPass,
     formatDisplayTime,
     getGoodsReceivedPasses,
+    hydrateGoodsReceivedPassesFromApi,
     statusBadgeColor,
 } from './goodsReceivedPassData'
 
 const parseDate = (value) => {
     if (!value) return null
-    const [day, month, year] = value.split('-').map(Number)
+    const [day, month, year] = String(value).split('-').map(Number)
     if (!day || !month || !year) return null
     return new Date(year, month - 1, day)
 }
@@ -25,7 +28,10 @@ const parseDate = (value) => {
 const GoodsReceivedPassList = () => {
     const { role } = useAuth()
     const canDelete = canRoleDelete(role)
-    const [records, setRecords] = useState(() => getGoodsReceivedPasses())
+    const api = frontOfficeApiOn()
+    const [records, setRecords] = useState(() => (api ? [] : getGoodsReceivedPasses()))
+    const [loading, setLoading] = useState(() => api)
+    const [loadError, setLoadError] = useState('')
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const [fromDate, setFromDate] = useState(null)
@@ -35,16 +41,55 @@ const GoodsReceivedPassList = () => {
     const [exportModal, setExportModal] = useState(false)
     const [deleteModal, setDeleteModal] = useState(false)
     const [selectedId, setSelectedId] = useState(null)
+    const [actionError, setActionError] = useState('')
+
+    const syncRecords = () => setRecords(getGoodsReceivedPasses())
+
+    useEffect(() => {
+        let cancelled = false
+        const onUpdate = () => {
+            if (!cancelled) syncRecords()
+        }
+        window.addEventListener(GRP_UPDATED_EVENT, onUpdate)
+
+        if (!api) {
+            syncRecords()
+            return () => {
+                cancelled = true
+                window.removeEventListener(GRP_UPDATED_EVENT, onUpdate)
+            }
+        }
+
+        hydrateGoodsReceivedPassesFromApi()
+            .then(() => {
+                if (cancelled) return
+                syncRecords()
+                setLoadError('')
+            })
+            .catch((error) => {
+                if (cancelled) return
+                setRecords([])
+                setLoadError(error?.message || 'Could not load goods received passes.')
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false)
+            })
+
+        return () => {
+            cancelled = true
+            window.removeEventListener(GRP_UPDATED_EVENT, onUpdate)
+        }
+    }, [api])
 
     const filteredRecords = useMemo(() => {
         return records.filter((record) => {
             const query = search.trim().toLowerCase()
             const matchesSearch =
                 !query ||
-                record.grNo.toLowerCase().includes(query) ||
-                record.supplierName.toLowerCase().includes(query) ||
-                record.billNo.toLowerCase().includes(query) ||
-                record.createdBy.toLowerCase().includes(query)
+                String(record.grNo || '').toLowerCase().includes(query) ||
+                String(record.supplierName || '').toLowerCase().includes(query) ||
+                String(record.billNo || '').toLowerCase().includes(query) ||
+                String(record.createdBy || '').toLowerCase().includes(query)
 
             const matchesStatus = !statusFilter || record.status === statusFilter
 
@@ -67,12 +112,17 @@ const GoodsReceivedPassList = () => {
         setCurrentPage(1)
     }
 
-    const handleDelete = () => {
+    const handleDelete = async () => {
         if (!selectedId) return
-        deleteGoodsReceivedPass(selectedId)
-        setRecords(getGoodsReceivedPasses())
-        setDeleteModal(false)
-        setSelectedId(null)
+        setActionError('')
+        try {
+            await deleteGoodsReceivedPass(selectedId)
+            syncRecords()
+            setDeleteModal(false)
+            setSelectedId(null)
+        } catch (err) {
+            setActionError(err?.message || 'Could not delete goods received pass.')
+        }
     }
 
     return (
@@ -113,7 +163,10 @@ const GoodsReceivedPassList = () => {
 
             <div className='bg-white rounded-2xl shadow-md p-4 mt-8'>
                 <div className='flex justify-between items-center sm:flex-row flex-col gap-y-2 mb-4'>
-                    <h2 className='text-xl font-medium text-black'>Goods Received Pass List</h2>
+                    <div>
+                        <h2 className='text-xl font-medium text-black'>Goods Received Pass List</h2>
+                        <p className='text-sm text-[#667085] mt-1'>Empty until a pass is created. Records persist on the server when signed in.</p>
+                    </div>
                     <div className='flex gap-x-2'>
                         <NavLink to='/front-office/add-goods-received-pass' className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'>
                             <Plus size={16} />
@@ -125,6 +178,12 @@ const GoodsReceivedPassList = () => {
                         </button>
                     </div>
                 </div>
+
+                {loadError || actionError ? (
+                    <p role='alert' className='mb-3 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-4 py-2'>
+                        {loadError || actionError}
+                    </p>
+                ) : null}
 
                 <div className='flex gap-x-2 items-center my-2'>
                     <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1) }} className='px-2 py-1.5 bg-white text-[#515DEF] border border-[#515DEF] rounded-md'>
@@ -152,7 +211,9 @@ const GoodsReceivedPassList = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {paginatedRecords.length === 0 ? (
+                            {loading ? (
+                                <tr><td colSpan={10} className='px-2 py-8 text-center text-[#667085]'>Loading…</td></tr>
+                            ) : paginatedRecords.length === 0 ? (
                                 <tr><td colSpan={10} className='px-2 py-8 text-center text-[#667085]'>No goods received pass records found.</td></tr>
                             ) : (
                                 paginatedRecords.map((record) => (
