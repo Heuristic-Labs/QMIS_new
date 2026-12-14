@@ -95,17 +95,19 @@ const StudentGuardianDashboard = () => {
                 />
                 <EnterpriseKpiCard
                     title='Overall Academic Grade'
-                    value={resultSummary.overallGrade || 'A1 (94%)'}
-                    change='Top 5%'
+                    value={resultSummary.overallGrade || '—'}
+                    change={resultSummary.examAppeared ? 'From published results' : 'No published results'}
                     isPositive={true}
-                    context={`Average: ${resultSummary.averagePercent}% across all subjects`}
+                    context={resultSummary.examAppeared
+                        ? `Average: ${resultSummary.averagePercent}% across published subjects`
+                        : 'Grades appear after Director-approved results are published'}
                 />
                 <EnterpriseKpiCard
                     title='Due Assignments & Tasks'
-                    value='2'
-                    change='Due Tomorrow'
-                    isPositive={false}
-                    context='Mathematics Worksheet & Science Lab Report'
+                    value='—'
+                    change='Home learning'
+                    isPositive={true}
+                    context='Open Home Fun / deliverables for assigned work — counts are not invented here'
                 />
                 <EnterpriseKpiCard
                     title='Tuition & Transport Fee'
@@ -207,25 +209,31 @@ const StudentGuardianDashboard = () => {
                     </div>
 
                     <div className='space-y-2'>
-                        {dashboard.today.map((item) => (
-                            <NavLink
-                                key={`${item.time}-${item.title}`}
-                                to={item.to}
-                                className='flex items-center justify-between rounded-xl p-3 hover:bg-slate-50 transition-colors text-xs border border-slate-100'
-                            >
-                                <div className='flex items-center gap-3 min-w-0'>
-                                    <span className='font-bold text-blue-600 w-16 shrink-0'>{item.time}</span>
-                                    <div className='min-w-0'>
-                                        <p className='font-semibold text-slate-800 truncate'>{item.title}</p>
-                                        <p className='text-slate-400 mt-0.5 truncate'>{item.description}</p>
+                        {dashboard.today.length === 0 ? (
+                            <p className='py-6 text-center text-xs text-slate-500'>
+                                No invented schedule rows. Open the full timetable for live periods.
+                            </p>
+                        ) : (
+                            dashboard.today.map((item) => (
+                                <NavLink
+                                    key={`${item.time}-${item.title}`}
+                                    to={item.to}
+                                    className='flex items-center justify-between rounded-xl p-3 hover:bg-slate-50 transition-colors text-xs border border-slate-100'
+                                >
+                                    <div className='flex items-center gap-3 min-w-0'>
+                                        <span className='font-bold text-blue-600 w-16 shrink-0'>{item.time}</span>
+                                        <div className='min-w-0'>
+                                            <p className='font-semibold text-slate-800 truncate'>{item.title}</p>
+                                            <p className='text-slate-400 mt-0.5 truncate'>{item.description}</p>
+                                        </div>
                                     </div>
-                                </div>
-                                <div className='flex items-center gap-2 shrink-0'>
-                                    <StatusBadge status={item.status} />
-                                    <ArrowRight size={14} className='text-slate-400' />
-                                </div>
-                            </NavLink>
-                        ))}
+                                    <div className='flex items-center gap-2 shrink-0'>
+                                        <StatusBadge status={item.status} />
+                                        <ArrowRight size={14} className='text-slate-400' />
+                                    </div>
+                                </NavLink>
+                            ))
+                        )}
                     </div>
                 </div>
 
@@ -240,10 +248,10 @@ const StudentGuardianDashboard = () => {
 
                         <div className='grid grid-cols-2 gap-3 mb-4'>
                             {[
-                                ['Exams Appeared', resultSummary.examAppeared || '6'],
-                                ['Average Score', `${resultSummary.averagePercent || 94.2}%`],
-                                ['Highest Subject', resultSummary.highestSubject || 'Mathematics'],
-                                ['Overall Standing', resultSummary.overallGrade || 'A1 Distinction'],
+                                ['Exams Appeared', resultSummary.examAppeared || '0'],
+                                ['Average Score', resultSummary.examAppeared ? `${resultSummary.averagePercent}%` : '—'],
+                                ['Highest Subject', resultSummary.highestSubject || '—'],
+                                ['Overall Standing', resultSummary.overallGrade || '—'],
                             ].map(([label, value]) => (
                                 <div key={label} className='rounded-xl bg-slate-50 p-3'>
                                     <p className='text-[10px] font-semibold text-slate-400 uppercase tracking-wider'>{label}</p>

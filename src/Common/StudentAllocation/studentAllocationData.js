@@ -14,9 +14,11 @@ export const ALLOCATION_STATUSES = ['Pending Allocation', 'Pending Approval', 'A
 const DEMO_SECTION_OPTIONS = []
 export const SECTION_OPTIONS = DEMO_SECTION_OPTIONS
 
-export const TEACHER_NAME = 'Sandy Selva'
+/** @deprecated Prefer signed-in useAuth().name */
+export const TEACHER_NAME = 'Teacher'
 export const TEACHER_ROLE = 'Teacher'
-export const COORDINATOR_NAME = 'Priya Nair'
+/** @deprecated Prefer signed-in useAuth().name */
+export const COORDINATOR_NAME = 'Coordinator'
 export const COORDINATOR_ROLE = 'Coordinator'
 
 export const allocationStatusColor = {
@@ -383,11 +385,12 @@ export const filterStudentAllocations = (records, filters) => {
     })
 }
 
-export const getSubmitterIdentity = (routePrefix) => {
+export const getSubmitterIdentity = (routePrefix, actorName = '') => {
+    const name = String(actorName || '').trim()
     if (routePrefix === '/coordinator') {
-        return { name: COORDINATOR_NAME, role: COORDINATOR_ROLE }
+        return { name: name || COORDINATOR_NAME, role: COORDINATOR_ROLE }
     }
-    return { name: TEACHER_NAME, role: TEACHER_ROLE }
+    return { name: name || TEACHER_NAME, role: TEACHER_ROLE }
 }
 
 export const getPendingApprovalCount = (records) =>

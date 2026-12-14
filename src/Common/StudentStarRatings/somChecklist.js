@@ -143,9 +143,11 @@ export const getChecklist = () => (
     Array.isArray(somMemory.checklist) && somMemory.checklist.length ? somMemory.checklist : DEFAULT_SOM_CHECKLIST
 )
 
-export const saveChecklist = (categories) => {
+export const saveChecklist = async (categories) => {
     somMemory.checklist = categories
-    pushToServer(CONFIG_COLLECTION, 'checklist', { categories })
+    const ok = await pushToServer(CONFIG_COLLECTION, 'checklist', { categories })
+    if (!ok) throw new Error('Checklist could not be saved to the server.')
+    return categories
 }
 
 export const resetChecklist = () => {
@@ -157,13 +159,14 @@ export const contextKey = ({ month, year, grade, section }) => `${year}|${month}
 
 export const getDisabledSubs = (context) => somMemory.disabled[contextKey(context)] || []
 
-export const setSubDisabled = (context, subId, disabled) => {
+export const setSubDisabled = async (context, subId, disabled) => {
     const key = contextKey(context)
     const current = new Set(somMemory.disabled[key] || [])
     if (disabled) current.add(subId)
     else current.delete(subId)
     somMemory.disabled = { ...somMemory.disabled, [key]: [...current] }
-    pushContext(context)
+    const ok = await pushContext(context)
+    if (!ok) throw new Error('Sub-parameter visibility could not be saved to the server.')
 }
 
 export const getRatings = () => somMemory.ratings
@@ -174,16 +177,20 @@ export const getStarTitles = () => (
     Array.isArray(somMemory.titles) && somMemory.titles.length ? somMemory.titles : DEFAULT_STAR_TITLES
 )
 
-export const saveStarTitles = (titles) => {
+export const saveStarTitles = async (titles) => {
     somMemory.titles = titles
-    pushToServer(CONFIG_COLLECTION, 'titles', { titles })
+    const ok = await pushToServer(CONFIG_COLLECTION, 'titles', { titles })
+    if (!ok) throw new Error('Star titles could not be saved to the server.')
+    return titles
 }
 
 export const getMatrixMeta = (context) => somMemory.meta[contextKey(context)] || { classMentor: '', signoff: {} }
 
-export const saveMatrixMeta = (context, meta) => {
+export const saveMatrixMeta = async (context, meta) => {
     somMemory.meta = { ...somMemory.meta, [contextKey(context)]: meta }
-    pushContext(context)
+    const ok = await pushContext(context)
+    if (!ok) throw new Error('Matrix details could not be saved to the server.')
+    return meta
 }
 
 export const isNumericRating = (value) => value !== 'NA' && value !== '' && value !== undefined && !Number.isNaN(Number(value))
@@ -233,7 +240,7 @@ export const ratingFor = (ratings, context, studentId, subId) => ratings.find((i
     && item.subId === subId
 ))?.rating || ''
 
-export const upsertRating = (context, studentId, subId, rating) => {
+export const upsertRating = async (context, studentId, subId, rating) => {
     const value = String(rating || '').trim()
     if (value && !SOM_RATINGS.includes(value)) {
         throw new Error(`Rating must be one of ${SOM_RATINGS.join(', ')}.`)
@@ -248,7 +255,8 @@ export const upsertRating = (context, studentId, subId, rating) => {
     ))
     if (value) rows.push({ ...context, year: String(context.year), studentId, subId, rating: value })
     saveRatings(rows)
-    pushContext(context)
+    const ok = await pushContext(context)
+    if (!ok) throw new Error('Rating could not be saved to the server.')
     return rows
 }
 

@@ -38,9 +38,11 @@ export function toLessonPlanApiMonth(month, academicYear = '') {
 
 const STORAGE_KEY = 'school-erp-lesson-plan-approvals'
 
-export const TEACHER_NAME = 'Mr. Anil Kumar'
+/** @deprecated Prefer signed-in useAuth().name — kept only for rare offline labels. */
+export const TEACHER_NAME = 'Teacher'
 export const TEACHER_ROLE = 'Teacher'
-export const COORDINATOR_NAME = 'Ms. Priya Nair'
+/** @deprecated Prefer signed-in useAuth().name — kept only for rare offline labels. */
+export const COORDINATOR_NAME = 'Coordinator'
 export const COORDINATOR_ROLE = 'Coordinator'
 
 export const SUBJECT_OPTIONS = SUBJECTS

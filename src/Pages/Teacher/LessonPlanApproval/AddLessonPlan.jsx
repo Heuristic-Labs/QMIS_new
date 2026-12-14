@@ -1,13 +1,17 @@
-import React from 'react'
+import { useAuth } from '../../../context/AuthContext'
 import LessonPlanEntryForm from '../../../Common/LessonPlanApproval/Components/LessonPlanEntryForm'
-import { TEACHER_NAME, TEACHER_ROLE } from '../../../Common/LessonPlanApproval/lessonPlanApprovalData'
+import { TEACHER_ROLE } from '../../../Common/LessonPlanApproval/lessonPlanApprovalData'
 
-const AddLessonPlan = () => (
-    <LessonPlanEntryForm
-        submitterName={TEACHER_NAME}
-        submitterRole={TEACHER_ROLE}
-        successPath='/teacher/lesson-plan-approval'
-    />
-)
+const AddLessonPlan = () => {
+    const { name, email } = useAuth()
+    const submitterName = name || email || 'Teacher'
+    return (
+        <LessonPlanEntryForm
+            submitterName={submitterName}
+            submitterRole={TEACHER_ROLE}
+            successPath='/teacher/lesson-plan-approval'
+        />
+    )
+}
 
 export default AddLessonPlan

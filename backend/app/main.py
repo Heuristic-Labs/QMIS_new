@@ -45,6 +45,7 @@ from app.services.attendance_migrate import ensure_attendance_schema
 from app.services.attendance_scheduler import start_attendance_auto_sync, stop_attendance_auto_sync
 from app.services.calendar_migrate import ensure_calendar_schema
 from app.services.communication_migrate import ensure_communication_schema
+from app.services.essl_request_log import purge_at_startup as purge_essl_request_log
 from app.services.exams_migrate import ensure_exams_schema
 from app.services.hr_migrate import ensure_hr_employee_columns
 from app.services.masters_migrate import ensure_masters_schema
@@ -69,6 +70,7 @@ def init_db() -> None:
     ensure_communication_schema()
     ensure_tc_schema()
     warn_if_schema_behind()
+    purge_essl_request_log()
     db = SessionLocal()
     try:
         seed_reference_data(db)

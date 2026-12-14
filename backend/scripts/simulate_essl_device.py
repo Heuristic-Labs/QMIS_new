@@ -110,7 +110,7 @@ def main() -> int:
         f"{base}/iclock/cdata?SN=UNKNOWNDEVICE999&table=ATTLOG&Stamp=9999",
         f"{KNOWN_PIN}\t{stamp}\t0\t1\t0\t0\n".encode(),
     )
-    step("unknown_serial", code == 200 and body.strip() == "OK: 0", f"HTTP {code}; {body.strip()!r}")
+    step("unknown_serial", code == 403 and not body.strip().startswith("OK"), f"HTTP {code}; {body.strip()!r}")
 
     # 8. Documented sample staff PIN (may remain pending-mapping)
     sample = (

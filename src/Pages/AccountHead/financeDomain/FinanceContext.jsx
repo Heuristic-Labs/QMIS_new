@@ -27,6 +27,8 @@ import { getFineRuleForCategory } from './financeMasters'
 import { FINANCE_LEDGER_ROLES } from './financeRoleAccess'
 import {
     applyFeeStructuresApi,
+    applyHrConcessionsApi,
+    updateConcessionApi,
     collectPaymentApi,
     decideApprovalApi,
     gatewayIntentApi,
@@ -419,6 +421,23 @@ export const FinanceProvider = ({ children }) => {
     ), [runServerAction])
 
     /**
+     * Copy approved HR staff-child concessions onto matching finance installments.
+     * Empty HR approved list → applied 0 (no invented concessions).
+     */
+    const applyHrConcessions = useCallback(() => (
+        runServerAction(applyHrConcessionsApi, {}, 'No HR concessions were applied')
+    ), [runServerAction])
+
+    /** Revoke or renew a finance concession and recompute matching installments on the server. */
+    const updateConcession = useCallback(({ concessionId, action }) => (
+        runServerAction(
+            updateConcessionApi,
+            { concessionId, action },
+            action === 'revoke' ? 'Concession was not revoked' : 'Concession was not renewed',
+        )
+    ), [runServerAction])
+
+    /**
      * Apply fee structures onto enrolled students (creates unpaid academic installments).
      * Takes the full server snapshot so auto-created Grade structures are kept.
      */
@@ -627,6 +646,8 @@ export const FinanceProvider = ({ children }) => {
         sendReceipt,
         addFeeStructure,
         applyFeeStructures,
+        applyHrConcessions,
+        updateConcession,
         addFeeCategory,
         setFeeStructures,
         setFineRules,
@@ -651,6 +672,8 @@ export const FinanceProvider = ({ children }) => {
         addFeeCategory,
         addFeeStructure,
         applyFeeStructures,
+        applyHrConcessions,
+        updateConcession,
         addManualEntry,
         annualBudget,
         apiOn,

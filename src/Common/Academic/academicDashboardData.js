@@ -1,13 +1,21 @@
+/** Role navigation shells only — metric values stay empty (not invented KPIs). */
+const metric = (label, icon) => ({
+    label,
+    value: '—',
+    context: 'Live counts load on the role dashboard — not invented here',
+    icon,
+})
+
 const ACADEMIC_BRIEFINGS = {
     teacher: {
         title: 'Teaching day briefing',
         description: 'Classes, submissions and student follow-ups ordered around the next action in today’s teaching work.',
         roleContext: 'Teacher workspace',
         metrics: [
-            { label: 'Classes today', value: '5', context: 'Next: Class VII-B · Mathematics · 10:30', icon: 'people' },
-            { label: 'Attendance pending', value: '2', context: 'Class registers still awaiting submission', icon: 'waiting' },
-            { label: 'Lesson plans in draft', value: '3', context: '1 due for review by tomorrow', icon: 'documents' },
-            { label: 'Mark entries due', value: '2', context: 'CA and RCT score sheets', icon: 'risk' },
+            metric('Classes today', 'people'),
+            metric('Attendance pending', 'waiting'),
+            metric('Lesson plans in draft', 'documents'),
+            metric('Mark entries due', 'risk'),
         ],
         queues: [
             { title: 'Complete today’s attendance', description: 'Submit attendance for the assigned class periods.', owner: 'Teacher', sla: 'Before 16:00', status: 'Pending', to: '/teacher/attendance/class-attendance' },
@@ -26,10 +34,10 @@ const ACADEMIC_BRIEFINGS = {
         description: 'Teaching delivery, review queues and class exceptions that need coordinator attention.',
         roleContext: 'Coordinator workspace',
         metrics: [
-            { label: 'Plans awaiting review', value: '7', context: '3 have been waiting over 24 hours', icon: 'approvals' },
-            { label: 'Attendance exceptions', value: '4', context: 'Assigned classes with incomplete registers', icon: 'risk' },
-            { label: 'Mark sheets in progress', value: '6', context: 'Across CA and RCT assessments', icon: 'documents' },
-            { label: 'Open academic tasks', value: '9', context: '2 due before end of day', icon: 'waiting' },
+            metric('Plans awaiting review', 'approvals'),
+            metric('Attendance exceptions', 'risk'),
+            metric('Mark sheets in progress', 'documents'),
+            metric('Open academic tasks', 'waiting'),
         ],
         queues: [
             { title: 'Review submitted lesson plans', description: 'Check outcomes, activities, evidence and curriculum alignment.', owner: 'Coordinator', sla: '24 hours', status: 'Pending', to: '/coordinator/lesson-plan-approval' },
@@ -48,10 +56,10 @@ const ACADEMIC_BRIEFINGS = {
         description: 'Academic delivery, allocations and timetable decisions that need Principal attention today.',
         roleContext: 'Principal workspace',
         metrics: [
-            { label: 'Allocation reviews', value: '6', context: 'Student and teacher assignments awaiting action', icon: 'approvals' },
-            { label: 'Timetable exceptions', value: '3', context: 'Conflicts require resolution before publication', icon: 'risk' },
-            { label: 'Academic tasks due', value: '8', context: '2 are due before end of day', icon: 'waiting' },
-            { label: 'Active teaching staff', value: '74', context: 'Current academic-year employee registry', icon: 'people' },
+            metric('Allocation reviews', 'approvals'),
+            metric('Timetable exceptions', 'risk'),
+            metric('Academic tasks due', 'waiting'),
+            metric('Active teaching staff', 'people'),
         ],
         queues: [
             { title: 'Section assignment', description: 'Principal or Coordinator can place enrolled students in a section; roll numbers are assigned automatically.', owner: 'Principal / Coordinator', sla: 'Today', status: 'Pending', to: '/principal/student-allocation-approval' },
@@ -70,10 +78,10 @@ const ACADEMIC_BRIEFINGS = {
         description: 'Publication decisions, approval queues and academic risks requiring Director review.',
         roleContext: 'Director workspace',
         metrics: [
-            { label: 'Mark entries pending', value: '1', context: 'Approval controls student and guardian visibility', icon: 'approvals' },
-            { label: 'Lesson plans pending', value: '1', context: 'Reviewer rationale required on rejection', icon: 'documents' },
-            { label: 'Timetable approvals', value: '2', context: 'Exam schedules awaiting decision', icon: 'waiting' },
-            { label: 'Open escalations', value: '4', context: '1 academic escalation is overdue', icon: 'risk' },
+            metric('Mark entries pending', 'approvals'),
+            metric('Lesson plans pending', 'documents'),
+            metric('Timetable approvals', 'waiting'),
+            metric('Open escalations', 'risk'),
         ],
         queues: [
             { title: 'Review submitted marks', description: 'Validate assessment results before portal publication.', owner: 'Director', sla: '24 hours', status: 'Pending', to: '/director/mark-entry-approval' },
@@ -92,10 +100,10 @@ const ACADEMIC_BRIEFINGS = {
         description: 'Circulation, overdue follow-up and collection work ordered around today’s service priorities.',
         roleContext: 'Librarian workspace',
         metrics: [
-            { label: 'Books issued today', value: '18', context: 'Students and staff combined', icon: 'documents' },
-            { label: 'Returns due today', value: '11', context: '4 remain outstanding', icon: 'waiting' },
-            { label: 'Overdue items', value: '9', context: '3 are overdue by more than 7 days', icon: 'risk' },
-            { label: 'Active members', value: '842', context: 'Current academic-year registry', icon: 'people' },
+            metric('Books issued today', 'documents'),
+            metric('Returns due today', 'waiting'),
+            metric('Overdue items', 'risk'),
+            metric('Active members', 'people'),
         ],
         queues: [
             { title: 'Follow up overdue returns', description: 'Review borrowers and send the approved reminder workflow.', owner: 'Librarian', sla: 'Today', status: 'Overdue', to: '/librarian/notifications' },
@@ -112,4 +120,3 @@ const ACADEMIC_BRIEFINGS = {
 }
 
 export const getAcademicBriefing = (role) => ACADEMIC_BRIEFINGS[role] ?? null
-

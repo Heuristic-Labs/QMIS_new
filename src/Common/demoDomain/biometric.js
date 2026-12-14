@@ -10,72 +10,8 @@ import { logActivity } from './activityLog'
 
 export const BIOMETRIC_KEY = 'schoolerp-biometric-attendance-v1'
 
-/** Dual half-day punches: morning (FN) + afternoon (AN). Missing one half → Half Day. */
-const seed = [
-    {
-        id: 'BIO-0001',
-        person: 'Aarav Sharma',
-        role: 'Student',
-        grade: '10',
-        section: 'A',
-        date: '2026-09-23',
-        morningCheckIn: '08:05',
-        morningCheckOut: '12:05',
-        afternoonCheckIn: '12:45',
-        afternoonCheckOut: '16:10',
-        morningStatus: 'Checked In',
-        afternoonStatus: 'Checked Out',
-        biometricStatus: 'Present',
-        finalStatus: 'Present',
-        dayStatus: 'Present',
-        changedBy: '',
-        changedAt: '',
-        reason: '',
-        source: 'ESSL',
-    },
-    {
-        id: 'BIO-0002',
-        person: 'Diya Menon',
-        role: 'Student',
-        grade: '10',
-        section: 'A',
-        date: '2026-09-23',
-        morningCheckIn: '08:12',
-        morningCheckOut: '12:02',
-        afternoonCheckIn: '',
-        afternoonCheckOut: '',
-        morningStatus: 'Checked Out',
-        afternoonStatus: 'Absent',
-        biometricStatus: 'Half Day',
-        finalStatus: 'Half Day',
-        dayStatus: 'Half Day',
-        changedBy: '',
-        changedAt: '',
-        reason: '',
-        source: 'ESSL',
-    },
-    {
-        id: 'BIO-0003',
-        person: 'Priya Nair',
-        role: 'Teacher',
-        grade: '',
-        section: '',
-        date: '2026-09-23',
-        morningCheckIn: '07:52',
-        morningCheckOut: '12:10',
-        afternoonCheckIn: '12:40',
-        afternoonCheckOut: '16:05',
-        morningStatus: 'Checked Out',
-        afternoonStatus: 'Checked Out',
-        biometricStatus: 'Present',
-        finalStatus: 'Present',
-        dayStatus: 'Present',
-        changedBy: '',
-        changedAt: '',
-        reason: '',
-        source: 'ESSL',
-    },
-]
+/** Empty by default — never invent Aarav/Diya/Priya demo punches. */
+const seed = []
 
 function deriveHalfStatus(checkIn, checkOut) {
     if (checkIn && checkOut) return 'Checked Out'
@@ -110,7 +46,6 @@ function normalizeRow(row) {
         dayStatus,
         biometricStatus: row.biometricStatus || dayStatus,
         finalStatus: row.finalStatus || dayStatus,
-        // legacy single punch column kept for older rows
         punchTime: morningCheckIn || row.punchTime || '',
     }
 }
@@ -125,10 +60,10 @@ export function getBiometricRows() {
 
 export async function hydrateBiometricFromApi() {
     if (!usesCampusApiForKey(BIOMETRIC_KEY)) return false
-    return hydrateCampusKey(BIOMETRIC_KEY, seed)
+    return hydrateCampusKey(BIOMETRIC_KEY, [])
 }
 
-async function persistRows(rows) {
+async function persistRows() {
     if (usesCampusApiForKey(BIOMETRIC_KEY)) {
         const ok = await hydrateBiometricFromApi()
         if (!ok) return { rows: getBiometricRows(), loaded: false }
@@ -160,7 +95,7 @@ export async function syncBiometricDemo() {
     })
     const saved = await saveRows(next)
     if (!saved.success) return { success: false, rows, message: saved.message || 'Could not save the biometric sync.' }
-    logActivity({ action: 'UPDATE', module: 'ESSL Demo Sync', details: 'Dual-session biometric punches loaded' })
+    logActivity({ action: 'UPDATE', module: 'ESSL Sync', details: 'Dual-session biometric punches refreshed' })
     return { success: true, rows: next }
 }
 

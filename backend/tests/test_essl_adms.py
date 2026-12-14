@@ -79,14 +79,15 @@ def test_iclock_options_and_attlog_ingest(client):
     assert day.body["mapped"] is False
 
 
-def test_unknown_serial_is_ignored(client, monkeypatch):
+def test_unknown_serial_is_rejected(client, monkeypatch):
+    # 403, not "OK: 0": an OK makes the device discard punches it believes were delivered.
     monkeypatch.setattr(settings, "essl_adms_enabled", True)
     resp = client.post(
         "/iclock/cdata?SN=UNKNOWN999&table=ATTLOG",
         content="1\t2024-07-01 09:00:00\t0\t1\t0\t0\t0\n",
     )
-    assert resp.status_code == 200
-    assert resp.text.strip() == "OK: 0"
+    assert resp.status_code == 403
+    assert not resp.text.startswith("OK")
 
 
 def test_mapping_erp_code_changes_day_id(client):

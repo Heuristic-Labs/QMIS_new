@@ -134,6 +134,12 @@ class Settings(BaseSettings):
     essl_campus_id: str = ""
     # Morning / afternoon split for rolled-up day rows (HH:MM, campus local).
     essl_fn_cutoff: str = "12:00"
+    # Shared secret for the on-site eTimeTrackLite sync agent (tools/essl-sync-agent). The agent
+    # reads punches from the school's eTimeTrackLite SQL database and pushes them to
+    # /api/v1/essl/agent/*. Blank = agent endpoints disabled (503).
+    essl_agent_token: str = ""
+    # Raw /iclock request log (essl_device_requests): rows older than this are deleted.
+    essl_request_log_retention_days: int = 14
     # Background loop converting stored biometric punches into attendance (services.attendance_sync).
     # Off by default; the run-now endpoint POST /api/v1/attendance/sync works either way.
     attendance_auto_sync_enabled: bool = False
@@ -188,6 +194,9 @@ class Settings(BaseSettings):
             problems.append("INTEGRATIONS_MODE=demo (fake payment/email providers) is not allowed")
         if "postgres:root@" in self.database_url:
             problems.append("DATABASE_URL uses the default database password")
+        agent_token = self.essl_agent_token.strip()
+        if agent_token and len(agent_token) < 32:
+            problems.append("ESSL_AGENT_TOKEN must be at least 32 characters (or blank to disable)")
         return problems
 
     @model_validator(mode="after")

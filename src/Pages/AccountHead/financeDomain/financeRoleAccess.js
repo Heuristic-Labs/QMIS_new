@@ -39,16 +39,23 @@ export const FINANCE_HEAD_ONLY_PATH_PREFIXES = [
     '/account-head/admission-fee-waivers',
 ]
 
+const normalizeFinanceRole = (role) => String(role || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '')
+
 export function canLoadFinanceLedger(role) {
-    return FINANCE_LEDGER_ROLES.has(role)
+    return FINANCE_LEDGER_ROLES.has(role) || FINANCE_LEDGER_ROLES.has(normalizeFinanceRole(role))
 }
 
 export function canWriteFinance(role) {
-    return FINANCE_WRITE_ROLES.has(role)
+    const code = normalizeFinanceRole(role)
+    return FINANCE_WRITE_ROLES.has(role) || FINANCE_WRITE_ROLES.has(code)
 }
 
 export function canApproveFinance(role) {
-    return FINANCE_APPROVE_ROLES.has(role)
+    const code = normalizeFinanceRole(role)
+    return FINANCE_APPROVE_ROLES.has(role) || FINANCE_APPROVE_ROLES.has(code)
 }
 
 export function isFinanceHeadOnlyPath(pathname) {

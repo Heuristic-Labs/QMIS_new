@@ -139,6 +139,16 @@ def apply_hr_concessions_route(
     return actions.apply_hr_concessions(db, user)
 
 
+@router.post("/actions/update-concession")
+def update_concession_route(
+    body: dict = Body(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_any("finance.approve", "finance.write")),
+) -> dict:
+    """Revoke or renew a fee concession and recompute installment balances."""
+    return actions.update_concession(db, user, body)
+
+
 @router.post("/actions/post-payroll-voucher")
 def post_payroll_voucher_route(
     body: dict = Body(...),

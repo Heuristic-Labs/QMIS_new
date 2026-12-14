@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { toast } from 'react-toastify'
 import {
     ACADEMIC_YEARS,
     BOOKS_CLOSURE_TOGGLES,
@@ -17,11 +18,19 @@ import {
     fieldClass,
 } from './SettingsShared'
 import { useFinance } from '../../financeDomain/FinanceContext'
+import { canWriteFinance } from '../../financeDomain/financeRoleAccess'
 import { formatDisplayDateTime } from '../../financeDomain/financeHelpers'
+import { useAuth } from '../../../../context/AuthContext'
+import ConfirmAction from '../../../../Common/ui/ConfirmAction'
+
 const GeneralTab = () => {
     const [general, setGeneral] = useState(GENERAL_SETTINGS)
     const [booksClosure, setBooksClosure] = useState(BOOKS_CLOSURE_TOGGLES)
-    const { financePersistence } = useFinance()
+    const { role } = useAuth()
+    const { financePersistence, applyHrConcessions, financeStatus } = useFinance()
+    const canApply = canWriteFinance(role)
+    const [confirmOpen, setConfirmOpen] = useState(false)
+    const [applying, setApplying] = useState(false)
 
     const updateGeneral = (key, value) => {
         setGeneral((prev) => ({ ...prev, [key]: value }))
@@ -31,6 +40,30 @@ const GeneralTab = () => {
         setBooksClosure((prev) =>
             prev.map((item) => (item.id === id ? { ...item, enabled: !item.enabled } : item)),
         )
+    }
+
+    const handleApplyHrConcessions = async () => {
+        if (applying || !canApply) return
+        setApplying(true)
+        try {
+            const result = await applyHrConcessions()
+            if (!result?.success) {
+                toast.error(result?.message || 'Could not apply HR concessions.')
+                return
+            }
+            const applied = Number(result.applied || 0)
+            const skipped = Number(result.skipped || 0)
+            if (applied > 0) {
+                toast.success(`Applied ${applied} staff-child concession${applied === 1 ? '' : 's'} to fee installments${skipped ? ` (${skipped} skipped)` : ''}.`)
+            } else {
+                toast.info(skipped
+                    ? `No new concessions applied (${skipped} skipped — student not in Finance roster, or percent missing).`
+                    : 'No Approved HR staff-child concessions on the server. In HR → Child Concession, create one and click Approve first.')
+            }
+            setConfirmOpen(false)
+        } finally {
+            setApplying(false)
+        }
     }
 
     return (
@@ -139,6 +172,27 @@ const GeneralTab = () => {
                 ))}
             </SettingsPanel>
 
+            <SettingsPanel
+                title='HR staff-child concessions'
+                sub='Copies approved HR concessions onto matching fee installments. Does nothing when none are approved.'
+                action={canApply ? (
+                    <button
+                        type='button'
+                        onClick={() => setConfirmOpen(true)}
+                        disabled={applying || financeStatus === 'loading'}
+                        className='min-h-9 rounded-lg bg-[#515DEF] px-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer'
+                    >
+                        Apply HR concessions
+                    </button>
+                ) : null}
+            >
+                <p className='text-sm text-[#667085]'>
+                    {canApply
+                        ? 'Account Head / Finance Manager can pull approved HR staff-child concessions into the live fee register.'
+                        : 'Only Account Head / Finance Manager can apply HR concessions.'}
+                </p>
+            </SettingsPanel>
+
             <SettingsPanel title='Finance storage' sub='Connection status'>
                 <div className='space-y-3 text-sm text-[#667085]'>
                     <p>Status: <span className='font-medium text-[#1E1E1E]'>{financePersistence?.apiEnabled ? 'Connected' : 'Offline'}</span></p>
@@ -152,6 +206,16 @@ const GeneralTab = () => {
                     </p>
                 </div>
             </SettingsPanel>
+
+            <ConfirmAction
+                open={confirmOpen}
+                onClose={() => (!applying ? setConfirmOpen(false) : undefined)}
+                onConfirm={handleApplyHrConcessions}
+                title='Apply HR staff-child concessions?'
+                description='Approved HR concessions will update matching student fee installments. Students without a match are skipped. Nothing is invented.'
+                confirmLabel={applying ? 'Applying…' : 'Apply now'}
+                busy={applying}
+            />
         </div>
     )
 }

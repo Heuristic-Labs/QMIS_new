@@ -129,3 +129,6 @@ Queen_Mira_Staff_Login_Credentials*.xlsx
 # Local PostgreSQL dumps / backups (contains password hashes and school data)
 backend/local/
 *.dump
+
+# eSSL hand-off documents contain device/server logins and phone numbers; keep out of git
+/ESSL*.docx

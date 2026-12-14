@@ -8,6 +8,24 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 11 December 2026 — Academic module gap pass (lesson plan names + SOM)
+
+- Lesson plan Add/workspace use signed-in `useAuth()` name (dropped Anil/Priya hardcodes); group detail scopes by URL teacher, not demo name.
+- SOM matrix rating/meta saves await ops upsert and surface errors; star-ratings API mode no longer mirrors into localStorage.
+- Orphan EnterMarks getMarksEntries no longer writes empty defaults to localStorage.
+- Finance Apply HR concessions UI + renew/revoke remain from earlier today.
+
+---
+
+## 11 December 2026 — Finance Apply HR concessions UI
+
+- Account Head Settings and Concessions & Waivers call `POST /finance/actions/apply-hr-concessions` through FinanceContext.
+- Write roles only (Account Head / Finance Manager / admin); empty approved HR list → applied 0, no invented rows.
+- Confirm dialog before apply; toast reports applied/skipped counts from the server.
+- Pytest `test_hr_concession_and_payroll_voucher` + FE guard for Settings/Concessions wiring **passed**.
+
+---
+
 ## 10 December 2026 — FO3 Student Gate Pass → live API
 
 - Front Office student gate pass SoT is `/front-office/student-gate-passes` (not Gatekeeper ops dual path).
