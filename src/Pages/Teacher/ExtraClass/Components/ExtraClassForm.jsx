@@ -102,12 +102,22 @@ const ExtraClassForm = ({ record, onSubmit }) => {
             </div>
             <div className='flex flex-col gap-y-2'>
                 <label htmlFor='venue' className='text-base font-medium text-[#1E1E1E]'>Venue:</label>
-                <select id='venue' name='venue' defaultValue={record?.venue ?? ''} className={selectClass}>
-                    <option value=''>--Select--</option>
-                    {VENUES.map((venue) => (
-                        <option key={venue} value={venue}>{venue}</option>
-                    ))}
-                </select>
+                <input
+                    type='text'
+                    id='venue'
+                    name='venue'
+                    defaultValue={record?.venue ?? ''}
+                    placeholder='e.g. Room number or lab name'
+                    list='extra-class-venues'
+                    className={inputClass}
+                />
+                {VENUES.length > 0 ? (
+                    <datalist id='extra-class-venues'>
+                        {VENUES.map((venue) => (
+                            <option key={venue} value={venue} />
+                        ))}
+                    </datalist>
+                ) : null}
             </div>
             <div className='flex flex-col gap-y-2 sm:col-span-2 lg:col-span-3'>
                 <label htmlFor='reason' className='text-base font-medium text-[#1E1E1E]'>Reason:</label>

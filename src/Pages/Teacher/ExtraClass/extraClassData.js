@@ -20,13 +20,8 @@ export {
     normalizeExtraClass,
 } from './extraClassRules'
 
-export const VENUES = [
-    'Room 204 — Science Block',
-    'Room 112 — Main Building',
-    'Computer Lab — Block B',
-    'Seminar Hall — Admin Wing',
-    'Library Conference Room',
-]
+/** Structural placeholder only — forms use free-text venue; do not invent campus rooms. */
+export const VENUES = []
 
 // Demo rows, used only when the academics API is off (browser-only mode).
 export const EXTRA_CLASSES = []

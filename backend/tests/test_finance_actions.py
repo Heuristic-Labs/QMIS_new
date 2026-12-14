@@ -353,6 +353,32 @@ def test_hr_concession_and_payroll_voucher(client):
         row for row in applied.json()["state"]["data"]["installments"] if row["id"] == "INST-1"
     )
     assert installment["concessionAmount"] == 500
+    concession_id = next(
+        row["id"] for row in applied.json()["state"]["data"]["concessions"] if str(row.get("id", "")).startswith("CON-HR-")
+    )
+    revoked = client.post(
+        "/api/v1/finance/actions/update-concession",
+        headers=admin,
+        json={"concessionId": concession_id, "action": "revoke"},
+    )
+    assert revoked.status_code == 200, revoked.text
+    revoked_inst = next(
+        row for row in revoked.json()["state"]["data"]["installments"] if row["id"] == "INST-1"
+    )
+    assert revoked_inst["concessionAmount"] == 0
+    assert next(c for c in revoked.json()["state"]["data"]["concessions"] if c["id"] == concession_id)["status"] == "Revoked"
+
+    renewed = client.post(
+        "/api/v1/finance/actions/update-concession",
+        headers=admin,
+        json={"concessionId": concession_id, "action": "renew"},
+    )
+    assert renewed.status_code == 200, renewed.text
+    renewed_inst = next(
+        row for row in renewed.json()["state"]["data"]["installments"] if row["id"] == "INST-1"
+    )
+    assert renewed_inst["concessionAmount"] == 500
+    assert next(c for c in renewed.json()["state"]["data"]["concessions"] if c["id"] == concession_id)["status"] == "Approved"
 
     payroll = client.put(
         "/api/v1/hr/payroll-months",

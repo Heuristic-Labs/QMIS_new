@@ -11,68 +11,8 @@ export const statusBadgeColor = {
     'On Duty': 'bg-[#2196F333] text-[#2196F3]',
 }
 
-const DEMO_GATEKEEPERS_ATTENDANCE_LIST = [
-    {
-        id: 'GK-ATT-001',
-        employeeId: 'GK-1001',
-        name: 'Suresh Menon',
-        gate: 'Main Gate',
-        inTime: '06:00 AM',
-        outTime: '02:00 PM',
-        attendanceStatus: 'Present',
-        date: '24-07-2026',
-    },
-    {
-        id: 'GK-ATT-002',
-        employeeId: 'GK-1002',
-        name: 'Vijay Nair',
-        gate: 'Hostel Gate',
-        inTime: '06:15 AM',
-        outTime: '02:10 PM',
-        attendanceStatus: 'Late',
-        date: '24-07-2026',
-    },
-    {
-        id: 'GK-ATT-003',
-        employeeId: 'GK-1003',
-        name: 'Anil Thomas',
-        gate: 'Back Gate',
-        inTime: '—',
-        outTime: '—',
-        attendanceStatus: 'Absent',
-        date: '24-07-2026',
-    },
-    {
-        id: 'GK-ATT-004',
-        employeeId: 'GK-1004',
-        name: 'Ramesh Pillai',
-        gate: 'Main Gate',
-        inTime: '02:00 PM',
-        outTime: '10:00 PM',
-        attendanceStatus: 'Present',
-        date: '24-07-2026',
-    },
-    {
-        id: 'GK-ATT-005',
-        employeeId: 'GK-1005',
-        name: 'Joseph Mathew',
-        gate: 'Hostel Gate',
-        inTime: '—',
-        outTime: '—',
-        attendanceStatus: 'On Duty',
-        date: '24-07-2026',
-    },
-    {
-        id: 'GK-ATT-006',
-        employeeId: 'GK-1001',
-        name: 'Suresh Menon',
-        gate: 'Main Gate',
-        inTime: '06:05 AM',
-        outTime: '02:00 PM',
-        attendanceStatus: 'Present',
-        date: '23-07-2026',
-    },
-]
+/** Empty by default — never invent gatekeeper team punch rows offline. */
+const DEMO_GATEKEEPERS_ATTENDANCE_LIST = []
 
 const apiCatalogMode = () => isApiAuthEnabled() && Boolean(getAccessToken())
 

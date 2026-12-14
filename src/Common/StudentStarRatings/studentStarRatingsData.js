@@ -256,7 +256,7 @@ const persistRatings = async (ratings) => {
         apiMemory = list
         const payload = list.map((row) => stripAcademicsMeta({ ...row, id: row.ratingId }))
         await replaceAcademicsCollectionApi(COLLECTION, payload)
-        writeLocalRatings(list)
+        try { localStorage.removeItem(STORAGE_KEY) } catch { /* ignore */ }
         emitUpdated()
         return list
     }
@@ -276,13 +276,13 @@ export async function hydrateSomRatingsFromApi({ force = false } = {}) {
         .then((rows) => {
             const list = (Array.isArray(rows) ? rows : []).map(normalizeRating).filter(Boolean)
             apiMemory = list
-            writeLocalRatings(list)
+            try { localStorage.removeItem(STORAGE_KEY) } catch { /* ignore */ }
             emitUpdated()
             return list
         })
         .catch(() => {
-            // Keep any local cache so a transient failure does not wipe teacher work.
-            if (apiMemory == null) apiMemory = readLocalRatings()
+            // Fail closed empty in API mode — do not fall back to browser cache as SoT.
+            if (apiMemory == null) apiMemory = []
             return apiMemory
         })
         .finally(() => {

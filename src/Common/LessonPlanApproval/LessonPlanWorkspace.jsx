@@ -11,6 +11,7 @@ import {
     StatusBadge,
 } from '../ui'
 import { paginateRows, parseTableState, serializeTableState } from '../ui/dataTableState'
+import { useAuth } from '../../context/AuthContext'
 import GroupStatusProgress from './Components/GroupStatusProgress'
 import {
     APPROVAL_STATUSES,
@@ -29,12 +30,14 @@ import { getLessonPlanWorkspaceConfig } from './lessonPlanWorkspaceConfig'
 
 const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
     const config = getLessonPlanWorkspaceConfig(role)
+    const { name, email } = useAuth()
+    const submitterName = name || email || config?.fallbackLabel || 'Academic staff'
     const api = canUseLessonPlansApi()
     const [urlParams, setUrlParams] = useSearchParams()
     const initialTableState = parseTableState(urlParams)
     const loadLocalPlans = () => mode === 'approved'
-        ? getApprovedLessonPlansBySubmitter(config?.submitterName)
-        : getLessonPlansBySubmitter(config?.submitterName)
+        ? getApprovedLessonPlansBySubmitter(submitterName)
+        : getLessonPlansBySubmitter(submitterName)
     const [plans, setPlans] = useState(() => (api ? [] : loadLocalPlans()))
     const [loading, setLoading] = useState(api)
     const [search, setSearch] = useState(initialTableState.query)
@@ -156,7 +159,7 @@ const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
                 description={description}
                 context={api
                     ? `${counts.total} live plan${counts.total === 1 ? '' : 's'}`
-                    : `${config.submitterName} · ${counts.total} browser-stored plans`}
+                    : `${submitterName} · ${counts.total} browser-stored plans`}
                 actions={mode === 'submitted' ? (
                     <NavLink to={config.createRoute} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'>
                         <Plus aria-hidden='true' size={16} /> Add lesson plan

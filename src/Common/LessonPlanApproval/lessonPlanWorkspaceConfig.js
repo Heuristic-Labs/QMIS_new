@@ -1,16 +1,15 @@
 const CONFIG = {
     teacher: {
-        submitterName: 'Mr. Anil Kumar',
         routePrefix: '/teacher',
         createRoute: '/teacher/lesson-plan-approval/add',
+        fallbackLabel: 'Teacher',
     },
     coordinator: {
-        submitterName: 'Ms. Priya Nair',
         routePrefix: '/coordinator',
         createRoute: '/coordinator/lesson-plan-approval/add',
         listRoute: '/coordinator/lesson-plan/submissions',
+        fallbackLabel: 'Coordinator',
     },
 }
 
 export const getLessonPlanWorkspaceConfig = (role) => CONFIG[role] ?? null
-

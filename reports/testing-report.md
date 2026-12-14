@@ -1,29 +1,17 @@
 # Testing report
 
-## Latest run (10 December 2026, FO3 Student Gate Pass)
+## Latest run (11 December 2026, Academic gap pass)
 
 | Check | Result |
 |---|---|
-| Command | `python -m pytest tests/test_front_office_api.py::test_admin_can_create_and_list_student_gate_pass tests/test_gate_pass_approvals.py::test_student_gate_pass_defaults_pending_and_principal_decision_sets_final_status tests/test_frontend_fixes_static.py::test_fo_student_gate_pass_uses_front_office_student_gate_passes_api -q` from `backend` |
-| Result | **3 passed, 0 failed** |
-| Smoke | Admin `POST /api/v1/front-office/student-gate-passes` → `201 SGP-0001`; list includes created row |
-| Coverage | FO student gate pass create/list, principal decision status, static FE API wiring guard |
-| Not rerun | Full `tests/` suite |
+| Command | `python -m pytest tests/test_academics_collections.py tests/test_academic_access_phase3a.py -q` from `backend` |
+| Result | **35 passed, 0 failed** |
+| Coverage | Academics collections + academic access phase 3a |
+| Notes | Lesson-plan auth names + SOM await are FE-only |
 
-## Prior run (10 December 2026, FO2 Material Gate Pass)
-
-| Check | Result |
-|---|---|
-| Command | `python -m pytest tests/test_front_office_api.py::test_admin_can_create_and_list_material_gate_pass tests/test_front_office_api.py::test_admin_can_create_and_list_goods_received_pass -q` from `backend` |
-| Result | **2 passed, 0 failed** |
-| Smoke | Admin `POST /api/v1/front-office/material-gate-passes` → `201 MGP-0001` |
-| Coverage | FO MGP + GRP live create/list |
-| Not rerun | Full `tests/` suite |
-
-## Prior run (10 December 2026, FO1 Goods Received Pass)
+## Prior run (11 December 2026, Finance Apply HR concessions)
 
 | Check | Result |
 |---|---|
-| Command | GRP-focused FO pytest |
-| Result | **2 passed, 0 failed** |
-| Smoke | Admin create → `GRP-0001` |
+| Command | `python -m pytest tests/test_finance_actions.py::test_hr_concession_and_payroll_voucher -q` |
+| Result | **1 passed** (includes revoke/renew update-concession) |

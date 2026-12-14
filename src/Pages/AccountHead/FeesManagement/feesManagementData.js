@@ -114,12 +114,14 @@ export const concessionStatusBadgeColor = {
     Approved: 'bg-[#4CAF5033] text-[#4CAF50]',
     Pending: 'bg-[#FF572233] text-[#FF5722]',
     Expired: 'bg-[#66708533] text-[#667085]',
+    Revoked: 'bg-[#FF572233] text-[#FF5722]',
 }
 
 export const concessionDedBadgeColor = {
     success: 'bg-[#4CAF5033] text-[#4CAF50]',
     info: 'bg-[#515DEF33] text-[#515DEF]',
     muted: 'bg-[#B4C4FF33] text-[#515DEF]',
+    danger: 'bg-[#FF572233] text-[#FF5722]',
 }
 
 export const DEFAULTERS_SUMMARY = []

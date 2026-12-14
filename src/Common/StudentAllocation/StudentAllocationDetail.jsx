@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import AdmissionDetailsForm from './Components/AdmissionDetailsForm'
 import {
     approveStudentAllocation,
@@ -16,6 +17,7 @@ const StudentAllocationDetail = () => {
     const { id } = useParams()
     const location = useLocation()
     const navigate = useNavigate()
+    const { name, email } = useAuth()
     const { routePrefix, listPath, isApprover } = getStudentAllocationContext(location.pathname)
     const isPrincipal = routePrefix === '/principal'
 
@@ -46,8 +48,8 @@ const StudentAllocationDetail = () => {
 
     const handleSubmit = () => {
         if (!section) return
-        const { name, role } = getSubmitterIdentity(routePrefix)
-        submitStudentAllocation(record.id, section, name, role)
+        const { name: submitterName, role } = getSubmitterIdentity(routePrefix, name || email || '')
+        submitStudentAllocation(record.id, section, submitterName, role)
         navigate(listPath)
     }
 

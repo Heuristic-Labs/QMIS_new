@@ -81,7 +81,7 @@ export const getMarksEntries = () => {
     } catch {
         /* ignore */
     }
-    saveMarksEntries(DEFAULT_MARKS_ENTRIES)
+    // Empty by default — do not invent or write demo mark rows. Live mark entry uses ServerMarksWorkspace.
     return DEFAULT_MARKS_ENTRIES
 }
 

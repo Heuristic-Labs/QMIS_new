@@ -82,6 +82,17 @@ test('finance approvals are read from and decided on the Finance server only', (
     assert.doesNotMatch(context.match(/const CONFIG_KEYS = \[[^\]]*\]/)[0], /approvals/)
 })
 
+test('HR staff-child concessions apply through the Finance server action only', () => {
+    const context = readFileSync(new URL('../../../Pages/AccountHead/financeDomain/FinanceContext.jsx', import.meta.url), 'utf8')
+    const settings = readFileSync(new URL('../../../Pages/AccountHead/Settings/Components/GeneralTab.jsx', import.meta.url), 'utf8')
+    const concessions = readFileSync(new URL('../../../Pages/AccountHead/FeesManagement/Components/ConcessionsWaiversTab.jsx', import.meta.url), 'utf8')
+    assert.match(context, /runServerAction\(applyHrConcessionsApi,/)
+    assert.match(settings, /applyHrConcessions\(/)
+    assert.match(settings, /Apply HR concessions/)
+    assert.match(concessions, /applyHrConcessions\(/)
+    assert.doesNotMatch(settings, /localStorage|sessionStorage/)
+})
+
 test('cheque settlement, receipt delivery and payment links run on the Finance server only', () => {
     const context = readFileSync(new URL('../../../Pages/AccountHead/financeDomain/FinanceContext.jsx', import.meta.url), 'utf8')
     const linkModal = readFileSync(new URL('../../../Pages/AccountHead/FeesManagement/Components/PaymentLinkModal.jsx', import.meta.url), 'utf8')

@@ -19,7 +19,6 @@ import {
     getLessonPlans,
     getLessonPlansBySubmitter,
     hydrateLessonPlansFromApi,
-    TEACHER_NAME,
 } from '../lessonPlanApprovalData'
 
 const getRoutePrefix = (pathname) => {
@@ -61,7 +60,7 @@ const LessonPlanGroupDetail = () => {
     const loadLocalScopedPlans = () => {
         if (variant === 'mark-as-done') return selectScopedPlans(getApprovedLessonPlansBySubmitter(decodedTeacher))
         if (variant === 'approval') return selectScopedPlans(getLessonPlans())
-        return selectScopedPlans(getLessonPlansBySubmitter(TEACHER_NAME))
+        return selectScopedPlans(getLessonPlansBySubmitter(decodedTeacher))
     }
 
     const [plans, setPlans] = useState(() => (api ? [] : loadLocalScopedPlans()))

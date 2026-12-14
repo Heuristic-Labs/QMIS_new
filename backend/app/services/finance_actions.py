@@ -2072,6 +2072,74 @@ def apply_hr_concessions(db: Session, actor: User) -> dict:
     return {"success": True, "applied": applied, "skipped": skipped, "state": saved}
 
 
+def _apply_percent_to_student_installments(installments: list, student_id: str, percent: float) -> None:
+    sid = str(student_id or "")
+    for row in installments:
+        if str(row.get("studentId") or "") != sid:
+            continue
+        fee = float(row.get("feeAmount") or 0)
+        concession_amt = round(fee * percent / 100, 2) if percent > 0 else 0.0
+        row["concessionAmount"] = concession_amt
+        row["netAmount"] = max(0.0, fee - concession_amt + float(row.get("fineAmount") or 0))
+        row["balanceAmount"] = max(0.0, float(row["netAmount"]) - float(row.get("paidAmount") or 0))
+
+
+def update_concession(db: Session, actor: User, payload: dict) -> dict:
+    """Revoke or renew a finance concession row and recompute matching installments."""
+    concession_id = str(payload.get("concessionId") or payload.get("id") or "").strip()
+    action = str(payload.get("action") or "").strip().lower()
+    if not concession_id:
+        fail(400, "concession_required", "concessionId is required.")
+    if action not in {"revoke", "renew"}:
+        fail(400, "invalid_action", "action must be revoke or renew.")
+
+    state = fin.get_state(db, actor)
+    data = dict(state["data"])
+    concessions = list(data.get("concessions") or [])
+    installments = list(data.get("installments") or [])
+    found = next((row for row in concessions if str(row.get("id") or "") == concession_id), None)
+    if found is None:
+        fail(404, "not_found", "No concession matches that id.")
+
+    student_id = str(found.get("studentId") or "")
+    amount_type = str(found.get("amountType") or "").upper()
+    raw_amount = float(found.get("amount") or 0)
+    percent = raw_amount if amount_type == "PERCENT" else 0.0
+
+    if action == "revoke":
+        found["status"] = "Revoked"
+        found["revokedAt"] = _now()
+        found["revokedBy"] = str(actor.email or actor.id)
+        _apply_percent_to_student_installments(installments, student_id, 0.0)
+    else:
+        if str(found.get("status") or "").lower() not in {"revoked", "expired", "cancelled", "approved"}:
+            fail(409, "not_renewable", "Only revoked, expired, cancelled, or approved concessions can be renewed.")
+        if amount_type == "PERCENT" and percent <= 0:
+            fail(400, "invalid_percent", "Concession percent must be greater than zero to renew.")
+        found["status"] = "Approved"
+        found["renewedAt"] = _now()
+        found["renewedBy"] = str(actor.email or actor.id)
+        found.pop("revokedAt", None)
+        found.pop("revokedBy", None)
+        if amount_type == "PERCENT":
+            _apply_percent_to_student_installments(installments, student_id, percent)
+
+    data["concessions"] = concessions
+    data["installments"] = installments
+    saved = _save(db, actor, data)
+    write_audit(
+        db,
+        action=f"CONCESSION_{action.upper()}",
+        entity_type="finance_concession",
+        entity_id=concession_id,
+        actor_id=actor.id,
+        campus_id=actor.campus_id,
+        details=f"studentId={student_id};status={found.get('status')}",
+    )
+    db.commit()
+    return {"success": True, "action": action, "concession": found, "state": saved}
+
+
 def post_payroll_voucher(db: Session, actor: User, month_row: dict) -> dict:
     """Post an HR paid payroll month as a Finance OUT transaction/voucher."""
     if str(month_row.get("paymentStatus") or "").lower() not in {"paid", "finalized"}:

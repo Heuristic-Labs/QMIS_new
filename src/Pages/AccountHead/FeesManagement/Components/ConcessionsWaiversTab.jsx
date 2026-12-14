@@ -1,12 +1,10 @@
 import React, { useMemo, useState } from 'react'
 import ReactECharts from 'echarts-for-react'
+import { toast } from 'react-toastify'
 import {
     AlertCircle,
-    ChevronLeft,
-    ChevronRight,
+    Eye,
     GraduationCap,
-    MoreVertical,
-    Pencil,
     RefreshCw,
     TrendingUp,
     Users,
@@ -22,7 +20,10 @@ import {
     concessionStatusBadgeColor,
 } from '../feesManagementData'
 import { useFinance } from '../../financeDomain/FinanceContext'
+import { canWriteFinance } from '../../financeDomain/financeRoleAccess'
 import { formatCurrency } from '../../financeDomain/financeHelpers'
+import { useAuth } from '../../../../context/AuthContext'
+import ConfirmAction from '../../../../Common/ui/ConfirmAction'
 
 const thClass = 'px-2 py-3.5 text-[#0C1E5B] font-medium uppercase'
 const tdClass = 'px-2 py-4 text-[#667085]'
@@ -56,12 +57,54 @@ const Panel = ({ title, subtitle, children, action, className = '' }) => (
 const ConcessionsWaiversTab = () => {
     const [selectedConcession, setSelectedConcession] = useState(null)
     const [detailsOpen, setDetailsOpen] = useState(false)
-    const { concessions, students, feeCategories, getStudentSummary } = useFinance()
+    const [confirmOpen, setConfirmOpen] = useState(false)
+    const [applying, setApplying] = useState(false)
+    const { role } = useAuth()
+    const canApply = canWriteFinance(role)
+    const {
+        concessions,
+        students,
+        feeCategories,
+        getStudentSummary,
+        applyHrConcessions,
+        updateConcession,
+        reloadFinance,
+    } = useFinance()
+    const [actionBusy, setActionBusy] = useState(false)
+
+    const handleApplyHrConcessions = async () => {
+        if (applying || !canApply) return
+        setApplying(true)
+        try {
+            const result = await applyHrConcessions()
+            if (!result?.success) {
+                toast.error(result?.message || 'Could not apply HR concessions.')
+                return
+            }
+            const applied = Number(result.applied || 0)
+            const skipped = Number(result.skipped || 0)
+            if (applied > 0) {
+                toast.success(`Applied ${applied} staff-child concession${applied === 1 ? '' : 's'}${skipped ? ` (${skipped} skipped)` : ''}.`)
+            } else {
+                toast.info(skipped
+                    ? `No new concessions applied (${skipped} skipped — student not in Finance roster, or percent missing).`
+                    : 'No Approved HR staff-child concessions on the server. In HR → Child Concession, create one and click Approve first.')
+            }
+            setConfirmOpen(false)
+        } finally {
+            setApplying(false)
+        }
+    }
 
     const liveConcessionRows = concessions.map((item) => {
         const student = students.find((row) => row.id === item.studentId)
         const category = feeCategories.find((row) => row.id === item.feeCategoryId)
         const summary = student ? getStudentSummary(student.id, item.academicYear) : null
+        const isPercent = String(item.amountType || '').toUpperCase() === 'PERCENT'
+        const percentLabel = `${Number(item.amount) || 0}%`
+        const savings = summary?.totalConcession != null
+            ? formatCurrency(summary.totalConcession)
+            : (isPercent ? percentLabel : formatCurrency(item.amount))
         return {
             id: item.id,
             student: student?.name ?? 'Student',
@@ -71,16 +114,17 @@ const ConcessionsWaiversTab = () => {
             concessionType: item.type,
             feeHead: category?.name || item.feeCategoryId,
             originalAmount: formatCurrency(summary?.totalFee || 0),
-            deduction: formatCurrency(item.amount),
-            dedPercent: summary?.totalFee ? `${Math.round((item.amount / summary.totalFee) * 100)}%` : '—',
-            dedTone: 'success',
+            deduction: isPercent ? percentLabel : formatCurrency(item.amount),
+            dedPercent: isPercent ? percentLabel : (summary?.totalFee ? `${Math.round((item.amount / summary.totalFee) * 100)}%` : '—'),
+            dedTone: String(item.status || '').toLowerCase() === 'revoked' ? 'danger' : 'success',
             netFee: formatCurrency(summary?.netPayable || 0),
             status: item.status,
+            amountType: item.amountType || '',
             rollNumber: student?.rollNo,
             gradeSection: student ? `${student.className} - ${student.section}` : '—',
             policyId: item.id,
             approvalDate: 'Live',
-            totalSavings: `-${formatCurrency(item.amount)}`,
+            totalSavings: isPercent ? percentLabel : `-${savings}`,
             documents: [],
         }
     })
@@ -92,7 +136,39 @@ const ConcessionsWaiversTab = () => {
     }
 
     const closeDetails = () => {
+        if (actionBusy) return
         setDetailsOpen(false)
+    }
+
+    const handleConcessionAction = async (row, action) => {
+        if (actionBusy || !canApply) return
+        setActionBusy(true)
+        try {
+            const result = await updateConcession({ concessionId: row.id, action })
+            if (!result?.success) {
+                toast.error(result?.message || `Could not ${action} concession.`)
+                return
+            }
+            toast.success(action === 'revoke' ? 'Concession revoked on fee installments.' : 'Concession renewed on fee installments.')
+            const refreshed = (result.state?.data?.concessions || concessions).find((item) => item.id === row.id)
+            if (refreshed) {
+                const student = students.find((s) => s.id === refreshed.studentId)
+                const summary = student ? getStudentSummary(student.id, refreshed.academicYear) : null
+                const isPercent = String(refreshed.amountType || '').toUpperCase() === 'PERCENT'
+                setSelectedConcession({
+                    ...row,
+                    status: refreshed.status,
+                    amountType: refreshed.amountType,
+                    deduction: isPercent ? `${Number(refreshed.amount) || 0}%` : formatCurrency(refreshed.amount),
+                    dedPercent: isPercent ? `${Number(refreshed.amount) || 0}%` : row.dedPercent,
+                    totalSavings: isPercent ? `${Number(refreshed.amount) || 0}%` : row.totalSavings,
+                    netFee: formatCurrency(summary?.netPayable || 0),
+                    originalAmount: formatCurrency(summary?.totalFee || 0),
+                })
+            }
+        } finally {
+            setActionBusy(false)
+        }
     }
 
     const monthlyTrendOption = useMemo(() => ({
@@ -238,6 +314,16 @@ const ConcessionsWaiversTab = () => {
                         </p>
                     </div>
                     <div className='flex flex-wrap items-center gap-3'>
+                        {canApply ? (
+                            <button
+                                type='button'
+                                onClick={() => setConfirmOpen(true)}
+                                disabled={applying}
+                                className='rounded-md bg-[#515DEF] px-3 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer'
+                            >
+                                Apply HR concessions
+                            </button>
+                        ) : null}
                         <select className='text-sm border border-[#D9D9D9] rounded-md px-3 py-2 min-w-[130px]'>
                             {CONCESSION_TYPES.map((type) => (
                                 <option key={type} value={type}>{type}</option>
@@ -245,17 +331,11 @@ const ConcessionsWaiversTab = () => {
                         </select>
                         <button
                             type='button'
+                            onClick={() => reloadFinance?.()}
                             className='size-10 flex items-center justify-center border border-[#D9D9D9] rounded-md text-[#667085] hover:text-[#515DEF] hover:border-[#515DEF] transition-colors cursor-pointer'
                             aria-label='Refresh register'
                         >
                             <RefreshCw size={16} />
-                        </button>
-                        <button
-                            type='button'
-                            className='size-10 flex items-center justify-center border border-[#D9D9D9] rounded-md text-[#667085] hover:text-[#515DEF] hover:border-[#515DEF] transition-colors cursor-pointer'
-                            aria-label='More options'
-                        >
-                            <MoreVertical size={16} />
                         </button>
                     </div>
                 </div>
@@ -306,14 +386,35 @@ const ConcessionsWaiversTab = () => {
                                         </span>
                                     </td>
                                     <td className={`${tdClass} rounded-e-lg`}>
-                                        <button
-                                            type='button'
-                                            onClick={() => openDetails(row)}
-                                            className='p-1.5 rounded-md hover:bg-[#EDEEF5] text-[#667085] hover:text-[#515DEF] cursor-pointer'
-                                            aria-label='View concession details'
-                                        >
-                                            <Pencil size={16} />
-                                        </button>
+                                        <div className='flex flex-wrap items-center gap-2'>
+                                            <button
+                                                type='button'
+                                                onClick={() => openDetails(row)}
+                                                className='inline-flex items-center gap-1 rounded-md border border-[#D9D9D9] px-2.5 py-1.5 text-xs font-semibold text-[#515DEF] hover:bg-[#EDEEF5] cursor-pointer'
+                                            >
+                                                <Eye size={14} /> View
+                                            </button>
+                                            {canApply ? (
+                                                <>
+                                                    <button
+                                                        type='button'
+                                                        disabled={actionBusy}
+                                                        onClick={() => handleConcessionAction(row, 'renew')}
+                                                        className='rounded-md bg-[#515DEF] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer'
+                                                    >
+                                                        Renew
+                                                    </button>
+                                                    <button
+                                                        type='button'
+                                                        disabled={actionBusy || String(row.status || '').toLowerCase() === 'revoked'}
+                                                        onClick={() => handleConcessionAction(row, 'revoke')}
+                                                        className='rounded-md border border-[#FF5722] px-2.5 py-1.5 text-xs font-semibold text-[#FF5722] hover:bg-[#FF57220D] disabled:opacity-50 cursor-pointer'
+                                                    >
+                                                        Revoke
+                                                    </button>
+                                                </>
+                                            ) : null}
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -322,36 +423,32 @@ const ConcessionsWaiversTab = () => {
                 </div>
 
                 <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 pt-2'>
-                    <p className='text-sm text-[#667085]'>Showing 1 to 3 of 87 records</p>
-                    <div className='flex items-center gap-2'>
-                        <button type='button' className='size-8 flex items-center justify-center rounded-md border border-[#E2E8F0] text-[#515DEF] hover:bg-[#515DEF] hover:text-white transition-colors cursor-pointer'>
-                            <ChevronLeft size={16} />
-                        </button>
-                        {[1, 2, 3].map((page) => (
-                            <button
-                                key={page}
-                                type='button'
-                                className={`size-8 flex items-center justify-center rounded-md text-sm font-medium cursor-pointer transition-colors ${
-                                    page === 1
-                                        ? 'bg-[#515DEF] text-white'
-                                        : 'border border-[#E2E8F0] text-[#515DEF] hover:bg-[#515DEF] hover:text-white'
-                                }`}
-                            >
-                                {page}
-                            </button>
-                        ))}
-                        <button type='button' className='size-8 flex items-center justify-center rounded-md border border-[#E2E8F0] text-[#515DEF] hover:bg-[#515DEF] hover:text-white transition-colors cursor-pointer'>
-                            <ChevronRight size={16} />
-                        </button>
-                    </div>
+                    <p className='text-sm text-[#667085]'>
+                        {concessionRows.length
+                            ? `Showing ${concessionRows.length} live concession${concessionRows.length === 1 ? '' : 's'}`
+                            : 'No live concessions yet. Apply approved HR staff-child concessions or create fee waivers.'}
+                    </p>
                 </div>
             </div>
-
 
             <ConcessionDetailsOffcanvas
                 isOpen={detailsOpen}
                 onClose={closeDetails}
                 concession={selectedConcession}
+                canManage={canApply}
+                busy={actionBusy}
+                onRevoke={(row) => handleConcessionAction(row, 'revoke')}
+                onRenew={(row) => handleConcessionAction(row, 'renew')}
+            />
+
+            <ConfirmAction
+                open={confirmOpen}
+                onClose={() => (!applying ? setConfirmOpen(false) : undefined)}
+                onConfirm={handleApplyHrConcessions}
+                title='Apply HR staff-child concessions?'
+                description='Approved HR concessions will update matching student fee installments. Unmatched rows are skipped.'
+                confirmLabel={applying ? 'Applying…' : 'Apply now'}
+                busy={applying}
             />
         </div>
     )

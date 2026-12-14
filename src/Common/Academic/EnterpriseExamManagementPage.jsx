@@ -23,109 +23,11 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 
-// Master Examination Terms & Schedules
-export const EXAMINATION_TERMS = [
-    {
-        id: 'EXAM-2026-T1-MID',
-        code: 'T1-MID',
-        title: 'Term 1 Mid-Term Examination',
-        term: 'Term 1',
-        academicYear: '2025-2026',
-        applicableClasses: 'Grade 6 to 12',
-        startDate: '12-09-2025',
-        endDate: '24-09-2025',
-        marksEntryDeadline: '05-10-2025',
-        resultDate: '10-10-2025',
-        status: 'Results Published',
-        totalPapers: 36,
-        marksEnteredPapers: 36,
-    },
-    {
-        id: 'EXAM-2026-T1-FINAL',
-        code: 'T1-HY',
-        title: 'Half-Yearly Examination (Term 1 Summative)',
-        term: 'Term 1',
-        academicYear: '2025-2026',
-        applicableClasses: 'Grade 1 to 12',
-        startDate: '15-11-2025',
-        endDate: '30-11-2025',
-        marksEntryDeadline: '10-12-2025',
-        resultDate: '18-12-2025',
-        status: 'Results Published',
-        totalPapers: 48,
-        marksEnteredPapers: 48,
-    },
-    {
-        id: 'EXAM-2026-PA2',
-        code: 'PA-02',
-        title: 'Periodic Assessment 2 (Unit Test)',
-        term: 'Term 2',
-        academicYear: '2025-2026',
-        applicableClasses: 'Grade 6 to 11',
-        startDate: '18-01-2026',
-        endDate: '25-01-2026',
-        marksEntryDeadline: '02-02-2026',
-        resultDate: '08-02-2026',
-        status: 'Completed',
-        totalPapers: 30,
-        marksEnteredPapers: 30,
-    },
-    {
-        id: 'EXAM-2026-PREBOARD',
-        code: 'PRE-BD',
-        title: 'Pre-Board Mock Examination (Class 10 & 12)',
-        term: 'Term 2',
-        academicYear: '2025-2026',
-        applicableClasses: 'Grade 10 & 12',
-        startDate: '05-02-2026',
-        endDate: '20-02-2026',
-        marksEntryDeadline: '28-02-2026',
-        resultDate: '05-03-2026',
-        status: 'Evaluation Ongoing',
-        totalPapers: 14,
-        marksEnteredPapers: 11,
-    },
-    {
-        id: 'EXAM-2026-ANNUAL',
-        code: 'ANN-2026',
-        title: 'Annual Final Examination 2026',
-        term: 'Term 2',
-        academicYear: '2025-2026',
-        applicableClasses: 'Grade 1 to 9 & 11',
-        startDate: '10-03-2026',
-        endDate: '28-03-2026',
-        marksEntryDeadline: '05-04-2026',
-        resultDate: '15-04-2026',
-        status: 'Scheduled',
-        totalPapers: 52,
-        marksEnteredPapers: 0,
-    },
-    {
-        id: 'EXAM-2026-BOARD',
-        code: 'CBSE-BD',
-        title: 'All India Secondary School Examination (AISSE)',
-        term: 'National Board',
-        academicYear: '2025-2026',
-        applicableClasses: 'Grade 10 & 12',
-        startDate: '15-02-2026',
-        endDate: '02-04-2026',
-        marksEntryDeadline: 'N/A (External)',
-        resultDate: '15-05-2026',
-        status: 'In Progress',
-        totalPapers: 12,
-        marksEnteredPapers: 0,
-    },
-]
+/** Empty until examination terms are persisted — never invent campus exam cycles. */
+export const EXAMINATION_TERMS = []
 
-// Subject Weightage & Blueprint Scheme
-export const SUBJECT_BLUEPRINTS = [
-    { subject: 'Mathematics', theory: 80, internal: 20, practical: 0, total: 100, passMarks: 33, duration: '3 Hours', format: 'Subjective + Objective MCQ' },
-    { subject: 'Science & Technology', theory: 70, internal: 10, practical: 20, total: 100, passMarks: 33, duration: '3 Hours', format: 'Theory (70) + Practical Lab (20) + Portfolio (10)' },
-    { subject: 'English Language & Literature', theory: 80, internal: 20, practical: 0, total: 100, passMarks: 33, duration: '3 Hours', format: 'Reading (20) + Writing/Grammar (20) + Literature (40)' },
-    { subject: 'Social Science', theory: 80, internal: 20, practical: 0, total: 100, passMarks: 33, duration: '3 Hours', format: 'History (20) + Geography (20) + Civics (20) + Economics (20)' },
-    { subject: 'Computer Applications & AI', theory: 50, internal: 0, practical: 50, total: 100, passMarks: 33, duration: '2 Hours', format: 'Theory Exam (50) + Hands-on Lab Project (50)' },
-    { subject: 'Regional Language (Tamil/Hindi)', theory: 80, internal: 20, practical: 0, total: 100, passMarks: 33, duration: '3 Hours', format: 'Prose, Poetry & Grammar' },
-]
+/** Empty until subject blueprints are configured for the campus. */
+export const SUBJECT_BLUEPRINTS = []
 
 // Official Grading Scale
 export const GRADING_SCALE = [
@@ -139,13 +41,8 @@ export const GRADING_SCALE = [
     { grade: 'E', range: 'Below 33%', gradePoint: '0.0', remark: 'Remedial / Essential Repeat Required', badge: 'bg-red-100 text-red-800 border-red-200' },
 ]
 
-// Invigilation & Seating Allocations
-export const INVIGILATION_DUTIES = [
-    { room: 'Examination Hall 1 (East Wing)', capacity: 60, invigilator: 'Dr. Subramanian (Physics Lead)', backup: 'Priya Menon', classes: 'Grade 10-A, 10-B' },
-    { room: 'Examination Hall 2 (West Wing)', capacity: 60, invigilator: 'S. Ramanathan (Math Dept)', backup: 'K. Meenakshi', classes: 'Grade 12-A, 12-B' },
-    { room: 'Hall 301 (Senior Block)', capacity: 40, invigilator: 'Ananya Sharma (Chemistry)', backup: 'R. Venkatesh', classes: 'Grade 9-A' },
-    { room: 'Hall 302 (Senior Block)', capacity: 40, invigilator: 'M. Harikrishnan (English)', backup: 'S. Divya', classes: 'Grade 9-B' },
-]
+/** Empty until hall duty roster is saved — no invented invigilators or rooms. */
+export const INVIGILATION_DUTIES = []
 
 const EnterpriseExamManagementPage = ({ roleOverride }) => {
     const { role: authRole } = useAuth() || {}
@@ -175,9 +72,29 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
         })
     }, [statusFilter, classFilter, searchTerm])
 
-    const handleDownloadSchedule = () => {
-        setActionNotice('Official examination schedule and student hall ticket roster exported successfully.')
+    const termCount = EXAMINATION_TERMS.length
+    const paperTotals = EXAMINATION_TERMS.reduce(
+        (acc, exam) => {
+            acc.total += Number(exam.totalPapers) || 0
+            acc.entered += Number(exam.marksEnteredPapers) || 0
+            return acc
+        },
+        { total: 0, entered: 0 }
+    )
+    const evalPct =
+        paperTotals.total > 0 ? Math.round((paperTotals.entered / paperTotals.total) * 100) : null
+
+    const flashNotice = (message) => {
+        setActionNotice(message)
         setTimeout(() => setActionNotice(''), 4000)
+    }
+
+    const handleDownloadSchedule = () => {
+        if (!termCount) {
+            flashNotice('No examination schedule is available to export yet.')
+            return
+        }
+        flashNotice('Schedule export is not connected to a live examination API yet.')
     }
 
     return (
@@ -216,10 +133,9 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                     {canCreateExam ? (
                         <button
                             type='button'
-                            onClick={() => {
-                                setActionNotice('New examination term creator opened. Institutional parameters applied.')
-                                setTimeout(() => setActionNotice(''), 4000)
-                            }}
+                            onClick={() =>
+                                flashNotice('Examination term scheduling is not wired to the server yet.')
+                            }
                             className='inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer'
                         >
                             <Plus size={14} /> Schedule Examination
@@ -241,15 +157,19 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                 </div>
             )}
 
-            {/* KPI Summary Cards */}
+            {/* KPI Summary Cards — values derived from live arrays only */}
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-1.5'>
                     <div className='flex items-center justify-between text-slate-500'>
                         <span className='text-xs font-semibold'>Scheduled Terms</span>
                         <CalendarDays size={18} className='text-blue-600' />
                     </div>
-                    <p className='text-2xl font-bold tracking-tight text-slate-900'>6 Active Cycles</p>
-                    <p className='text-[11px] text-slate-500'>Pre-Board & Annual active</p>
+                    <p className='text-2xl font-bold tracking-tight text-slate-900'>
+                        {termCount > 0 ? termCount : '—'}
+                    </p>
+                    <p className='text-[11px] text-slate-500'>
+                        {termCount > 0 ? 'Terms on this workspace' : 'No examination terms yet'}
+                    </p>
                 </div>
 
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-1.5'>
@@ -257,8 +177,12 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                         <span className='text-xs font-semibold'>Total Assessment Papers</span>
                         <BookOpen size={18} className='text-indigo-600' />
                     </div>
-                    <p className='text-2xl font-bold tracking-tight text-slate-900'>192 Subject Papers</p>
-                    <p className='text-[11px] text-emerald-600 font-semibold'>82% evaluations finalized</p>
+                    <p className='text-2xl font-bold tracking-tight text-slate-900'>
+                        {paperTotals.total > 0 ? paperTotals.total : '—'}
+                    </p>
+                    <p className={`text-[11px] font-semibold ${evalPct != null ? 'text-emerald-600' : 'text-slate-500'}`}>
+                        {evalPct != null ? `${evalPct}% evaluations entered` : 'No papers scheduled'}
+                    </p>
                 </div>
 
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-1.5'>
@@ -266,8 +190,8 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                         <span className='text-xs font-semibold'>Enrolled Candidates</span>
                         <Users size={18} className='text-purple-600' />
                     </div>
-                    <p className='text-2xl font-bold tracking-tight text-slate-900'>1,240 Students</p>
-                    <p className='text-[11px] text-slate-500'>Classes 1 through 12</p>
+                    <p className='text-2xl font-bold tracking-tight text-slate-900'>—</p>
+                    <p className='text-[11px] text-slate-500'>Candidate counts load from roster APIs</p>
                 </div>
 
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-1.5'>
@@ -276,7 +200,7 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                         <Award size={18} className='text-amber-600' />
                     </div>
                     <p className='text-2xl font-bold tracking-tight text-slate-900'>33.0% Minimum</p>
-                    <p className='text-[11px] text-slate-500'>Theory + Internal composite</p>
+                    <p className='text-[11px] text-slate-500'>Institutional grading band D</p>
                 </div>
             </div>
 
@@ -374,6 +298,14 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
 
                     {/* Examination Cards Grid */}
                     <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'>
+                        {filteredExams.length === 0 ? (
+                            <div className='md:col-span-2 lg:col-span-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center'>
+                                <p className='text-sm font-semibold text-slate-800'>No examination terms yet</p>
+                                <p className='mt-1 text-xs text-slate-500'>
+                                    Schedules stay empty until terms are created and persisted for this campus.
+                                </p>
+                            </div>
+                        ) : null}
                         {filteredExams.map((exam) => {
                             const isPublished = exam.status === 'Results Published'
                             const isInProgress = exam.status === 'In Progress'
@@ -432,10 +364,11 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                                         </div>
                                         <button
                                             type='button'
-                                            onClick={() => {
-                                                setActionNotice(`Navigated to marks entry & assessment roster for ${exam.title}.`)
-                                                setTimeout(() => setActionNotice(''), 4000)
-                                            }}
+                                            onClick={() =>
+                                                flashNotice(
+                                                    `Detailed schedule for “${exam.title}” is not linked to a live marks roster yet.`
+                                                )
+                                            }
                                             className='text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer'
                                         >
                                             View Schedule <ChevronRight size={14} />
@@ -472,24 +405,32 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                                 </tr>
                             </thead>
                             <tbody className='divide-y divide-slate-100 text-slate-700'>
-                                {SUBJECT_BLUEPRINTS.map((bp) => (
-                                    <tr key={bp.subject} className='hover:bg-slate-50/60 transition-colors'>
-                                        <td className='py-3 px-4 font-bold text-slate-900'>{bp.subject}</td>
-                                        <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.theory}</td>
-                                        <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.internal}</td>
-                                        <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.practical || '—'}</td>
-                                        <td className='py-3 px-4 text-center font-bold text-blue-700'>{bp.total}</td>
-                                        <td className='py-3 px-4 text-center'>
-                                            <span className='px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-100'>
-                                                {bp.passMarks}% ({Math.ceil(bp.total * (bp.passMarks / 100))})
-                                            </span>
-                                        </td>
-                                        <td className='py-3 px-4'>
-                                            <span className='font-semibold text-slate-800'>{bp.duration}</span>
-                                            <p className='text-[11px] text-slate-500'>{bp.format}</p>
+                                {SUBJECT_BLUEPRINTS.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={7} className='py-8 px-4 text-center text-xs text-slate-500'>
+                                            No subject blueprints configured for this campus yet.
                                         </td>
                                     </tr>
-                                ))}
+                                ) : (
+                                    SUBJECT_BLUEPRINTS.map((bp) => (
+                                        <tr key={bp.subject} className='hover:bg-slate-50/60 transition-colors'>
+                                            <td className='py-3 px-4 font-bold text-slate-900'>{bp.subject}</td>
+                                            <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.theory}</td>
+                                            <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.internal}</td>
+                                            <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.practical || '—'}</td>
+                                            <td className='py-3 px-4 text-center font-bold text-blue-700'>{bp.total}</td>
+                                            <td className='py-3 px-4 text-center'>
+                                                <span className='px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-100'>
+                                                    {bp.passMarks}% ({Math.ceil(bp.total * (bp.passMarks / 100))})
+                                                </span>
+                                            </td>
+                                            <td className='py-3 px-4'>
+                                                <span className='font-semibold text-slate-800'>{bp.duration}</span>
+                                                <p className='text-[11px] text-slate-500'>{bp.format}</p>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
                             </tbody>
                         </table>
                     </div>
@@ -540,10 +481,13 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                         </div>
                         <button
                             type='button'
-                            onClick={() => {
-                                setActionNotice('Invigilation duty roster PDF generated with room floor plans.')
-                                setTimeout(() => setActionNotice(''), 4000)
-                            }}
+                            onClick={() =>
+                                flashNotice(
+                                    INVIGILATION_DUTIES.length
+                                        ? 'Duty roster print is not connected to a live export yet.'
+                                        : 'No invigilation roster is available to print yet.'
+                                )
+                            }
                             className='inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer'
                         >
                             <Printer size={14} /> Print Duty Roster
@@ -551,21 +495,30 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                     </div>
 
                     <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-                        {INVIGILATION_DUTIES.map((duty) => (
-                            <div key={duty.room} className='p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2'>
-                                <div className='flex items-center justify-between'>
-                                    <h4 className='font-bold text-slate-900 text-xs'>{duty.room}</h4>
-                                    <span className='text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md'>
-                                        Capacity: {duty.capacity} Desk Units
-                                    </span>
-                                </div>
-                                <div className='text-xs space-y-1 text-slate-600'>
-                                    <p>Primary Invigilator: <span className='font-bold text-slate-800'>{duty.invigilator}</span></p>
-                                    <p>Reserve Invigilator: <span className='font-semibold text-slate-700'>{duty.backup}</span></p>
-                                    <p>Candidate Cohort: <span className='font-semibold text-slate-700'>{duty.classes}</span></p>
-                                </div>
+                        {INVIGILATION_DUTIES.length === 0 ? (
+                            <div className='md:col-span-2 rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center'>
+                                <p className='text-sm font-semibold text-slate-800'>No hall duties assigned</p>
+                                <p className='mt-1 text-xs text-slate-500'>
+                                    Invigilation rooms and faculty names stay empty until a roster is saved.
+                                </p>
                             </div>
-                        ))}
+                        ) : (
+                            INVIGILATION_DUTIES.map((duty) => (
+                                <div key={duty.room} className='p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2'>
+                                    <div className='flex items-center justify-between'>
+                                        <h4 className='font-bold text-slate-900 text-xs'>{duty.room}</h4>
+                                        <span className='text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md'>
+                                            Capacity: {duty.capacity} Desk Units
+                                        </span>
+                                    </div>
+                                    <div className='text-xs space-y-1 text-slate-600'>
+                                        <p>Primary Invigilator: <span className='font-bold text-slate-800'>{duty.invigilator}</span></p>
+                                        <p>Reserve Invigilator: <span className='font-semibold text-slate-700'>{duty.backup}</span></p>
+                                        <p>Candidate Cohort: <span className='font-semibold text-slate-700'>{duty.classes}</span></p>
+                                    </div>
+                                </div>
+                            ))
+                        )}
                     </div>
                 </div>
             )}

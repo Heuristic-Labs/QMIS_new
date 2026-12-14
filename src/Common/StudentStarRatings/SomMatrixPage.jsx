@@ -95,10 +95,23 @@ const SomMatrixPage = () => {
         refreshMeta(next)
     }
 
-    const setRating = (studentId, subId, rating) => setRatings(upsertRating(context, studentId, subId, rating))
-    const persistMeta = (next) => {
+    const setRating = async (studentId, subId, rating) => {
+        try {
+            const rows = await upsertRating(context, studentId, subId, rating)
+            setRatings(rows)
+            setSaveError('')
+        } catch (error) {
+            setSaveError(error?.message || 'Rating could not be saved.')
+        }
+    }
+    const persistMeta = async (next) => {
         setMeta(next)
-        saveMatrixMeta(context, next)
+        try {
+            await saveMatrixMeta(context, next)
+            setSaveError('')
+        } catch (error) {
+            setSaveError(error?.message || 'Matrix details could not be saved.')
+        }
     }
 
     const printBody = () => {
