@@ -9,8 +9,11 @@ import {
     decideLessonPlanApi,
     listLessonPlansApi,
     mapLessonPlanFromApi,
+    patchLessonPlanApi,
     submitLessonPlanApi,
 } from '../../services/lessonPlansApi.js'
+import { LESSON_PLAN_ATTACHMENT_RESOURCE } from '../../services/academicAttachments.js'
+import { uploadFileWithProgress } from '../../services/filesApi.js'
 
 const MONTH_INDEX = {
     January: 1, February: 2, March: 3, April: 4, May: 5, June: 6,
@@ -230,6 +233,8 @@ export async function submitNewLessonPlan(payload) {
         attachment: payload.attachment || '',
         description: payload.description || payload.chapterName || '',
     }
+    const pendingFiles = Array.isArray(payload.pendingFiles) ? payload.pendingFiles.filter(Boolean) : []
+    if (pendingFiles.length) content.attachment = pendingFiles[0].name || content.attachment
     const created = await createLessonPlanApi({
         className: payload.className,
         section: payload.section || null,
@@ -238,6 +243,14 @@ export async function submitNewLessonPlan(payload) {
         title: payload.chapterName || payload.title || `${payload.subject} week ${payload.weekNo || ''}`.trim(),
         content,
     })
+    // Upload the chosen file against the new plan, then link it, before the plan enters approval.
+    if (pendingFiles.length) {
+        const asset = await uploadFileWithProgress(pendingFiles[0], {
+            resourceType: LESSON_PLAN_ATTACHMENT_RESOURCE,
+            resourceId: created.id,
+        })
+        await patchLessonPlanApi(created.id, { fileId: asset.id })
+    }
     const submitted = await submitLessonPlanApi(created.id)
     const mapped = mapLessonPlanFromApi(submitted)
     saveLessonPlans([mapped, ...getLessonPlans().filter((p) => p.id !== mapped.id)])

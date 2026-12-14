@@ -24,6 +24,18 @@ export const isAllClassesFee = (className) => {
     return value === 'all classes' || value === 'all' || value === '*'
 }
 
+/**
+ * Route transport fees are a tariff, not a bill: only students enrolled on the route are charged,
+ * by the Transport Manager enrollment bridge. They must not be expanded onto every student.
+ * Mirrors backend fee_structure_apply.is_route_billed_fee.
+ */
+const ROUTE_FEE_SOURCES = new Set(['transport-route-fee', 'transport-enrollment'])
+
+export const isRouteBilledFee = (structure) => (
+    Boolean(String(structure?.routeId || '').trim())
+    || ROUTE_FEE_SOURCES.has(String(structure?.source || '').trim())
+)
+
 /** Full class list for Define / filters — never shrink to only classes that already have a fee row. */
 export const buildCampusClassOptions = ({ students = [], feeStructures = [] } = {}) => {
     const fromStudents = students.map((row) => String(row.className || '').trim()).filter(Boolean)

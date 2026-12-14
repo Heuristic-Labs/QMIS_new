@@ -38,6 +38,7 @@ const LessonPlanEntryForm = ({ submitterName, submitterRole, successPath }) => {
         chapterName: '',
         attachmentName: '',
     })
+    const [attachmentFile, setAttachmentFile] = useState(null)
     const [rows, setRows] = useState([emptyPlanningRow()])
     const [summary, setSummary] = useState({
         specialAttention: '',
@@ -72,6 +73,7 @@ const LessonPlanEntryForm = ({ submitterName, submitterRole, successPath }) => {
                 toDate: toDisplayDate(header.toDate),
                 planningRows: rows,
                 attachment: header.attachmentName,
+                pendingFiles: attachmentFile ? [attachmentFile] : [],
                 submitterName,
                 submitterRole,
             })
@@ -109,7 +111,11 @@ const LessonPlanEntryForm = ({ submitterName, submitterRole, successPath }) => {
                     <label className='text-sm'>Attachment
                         <span className='mt-1 flex items-center gap-2 border border-dashed border-[#515DEF] rounded-md px-3 py-2 text-[#515DEF] cursor-pointer'>
                             <Upload size={16} />{header.attachmentName || 'Choose file'}
-                            <input type='file' className='hidden' onChange={(e) => setHeaderField('attachmentName', e.target.files?.[0]?.name || '')} />
+                            <input type='file' className='hidden' onChange={(e) => {
+                                const file = e.target.files?.[0] || null
+                                setAttachmentFile(file)
+                                setHeaderField('attachmentName', file?.name || '')
+                            }} />
                         </span>
                     </label>
                 </div>

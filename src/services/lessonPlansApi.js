@@ -90,7 +90,9 @@ export function mapLessonPlanFromApi(row) {
         trackStatus: content.markAsDone ? 'Completed' : 'On Track',
         markAsDone: Boolean(content.markAsDone),
         completionRemarks: content.completionRemarks || '',
-        attachment: row.fileId ? String(row.fileId) : content.attachment || '',
+        // Show the uploaded file's name; the linked file id is kept separately.
+        attachment: content.attachment || (row.fileId ? 'Attachment' : ''),
+        fileId: row.fileId ? String(row.fileId) : '',
         source: 'api',
     }
 }

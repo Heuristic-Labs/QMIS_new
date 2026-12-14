@@ -17,14 +17,14 @@ import { useActiveStudent } from '../../context/ActiveStudentContext'
 import { formatGradeSection, getStudentDisplayId } from '../../Pages/Student/studentPortalConfig'
 import { useStudentAttendanceSummary } from '../../Pages/Student/Class/useStudentAttendanceSummary'
 import { useMyFeesOutstanding } from '../../Pages/Student/PaymentDetails/useMyFeesOutstanding'
-import { getStudentResultSummary } from '../MarkEntryApproval/markEntryApprovalData'
+import { useStudentResultSummary } from '../../Pages/Student/Results/useStudentResultSummary'
 import { EnterpriseKpiCard, StatusBadge } from '../ui'
 import { getStudentGuardianDashboardData } from './studentGuardianDashboardData'
 
 const StudentGuardianDashboard = () => {
     const { activeStudent, isParentPortal, routePrefix } = useActiveStudent()
     const dashboard = getStudentGuardianDashboardData(routePrefix)
-    const resultSummary = getStudentResultSummary(activeStudent.id)
+    const resultSummary = useStudentResultSummary(activeStudent?.id)
     const attendance = useStudentAttendanceSummary(activeStudent?.id)
     const fees = useMyFeesOutstanding(
         activeStudent?.id,
@@ -96,11 +96,15 @@ const StudentGuardianDashboard = () => {
                 <EnterpriseKpiCard
                     title='Overall Academic Grade'
                     value={resultSummary.overallGrade || '—'}
-                    change={resultSummary.examAppeared ? 'From published results' : 'No published results'}
+                    change={resultSummary.loading
+                        ? 'Loading results…'
+                        : resultSummary.examAppeared ? 'From published results' : 'No published results'}
                     isPositive={true}
-                    context={resultSummary.examAppeared
-                        ? `Average: ${resultSummary.averagePercent}% across published subjects`
-                        : 'Grades appear after Director-approved results are published'}
+                    context={resultSummary.error
+                        ? resultSummary.error
+                        : resultSummary.examAppeared
+                            ? `Average: ${resultSummary.averagePercent}% across published subjects`
+                            : 'Grades appear after Director-approved results are published'}
                 />
                 <EnterpriseKpiCard
                     title='Due Assignments & Tasks'

@@ -123,3 +123,65 @@ def test_one_book_fee_per_term_when_all_classes_and_grade_both_exist():
     ]
     cleaned = dedupe_unpaid_installments(duped)
     assert len([row for row in cleaned if row.get("feeCategoryId") == "CAT-BOOKS"]) == 3
+
+
+def test_route_transport_fee_is_not_billed_to_every_student():
+    """A route fee is stored as an "All Classes" structure; only the transport
+    enrollment bridge may bill it, and only to students on that route."""
+    students = [
+        {"id": "S1", "className": "Grade 6", "academicYear": "2026-2027"},
+        {"id": "S2", "className": "Grade 7", "academicYear": "2026-2027"},
+    ]
+    route_fee = {
+        "id": "FS-TRANSPORT-ROUTE-R1",
+        "className": "All Classes",
+        "feeCategoryId": "CAT-TRANSPORT",
+        "feeHead": "Transport Fee",
+        "amount": 12000,
+        "frequency": "ONE_TIME",
+        "academicYear": "2026-2027",
+        "routeId": "R1",
+        "source": "transport-enrollment",
+    }
+    bridge_row = {
+        "id": "INS-BRIDGE-S1",
+        "studentId": "S1",
+        "feeStructureId": "FS-TRANSPORT-ROUTE-R1",
+        "feeCategoryId": "CAT-TRANSPORT",
+        "feeHead": "Transport Fee",
+        "academicYear": "2026-2027",
+        "scheduleIndex": 0,
+        "feeAmount": 12000,
+        "status": "PENDING",
+        "source": "transport-enrollment",
+    }
+    result = apply_fee_structures_to_students(
+        students=students,
+        fee_structures=[route_fee],
+        existing_installments=[bridge_row],
+    )
+    assert result["generatedCount"] == 0
+    assert result["structuresApplied"] == 0
+    # The enrolled student's bridge installment survives; nobody else is billed.
+    assert [row["id"] for row in result["installments"]] == ["INS-BRIDGE-S1"]
+
+
+def test_school_wide_non_route_fee_still_applies_to_every_class():
+    students = [
+        {"id": "S1", "className": "Grade 6", "academicYear": "2026-2027"},
+        {"id": "S2", "className": "Grade 7", "academicYear": "2026-2027"},
+    ]
+    result = apply_fee_structures_to_students(
+        students=students,
+        fee_structures=[{
+            "id": "FS-ANNUAL",
+            "className": "All Classes",
+            "feeCategoryId": "CAT-ANNUAL",
+            "feeHead": "Annual Fee",
+            "amount": 5000,
+            "frequency": "ONE_TIME",
+            "academicYear": "2026-2027",
+        }],
+        existing_installments=[],
+    )
+    assert result["studentsMatched"] == 2

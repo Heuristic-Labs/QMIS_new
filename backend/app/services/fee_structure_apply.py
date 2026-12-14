@@ -344,6 +344,21 @@ def dedupe_unpaid_installments(installments: list[dict]) -> list[dict]:
     return [*unpaid, *protected]
 
 
+ROUTE_FEE_SOURCES = {"transport-route-fee", "transport-enrollment"}
+
+
+def is_route_billed_fee(structure: dict) -> bool:
+    """Route transport fees are a tariff, not a bill.
+
+    Only students enrolled on the route are charged, by the Transport Manager
+    enrollment bridge. These structures are stored as "All Classes", so they
+    must never be expanded onto every student here.
+    """
+    if str(structure.get("routeId") or "").strip():
+        return True
+    return str(structure.get("source") or "").strip() in ROUTE_FEE_SOURCES
+
+
 def apply_fee_structures_to_students(
     *,
     students: list[dict],
@@ -365,6 +380,7 @@ def apply_fee_structures_to_students(
         and str(row.get("status") or "ACTIVE").upper() != "INACTIVE"
         and (row.get("className") or row.get("class") or row.get("classId"))
         and _structure_amount(row) > 0
+        and not is_route_billed_fee(row)
     ]
 
     generated: list[dict] = []
