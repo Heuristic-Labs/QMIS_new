@@ -66,7 +66,6 @@ import CoordinatorMarkEntryApproval from '../Pages/Coordinator/StudentEvaluation
 import CoordinatorMarkEntryReview from '../Pages/Coordinator/StudentEvaluation/MarkEntryApproval/CoordinatorMarkEntryReview'
 import ExaminationTimetableList from '../Pages/Principal/ExaminationTimetable/ExaminationTimetableList'
 import ExamHallDuty from '../Pages/Coordinator/ExamHallDuty/ExamHallDuty'
-import ExamHallDuty from '../Pages/Coordinator/ExamHallDuty/ExamHallDuty'
 import CreateExaminationTimetable from '../Pages/Principal/ExaminationTimetable/CreateExaminationTimetable'
 import EnterpriseRecognitionPage from '../Common/Recognition/EnterpriseRecognitionPage'
 import { TaskManagementRoutes } from '../Common/TaskManagement/TaskManagementRoutes'

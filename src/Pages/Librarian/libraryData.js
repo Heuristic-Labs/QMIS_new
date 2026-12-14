@@ -728,3 +728,6 @@ export const submitBookRequest = async ({ title, author, isbn, category, reason,
     if (!result.success) return result
     return { success: true, message: `Requisition for "${cleanTitle}" submitted to Library Desk.`, request: newReq }
 }
+
+/** Older name kept for BookRequests.jsx: the library catalogue. */
+export const getLibraryBooks = () => getCatalogBooks()

@@ -5,7 +5,7 @@ import {
     stationeryStoreManagerSidebarLinks, housekeepingManagerSidebarLinks, maintenanceManagerSidebarLinks,
     transportManagerSidebarLinks, jointDirectorSidebarLinks, jointDirectorAssistantSidebarLinks,
     jointDirectorAuditSidebarLinks, processAuditorSidebarLinks, qualityAuditorSidebarLinks, hrSidebarLinks,
-    accountHeadSidebarLinks, driverSidebarLinks, fileRoomSidebarLinks, cctvRoomSidebarLinks,
+    accountHeadSidebarLinks, driverSidebarLinks, fileRoomSidebarLinks, cctvSidebarLinks as cctvRoomSidebarLinks,
 } from './Components/sidebarLinks'
 import { getFilteredAdminSidebarLinks } from '../../Pages/SuperAdmin/UserCreation/adminUsersData'
 import { getFilteredCoordinatorSidebarLinks, getFilteredTeacherSidebarLinks } from '../RBAC/rolePermissionsData'

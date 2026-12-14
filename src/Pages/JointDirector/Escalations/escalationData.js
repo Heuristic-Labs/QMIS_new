@@ -1,3 +1,13 @@
+import { hydrateCampusKey, usesCampusApiForKey } from '../../../services/campusJsonStore'
+
+/** Campus collection read by the JD / JDA live dashboards (liveDashboardLoader). */
+export const ESCALATIONS_STORAGE_KEY = 'schoolerp-jd-escalations-v1'
+
+export function hydrateJdEscalationsFromApi() {
+    if (!usesCampusApiForKey(ESCALATIONS_STORAGE_KEY)) return Promise.resolve(false)
+    return hydrateCampusKey(ESCALATIONS_STORAGE_KEY)
+}
+
 export const DEPARTMENTS = [
     'Canteen',
     'Stationery Store',
