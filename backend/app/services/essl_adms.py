@@ -650,6 +650,149 @@ def import_csv_text(db: Session, campus_id: UUID, text: str, *, default_serial: 
     return totals
 
 
+# ---------------------------------------------------------------------------
+# On-site eTimeTrackLite sync agent (tools/essl-sync-agent)
+# ---------------------------------------------------------------------------
+
+AGENT_COLLECTION = "essl-agents"
+DIRECTORY_COLLECTION = "essl-directory"
+AGENT_SOURCE = "ESSL eTTL SYNC"
+AGENT_MAX_BATCH = 1000
+
+
+def agent_enabled() -> bool:
+    return bool(str(settings.essl_agent_token or "").strip())
+
+
+def _clean_agent_id(agent_id: str) -> str:
+    text = re.sub(r"[^A-Za-z0-9_.-]", "-", str(agent_id or "").strip())[:60]
+    return text or "agent"
+
+
+def _direction_status(direction: str) -> str:
+    text = str(direction or "").strip().lower()
+    if text in {"in", "i", "0", "checkin", "check-in"}:
+        return "0"
+    if text in {"out", "o", "1", "checkout", "check-out"}:
+        return "1"
+    return ""
+
+
+def record_agent_heartbeat(db: Session, campus_id: UUID, agent_id: str, info: dict | None = None, batch: dict | None = None) -> dict:
+    aid = _clean_agent_id(agent_id)
+    existing = _get_ops(db, campus_id, AGENT_COLLECTION, aid)
+    body = dict(existing.body) if existing and existing.body else {"id": aid, "totals": {"accepted": 0, "rawStored": 0, "duplicates": 0, "rejected": 0}}
+    now = utcnow().isoformat()
+    body["lastSeenAt"] = now
+    if info:
+        body["info"] = {k: str(v)[:200] for k, v in info.items() if k in {"version", "host", "python", "database", "since"}}
+    if batch is not None:
+        totals = dict(body.get("totals") or {})
+        for key in ("accepted", "rawStored", "duplicates", "rejected"):
+            totals[key] = int(totals.get(key) or 0) + int(batch.get(key) or 0)
+        body["totals"] = totals
+        body["lastBatchAt"] = now
+        body["lastBatch"] = {k: batch.get(k) for k in ("accepted", "rawStored", "duplicates", "rejected", "unmapped")}
+        if batch.get("latestPunchAt"):
+            prev = str(body.get("latestPunchAt") or "")
+            body["latestPunchAt"] = max(prev, str(batch["latestPunchAt"]))
+    _upsert_ops(db, campus_id, AGENT_COLLECTION, aid, body)
+    db.commit()
+    return body
+
+
+def ingest_agent_punches(db: Session, campus_id: UUID, punches: list[dict]) -> dict:
+    """Punches read from the eTimeTrackLite database by the on-site agent.
+
+    Each item: {serial, userId, logDate: 'YYYY-MM-DD HH:MM:SS' (campus local), direction?, verifyType?}.
+    Idempotent: the raw id is SN + PIN + timestamp, so a resent punch counts as a duplicate.
+    """
+    allowed = allowed_serials()
+    rejected: list[dict] = []
+    by_sn: dict[str, list[dict]] = {}
+    latest = ""
+    for idx, item in enumerate(punches):
+        if not isinstance(item, dict):
+            rejected.append({"index": idx, "reason": "not_an_object"})
+            continue
+        serial = str(item.get("serial") or "").strip().upper()
+        pin = str(item.get("userId") or "").strip()
+        stamp = str(item.get("logDate") or "").strip()
+        if not serial or not pin or not stamp:
+            rejected.append({"index": idx, "reason": "missing_field"})
+            continue
+        if serial in EXCLUDED_SERIALS or serial.startswith("C3-") or serial not in allowed:
+            rejected.append({"index": idx, "reason": "serial_not_allowed", "serial": serial})
+            continue
+        status = _direction_status(item.get("direction") or "")
+        verify = re.sub(r"[^0-9]", "", str(item.get("verifyType") or ""))[:3] or "1"
+        line = f"{pin}\t{stamp[:19]}\t{status}\t{verify}\t0\t0"
+        parsed = parse_attlog_line(line)
+        if not parsed:
+            rejected.append({"index": idx, "reason": "invalid_datetime", "preview": stamp[:30]})
+            continue
+        parsed["rawLine"] = line
+        by_sn.setdefault(serial, []).append(parsed)
+        punched = parsed["punchedAt"].isoformat(sep=" ")
+        latest = max(latest, punched)
+
+    totals = {"accepted": 0, "rawStored": 0, "duplicates": 0, "daysUpdated": 0, "unmapped": 0}
+    for serial, group in by_sn.items():
+        result = ingest_parsed_punches(db, campus_id=campus_id, serial=serial, punches=group, source=AGENT_SOURCE)
+        for key in totals:
+            totals[key] += int(result.get(key) or 0)
+    return {**totals, "rejected": len(rejected), "rejectedItems": rejected[:50], "latestPunchAt": latest}
+
+
+def save_agent_directory(db: Session, campus_id: UUID, agent_id: str, users: list[dict]) -> dict:
+    """eTimeTrackLite employee list (device User ID → name / department) to help build mappings.
+
+    Stored as reference only — it never sets ERP codes.
+    """
+    cleaned = []
+    seen = set()
+    for row in users:
+        if not isinstance(row, dict):
+            continue
+        uid = str(row.get("userId") or "").strip()[:40]
+        if not uid or uid in seen:
+            continue
+        seen.add(uid)
+        cleaned.append(
+            {
+                "deviceUserId": uid,
+                "name": str(row.get("name") or "").strip()[:120],
+                "department": str(row.get("department") or "").strip()[:120],
+                "designation": str(row.get("designation") or "").strip()[:120],
+                "cardNumber": str(row.get("cardNumber") or "").strip()[:40],
+            }
+        )
+    body = {"id": "DIRECTORY", "agentId": _clean_agent_id(agent_id), "users": cleaned, "updatedAt": utcnow().isoformat()}
+    _upsert_ops(db, campus_id, DIRECTORY_COLLECTION, "DIRECTORY", body)
+    db.commit()
+    return {"saved": len(cleaned)}
+
+
+def agent_summaries(db: Session, campus_id: UUID) -> list[dict]:
+    rows = db.scalars(
+        select(OpsRecord).where(OpsRecord.campus_id == campus_id, OpsRecord.collection == AGENT_COLLECTION)
+    ).all()
+    out = []
+    for rec in rows:
+        body = dict(rec.body or {})
+        out.append(
+            {
+                "agentId": body.get("id"),
+                "lastSeenAt": body.get("lastSeenAt"),
+                "lastBatchAt": body.get("lastBatchAt"),
+                "latestPunchAt": body.get("latestPunchAt"),
+                "totals": body.get("totals") or {},
+                "info": body.get("info") or {},
+            }
+        )
+    return out
+
+
 def mapping_report(db: Session) -> dict:
     campus_id = resolve_campus_id(db)
     mappings = load_mappings(db, campus_id)
@@ -696,15 +839,20 @@ def status_snapshot(db: Session) -> dict:
         ).all()
     )
     report = mapping_report(db)
+    agents = agent_summaries(db, campus_id)
+    agent_stored = sum(int((a.get("totals") or {}).get("rawStored") or 0) for a in agents)
     return {
         "enabled": adms_enabled(),
         "campusId": str(campus_id),
         "database": "sqlite" if settings.is_sqlite else "postgresql",
         "timezone": settings.campus_timezone,
-        "liveDeviceConnectivity": "pending",
-        # Stored rows may be from simulate_essl_device.py — not proof of a physical device.
+        "liveDeviceConnectivity": "agent" if agent_stored else "pending",
+        # Stored ADMS rows may be from simulate_essl_device.py — not proof of a physical device.
+        # Agent rows come from the school's eTimeTrackLite database, i.e. real device punches.
         "punchesStored": raw_count > 0,
-        "realDevicePunchConfirmed": False,
+        "realDevicePunchConfirmed": agent_stored > 0,
+        "agentEnabled": agent_enabled(),
+        "agents": agents,
         "devicesKnown": len(KNOWN_DEVICES),
         "allowedSerials": sorted(allowed_serials()),
         "excludedDevices": sorted(EXCLUDED_SERIALS),
@@ -718,5 +866,5 @@ def status_snapshot(db: Session) -> dict:
         "pushPaths": ["/iclock/cdata", "/iclock/getrequest"],
         "pilotSerial": next((d["serial"] for d in KNOWN_DEVICES if d.get("pilot")), None),
         "existingEsslServer": "192.168.1.235:99",
-        "note": "Do not re-point live machines until approved. Use simulate_essl_device.py for ERP-side tests.",
+        "note": "Live path: tools/essl-sync-agent reads eTimeTrackLite (devices stay pointed at it). Do not re-point machines.",
     }

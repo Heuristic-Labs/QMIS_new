@@ -3,6 +3,7 @@ from app.models.academics_record import AcademicsRecord
 from app.models.audit_review_decision import AuditReviewDecision
 from app.models.campus_audit_record import CampusAuditRecord
 from app.models.ops_record import OpsRecord
+from app.models.essl_device_request import EsslDeviceRequest
 from app.models.admission import (
     Admission,
     AdmissionEnquiry,
@@ -44,6 +45,7 @@ __all__ = [
     "ActivityPlayer",
     "CampusAuditRecord",
     "OpsRecord",
+    "EsslDeviceRequest",
     "FinancialYear",
     "Admission",
     "AdmissionReferral",

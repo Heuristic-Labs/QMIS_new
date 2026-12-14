@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hmac
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, File, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Header, UploadFile
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.deps import get_current_user, require_any
 from app.models import User
@@ -104,3 +106,72 @@ async def essl_ingest_attlog_manual(
     if not adms.adms_enabled():
         fail(503, "essl_disabled", "Enable ESSL_ADMS_ENABLED or RFID_IMPORT_ENABLED first.")
     return adms.ingest_attlog(db, sn=sn, body=str(payload))
+
+
+# ---------------------------------------------------------------------------
+# On-site eTimeTrackLite sync agent (tools/essl-sync-agent). No user JWT: the agent runs
+# unattended on a school PC and authenticates with ESSL_AGENT_TOKEN.
+# ---------------------------------------------------------------------------
+
+
+def require_agent_token(x_essl_agent_token: str = Header(default="")) -> None:
+    expected = str(settings.essl_agent_token or "").strip()
+    if not expected:
+        fail(503, "essl_agent_disabled", "Set ESSL_AGENT_TOKEN on the server to enable the sync agent.")
+    if not hmac.compare_digest(x_essl_agent_token.strip().encode(), expected.encode()):
+        fail(401, "invalid_agent_token", "Invalid or missing X-ESSL-Agent-Token header.")
+
+
+@router.post("/agent/heartbeat", dependencies=[Depends(require_agent_token)])
+def essl_agent_heartbeat(
+    body: dict[str, Any] = Body(default_factory=dict),
+    db: Session = Depends(get_db),
+) -> dict:
+    campus_id = adms.resolve_campus_id(db)
+    agent_id = str(body.get("agentId") or "agent")
+    adms.record_agent_heartbeat(db, campus_id, agent_id, info=body.get("info") or {})
+    return {
+        "ok": True,
+        "allowedSerials": sorted(adms.allowed_serials()),
+        "maxBatch": adms.AGENT_MAX_BATCH,
+    }
+
+
+@router.post("/agent/punches", dependencies=[Depends(require_agent_token)])
+def essl_agent_punches(
+    body: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+) -> dict:
+    punches = body.get("punches")
+    if not isinstance(punches, list):
+        fail(400, "validation_error", "punches must be a list.")
+    if len(punches) > adms.AGENT_MAX_BATCH:
+        fail(413, "batch_too_large", f"Send at most {adms.AGENT_MAX_BATCH} punches per request.")
+    campus_id = adms.resolve_campus_id(db)
+    result = adms.ingest_agent_punches(db, campus_id, punches)
+    adms.record_agent_heartbeat(db, campus_id, str(body.get("agentId") or "agent"), batch=result)
+    return result
+
+
+@router.post("/agent/users", dependencies=[Depends(require_agent_token)])
+def essl_agent_users(
+    body: dict[str, Any] = Body(...),
+    db: Session = Depends(get_db),
+) -> dict:
+    users = body.get("users")
+    if not isinstance(users, list):
+        fail(400, "validation_error", "users must be a list.")
+    campus_id = adms.resolve_campus_id(db)
+    return adms.save_agent_directory(db, campus_id, str(body.get("agentId") or "agent"), users)
+
+
+@router.get("/directory")
+def essl_directory(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_any("ops.read", "attendance.write", "hr.read")),
+) -> dict:
+    """eTimeTrackLite user list uploaded by the agent — reference for building mappings."""
+    _ = user
+    campus_id = adms.resolve_campus_id(db)
+    rec = adms._get_ops(db, campus_id, adms.DIRECTORY_COLLECTION, "DIRECTORY")
+    return dict(rec.body) if rec and rec.body else {"users": [], "updatedAt": None}

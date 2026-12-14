@@ -4,7 +4,7 @@ Python FastAPI boilerplate for the Queen Mira International School ERP.
 
 The React frontend lives at the **repo root**. This `backend/` folder is the API your partner will extend.
 
-**Database:** PostgreSQL (required for this project).
+**Database:** PostgreSQL for staging and production. For local development you can use SQLite instead (`DATABASE_URL=sqlite+pysqlite:///./qmis_erp_local.db`).
 
 ### Team docs (start here)
 
@@ -49,9 +49,9 @@ Double-click or run:
 setup-local.bat
 ```
 
-This creates `.venv`, installs dependencies, and copies `.env.example` → `.env`.
+This finds a local PostgreSQL install and creates the `qmis_erp` database if it doesn't exist. It assumes user `postgres`, password `root`, and port `5432`. It does **not** create a virtualenv or install packages, so do that first (see Manual start below).
 
-Edit `backend/.env` if your Postgres user/password/port are not `postgres` / `root` / `5432`.
+If your Postgres user, password, or port differ, edit `backend/.env`. Keep `ENVIRONMENT=development` for local work.
 
 ### 3. Run the API
 
@@ -94,6 +94,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
+alembic upgrade head
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
@@ -140,14 +141,16 @@ Keep business rules on the server (immutable ledger, campus_id, RBAC). Do not tr
 Default `.env` URL:
 
 ```env
-DATABASE_URL=postgresql+psycopg2://postgres:root@localhost:5432/qmis_erp
+DATABASE_URL=postgresql+psycopg://postgres:root@localhost:5432/qmis_erp
 ```
 
 Change `USER`, `PASSWORD`, `HOST`, `PORT`, or DB name to match your machine.
 
 Architecture rule: every business table must include `campus_id` from day one.
 
-`create_all` is used for bootstrap only. Before production, switch to Alembic migrations (`alembic` is already in `requirements.txt`).
+Schema changes go through Alembic (`alembic/versions/`). Run `alembic upgrade head` after pulling. Startup still calls `create_all` for a few soft-managed tables.
+
+Run the test suite with `pytest` from this folder.
 
 ---
 
