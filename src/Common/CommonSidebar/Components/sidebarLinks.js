@@ -3342,6 +3342,18 @@ export const proSidebarLinks = [
         icon: Receipt,
     },
     {
+        id: "pro-erp-handover",
+        title: "ERP Data Handover",
+        to: "/pro/erp-data-handover",
+        icon: ArrowRightLeft,
+    },
+    {
+        id: "pro-daily-work",
+        title: "Daily Work Update",
+        to: "/pro/daily-work-update",
+        icon: ClipboardList,
+    },
+    {
         id: 9,
         title: "Attendance & Leave Management",
         to: "/pro/attendance-and-leave",

@@ -873,8 +873,6 @@ export const singleTitleMapping = {
     "/principal/academic/teacher-allocation/edit": "Edit Teacher Allocation",
     "/principal/student-allocation-approval": "Section assignment",
     "/principal/student-allocation-approval/promote": "Promote students",
-    "/coordinator/student-placement": "Section Assignment",
-    "/coordinator/student-placement/promote": "Promote Students",
     "/coordinator/class/class-timetable": "Class Timetable",
     "/coordinator/class/create-class-timetable": "Create Class Timetable",
     "/principal/transport-approvals": "Transport Approvals",

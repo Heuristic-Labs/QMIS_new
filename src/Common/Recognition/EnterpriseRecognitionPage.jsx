@@ -34,6 +34,14 @@ import { getProfileLabel } from '../../Pages/Authentication/profileOptions'
 import BulkClassSectionSelector from './Components/BulkClassSectionSelector'
 import DepartmentEmployeeSelector from './Components/DepartmentEmployeeSelector'
 import { openPrintDocument } from '../printDocument'
+
+const escapeHtml = (value) =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
 import { awardsService } from '../../services/modules/awardsService'
 import {
     ACADEMIC_YEARS,
@@ -302,12 +310,15 @@ const EnterpriseRecognitionPage = ({ view = 'som', defaultDomain }) => {
                 reviewRemarks,
                 reviewerName: authName || 'Coordinator',
             })
-            // Update local record status
-            selectedSomForReview.status = 'Reviewed'
-            selectedSomForReview.reviewRemarks = reviewRemarks
+            // Update local record status immutably
+            const reviewedRecord = {
+                ...selectedSomForReview,
+                status: 'Reviewed',
+                reviewRemarks,
+            }
             const saved = domain === 'academic'
-                ? await saveAcademicSomRecord(selectedSomForReview)
-                : await saveNonAcademicSomRecord(selectedSomForReview)
+                ? await saveAcademicSomRecord(reviewedRecord)
+                : await saveNonAcademicSomRecord(reviewedRecord)
             if (!saved.success) {
                 toast.error(saved.message)
                 return

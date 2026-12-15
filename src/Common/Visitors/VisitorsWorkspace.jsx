@@ -83,8 +83,8 @@ export default function VisitorsWorkspace({ roleOverride = null }) {
     const initialFormState = {
         visitorName: '',
         phone: '',
-        personToMeet: staffDirectory[0]?.name || 'Dr. Ramanathan K',
-        department: staffDirectory[0]?.department || 'Academics & Teaching',
+        personToMeet: staffDirectory[0]?.name || '',
+        department: staffDirectory[0]?.department || '',
         purpose: '',
         visitorOrganization: '',
         idProofType: 'Aadhaar Card',

@@ -33,6 +33,11 @@ const Dashboard = () => {
     const attendanceRows = ['Present', 'Leave', 'Absent', 'On Duty', 'Late'].map((label) => ({ label, count: data.attendance[label] }))
     const funnelMax = Math.max(...data.funnel.map((item) => item.count), 1)
     const departmentRows = showDepartments ? data.departmentRows : data.departmentRows.slice(0, 6)
+    const totalWorkforce = Number(data.kpis?.[0]?.value) || 0
+    const pendingLeaveCount = data.actions?.find((item) => String(item.label).toLowerCase().includes('leave'))?.count || 0
+    const advancesCount = data.actions?.find((item) => String(item.label).toLowerCase().includes('salary advance'))?.count || 0
+    const openHrActions = data.actions?.filter((item) => item.count).length || 0
+    const joinersHint = data.kpis?.[0]?.hint || 'From HR employee store'
     const departmentColumns = [
         { key: 'department', label: 'Department', required: true },
         { key: 'employees', label: 'Employees' },
@@ -93,28 +98,28 @@ const Dashboard = () => {
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
                 <EnterpriseKpiCard
                     title='Total Workforce'
-                    value={data.kpis[0]?.value || '312'}
-                    change='+3.1%'
+                    value={totalWorkforce > 0 ? String(totalWorkforce) : '—'}
+                    change={totalWorkforce > 0 ? joinersHint : 'No employees yet'}
                     isPositive={true}
-                    context='Faculty, administrative & support staff'
+                    context='Faculty, administrative & support staff from HR store'
                 />
                 <EnterpriseKpiCard
                     title='Pending Leave Decisions'
-                    value={data.kpis[2]?.value || '9'}
-                    change='-2'
-                    isPositive={true}
-                    context='4 urgent approvals required today'
+                    value={pendingLeaveCount > 0 ? String(pendingLeaveCount) : '—'}
+                    change={pendingLeaveCount > 0 ? 'Awaiting approval' : 'Queue clear'}
+                    isPositive={pendingLeaveCount === 0}
+                    context='Live leave requests with Pending status'
                 />
                 <EnterpriseKpiCard
                     title='Compensation Claims'
-                    value='6'
-                    change='₹24.8k'
-                    isPositive={false}
-                    context='Submitted & awaiting HR endorsement'
+                    value={advancesCount > 0 ? String(advancesCount) : '—'}
+                    change={advancesCount > 0 ? 'Salary advances open' : 'No open advances'}
+                    isPositive={advancesCount === 0}
+                    context='Open salary-advance requests from HR payroll store'
                 />
                 <EnterpriseKpiCard
                     title='Open HR actions'
-                    value={String(data.actions?.filter((item) => item.count).length || 0)}
+                    value={openHrActions > 0 ? String(openHrActions) : '—'}
                     change='Action center'
                     isPositive={true}
                     context='From live HR store queues'

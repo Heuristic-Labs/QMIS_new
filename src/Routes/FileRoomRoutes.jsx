@@ -21,6 +21,7 @@ const FileRoomRoutes = () => {
             <Route path="/file-room/access-approvals" element={<FileRoomAccessApprovals />} />
             <Route path="/file-room/movement-logs" element={<FileRoomMovementLogs />} />
             <Route path="/file-room/retention-audit" element={<FileRoomRetentionAudit />} />
+            <Route path="/file-room/reports-analytics" element={<FileRoomReportsActivity />} />
             <Route path="/file-room/reports-activity" element={<FileRoomReportsActivity />} />
             <Route path="/file-room/activity-reports" element={<FileRoomReportsActivity />} />
             <Route path="/file-room/reports" element={<FileRoomReportsActivity />} />

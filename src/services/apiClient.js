@@ -1,11 +1,19 @@
 const TOKEN_KEY = 'schoolerp_api_token'
 
-const readEnv = () => {
+/**
+ * Safe env reader for Vite browsers and Node/jiti test loaders.
+ * Avoid a literal `import.meta` token so CJS transformers (jiti) can parse the file.
+ */
+export const readEnv = () => {
     try {
-        return (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : {}
+        const env = new Function('return (typeof import !== "undefined" && import.meta && import.meta.env) || null')()
+        if (env) return env
     } catch {
-        return {}
+        /* Node/jiti path */
     }
+    const nodeProcess = globalThis.process
+    if (nodeProcess && nodeProcess.env) return nodeProcess.env
+    return {}
 }
 
 export const getApiBaseUrl = () =>

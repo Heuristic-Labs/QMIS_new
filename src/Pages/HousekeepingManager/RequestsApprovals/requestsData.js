@@ -6,7 +6,7 @@ import {
     setCampusMemory,
     usesCampusApiForKey,
     getCampusLoadState,
-} from '../../../services/campusJsonStore'
+} from '../../../services/campusJsonStore.js'
 
 const DEFAULT_REQUESTS = [
     {

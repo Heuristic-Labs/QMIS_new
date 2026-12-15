@@ -1,27 +1,28 @@
 # Testing report
 
-## Latest run (15 December 2026, FE/BE deploy mirrors)
+## Latest run (15 December 2026, Phase 3 stability)
 
 | Check | Result |
 |---|---|
-| Backend mirror | `python -m pytest tests/test_essl_dashboard_summary.py -q` → **7 passed** |
-| Frontend mirror | `npm run build` → **pass** (after restoring mark-entry exports) |
-| Notes | Mirrors only; monorepo remains SoT; ADMS still off |
+| Branch | `phase3-stability-readiness` |
+| Pytest | `python -m pytest tests/ -q --tb=no` → **1123 passed, 0 failed, 39 skipped, 0 errors** (~9.5m) |
+| Playwright | `npx playwright test` → **50 passed, 0 failed** (~2.4m) |
+| Frontend build | `npm run build` → **pass** |
+| ESLint `src/**` | **514 errors, 35 warnings** (critical undef/dupe = 0); repo-wide lint still noisy from `tests/e2e/**` |
+| Notes | Prior 62 fails + 6 errors cleared. Staff Excel reconciliation skips without redacted workbook. ADMS false. See `QMIS_ERP_PHASE3_STABILITY_REPORT.md`. |
 
-## Prior run (15 December 2026, Biometric dashboard integration)
-
-| Check | Result |
-|---|---|
-| Command | `python -m pytest tests/test_essl_dashboard_summary.py tests/test_essl_adms.py tests/test_frontend_fixes_static.py::test_biometric_saves_never_write_an_empty_list_before_loading -q` from `backend` |
-| Result | **16 passed, 0 failed** |
-| Coverage | Dashboard summary audiences, unique-vs-raw counts, duplicate raw punches, mapping CSV import, ADMS ingest, biometric.js empty-seed guard |
-| Notes | Synthetic ADMS only — production `ESSL_ADMS_ENABLED` remains false by default |
-
-## Prior run (11 December 2026, Academic gap pass)
+## Prior run (15 December 2026, E2E Phase 2)
 
 | Check | Result |
 |---|---|
-| Command | `python -m pytest tests/test_academics_collections.py tests/test_academic_access_phase3a.py -q` from `backend` |
-| Result | **35 passed, 0 failed** |
-| Coverage | Academics collections + academic access phase 3a |
-| Notes | Lesson-plan auth names + SOM await are FE-only |
+| Playwright | **47 passed** |
+| Full pytest | **1057 passed, 62 failed, 38 skipped, 6 errors** |
+| Frontend build | pass |
+| Notes | Phase 2 workflows only; pytest debt deferred to Phase 3 |
+
+## Prior run (15 December 2026, live E2E browser/Playwright)
+
+| Check | Result |
+|---|---|
+| Command | `npm run test:e2e` |
+| Result | **23 passed, 0 failed** |

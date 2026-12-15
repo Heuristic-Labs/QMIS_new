@@ -5,7 +5,7 @@ import {
     saveCampusJson,
     setCampusMemory,
     usesCampusApiForKey,
-} from '../../../services/campusJsonStore'
+} from '../../../services/campusJsonStore.js'
 const DEFAULT_REQUESTS = [
     {
         requestId: 'REQ-IT-2026-001',

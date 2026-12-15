@@ -6,7 +6,21 @@
 
 import { apiClient } from '../api/apiClient.js';
 import { generateUniqueId, validateRequired, REFUND_STATUS } from '../models/index.js';
-import { createErrorResponse } from '../api/responseEnvelope.js';
+import { createErrorResponse, createSuccessResponse } from '../api/responseEnvelope.js';
+import { isApiFinanceEnabled, getAccessToken } from '../apiClient.js';
+import { pullFinanceState, putFinanceCollection } from '../financeApi.js';
+
+const canUseFinanceRefunds = () => isApiFinanceEnabled() && Boolean(getAccessToken());
+
+async function loadFinanceRefunds() {
+  const state = await pullFinanceState();
+  const rows = Array.isArray(state?.refunds) ? state.refunds : [];
+  return rows;
+}
+
+async function saveFinanceRefunds(rows) {
+  return putFinanceCollection('refunds', rows);
+}
 
 export const feeService = {
   // ==========================================================================
@@ -154,19 +168,64 @@ export const feeService = {
   // ==========================================================================
 
   async getRefundRequests(params = {}) {
+    if (canUseFinanceRefunds()) {
+      try {
+        const rows = await loadFinanceRefunds();
+        return createSuccessResponse(rows);
+      } catch (err) {
+        return createErrorResponse(err);
+      }
+    }
     return apiClient.get('/api/v1/fees/refunds', { params });
   },
 
   async requestRefund(refundData = {}) {
+    if (canUseFinanceRefunds()) {
+      try {
+        const validation = validateRequired(refundData, ['studentId', 'refundAmount']);
+        if (!validation.valid) return createErrorResponse(validation.errors);
+        const rows = await loadFinanceRefunds();
+        const row = {
+          ...refundData,
+          id: refundData.id || generateUniqueId('REF'),
+          status: refundData.status || REFUND_STATUS.REQUESTED || 'Requested',
+          requestedAt: new Date().toISOString(),
+          refundAmount: Number(refundData.refundAmount) || 0,
+        };
+        await saveFinanceRefunds([...rows, row]);
+        return createSuccessResponse(row);
+      } catch (err) {
+        return createErrorResponse(err);
+      }
+    }
     return apiClient.post('/api/v1/fees/refunds/request', refundData);
   },
 
   async approveRefund(refundId, approvalData = {}) {
+    if (canUseFinanceRefunds()) {
+      try {
+        const rows = await loadFinanceRefunds();
+        const idx = rows.findIndex((r) => String(r.id) === String(refundId));
+        if (idx < 0) return createErrorResponse('Refund request not found');
+        const nextStatus = approvalData.nextStatus || approvalData.status || REFUND_STATUS.APPROVED || 'Approved';
+        const updated = {
+          ...rows[idx],
+          ...approvalData,
+          status: nextStatus,
+          approvedAt: new Date().toISOString(),
+        };
+        const next = rows.map((r, i) => (i === idx ? updated : r));
+        await saveFinanceRefunds(next);
+        return createSuccessResponse(updated);
+      } catch (err) {
+        return createErrorResponse(err);
+      }
+    }
     return apiClient.post(`/api/v1/fees/refunds/${refundId}/approve`, approvalData);
   },
 
   async issueRefundVoucher(refundId, voucherData = {}) {
-    return apiClient.post(`/api/v1/fees/refunds/${refundId}/approve`, {
+    return this.approveRefund(refundId, {
       ...voucherData,
       nextStatus: REFUND_STATUS.DISBURSED,
       approverRole: 'Finance Disbursement Officer',

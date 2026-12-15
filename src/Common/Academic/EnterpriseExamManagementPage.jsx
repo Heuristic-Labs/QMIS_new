@@ -1,35 +1,28 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
     Calendar,
     CalendarDays,
-    Clock,
-    FileText,
     CheckCircle2,
-    AlertCircle,
     Download,
     Plus,
     Search,
-    Filter,
     Award,
     BookOpen,
     Users,
-    GraduationCap,
-    Layers,
     ChevronRight,
     Printer,
-    Sliders,
     Building2,
-    ShieldAlert
+    ShieldAlert,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { canUseExamsApi, listExamsApi, mapExamFromApi } from '../../services/examsApi'
+import {
+    getExamHallDuties,
+    hydrateExamHallDutiesFromApi,
+} from '../ExamHallDuty/examHallDutyData'
 
-/** Empty until examination terms are persisted — never invent campus exam cycles. */
-export const EXAMINATION_TERMS = []
-
-/** Empty until subject blueprints are configured for the campus. */
-export const SUBJECT_BLUEPRINTS = []
-
-// Official Grading Scale
+/** Reference grading bands only — not invented campus results. */
 export const GRADING_SCALE = [
     { grade: 'A1', range: '91% – 100%', gradePoint: '10.0', remark: 'Outstanding Academic Performance', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
     { grade: 'A2', range: '81% – 90%', gradePoint: '9.0', remark: 'Excellent Mastery of Competencies', badge: 'bg-blue-100 text-blue-800 border-blue-200' },
@@ -41,45 +34,120 @@ export const GRADING_SCALE = [
     { grade: 'E', range: 'Below 33%', gradePoint: '0.0', remark: 'Remedial / Essential Repeat Required', badge: 'bg-red-100 text-red-800 border-red-200' },
 ]
 
-/** Empty until hall duty roster is saved — no invented invigilators or rooms. */
+/** @deprecated Prefer live exams API — kept empty for older imports. */
+export const EXAMINATION_TERMS = []
+/** @deprecated Prefer campus subject masters — kept empty. */
+export const SUBJECT_BLUEPRINTS = []
+/** @deprecated Prefer exam-hall-duties collection — kept empty. */
 export const INVIGILATION_DUTIES = []
 
+const scheduleCreatePath = (role) => {
+    if (role === 'principal' || role === 'director' || role === 'admin' || role === 'superadmin') {
+        return '/principal/examination-timetable'
+    }
+    if (role === 'coordinator') return '/coordinator/student-evaluation/exam-schedule/create'
+    return '/teacher/student-evaluation/exam-schedule'
+}
+
+const hallDutyPath = (role) => {
+    if (role === 'coordinator') return '/coordinator/exam-hall-duty'
+    if (role === 'teacher') return '/teacher/exam-hall-duty'
+    return '/principal/examination-timetable'
+}
+
+const mapExamToCard = (exam) => {
+    const papers = Array.isArray(exam.timelines) ? exam.timelines.length : 0
+    return {
+        id: exam.id || exam.examId,
+        code: exam.examTypeName || exam.examType || exam.examId || 'EXAM',
+        title: exam.name || exam.examName || 'Examination',
+        term: exam.examType || '—',
+        academicYear: exam.academicYear || '—',
+        applicableClasses: [exam.className, exam.section].filter(Boolean).join(' ') || '—',
+        startDate: exam.startDate || '—',
+        endDate: exam.endDate || '—',
+        marksEntryDeadline: '—',
+        resultDate: '—',
+        status: exam.status || 'Scheduled',
+        totalPapers: papers,
+        marksEnteredPapers: 0,
+    }
+}
+
 const EnterpriseExamManagementPage = ({ roleOverride }) => {
+    const navigate = useNavigate()
     const { role: authRole } = useAuth() || {}
-    const activeRole = roleOverride || authRole || 'teacher'
+    const activeRole = String(roleOverride || authRole || 'teacher').toLowerCase()
     const isTeacher = activeRole === 'teacher'
     const canCreateExam = ['coordinator', 'principal', 'director', 'admin', 'superadmin'].includes(activeRole)
 
-    const [activeTab, setActiveTab] = useState('schedules') // 'schedules' | 'blueprints' | 'grading' | 'duties'
+    const [activeTab, setActiveTab] = useState('schedules')
     const [searchTerm, setSearchTerm] = useState('')
     const [statusFilter, setStatusFilter] = useState('ALL')
     const [classFilter, setClassFilter] = useState('ALL')
     const [actionNotice, setActionNotice] = useState('')
+    const [examRows, setExamRows] = useState([])
+    const [dutyRows, setDutyRows] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState('')
+
+    useEffect(() => {
+        let cancelled = false
+        const load = async () => {
+            setLoading(true)
+            setLoadError('')
+            try {
+                let exams = []
+                if (canUseExamsApi()) {
+                    const rows = await listExamsApi({})
+                    exams = (Array.isArray(rows) ? rows : []).map(mapExamFromApi).map(mapExamToCard)
+                }
+                await hydrateExamHallDutiesFromApi().catch(() => false)
+                const duties = getExamHallDuties()
+                if (!cancelled) {
+                    setExamRows(exams)
+                    setDutyRows(Array.isArray(duties) ? duties : [])
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setExamRows([])
+                    setDutyRows([])
+                    setLoadError(err?.message || 'Examination schedules could not be loaded.')
+                }
+            } finally {
+                if (!cancelled) setLoading(false)
+            }
+        }
+        load()
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     const filteredExams = useMemo(() => {
-        return EXAMINATION_TERMS.filter((e) => {
+        return examRows.filter((e) => {
             if (statusFilter !== 'ALL' && e.status !== statusFilter) return false
-            if (classFilter !== 'ALL' && !e.applicableClasses.includes(classFilter)) return false
+            if (classFilter !== 'ALL' && !String(e.applicableClasses).includes(classFilter)) return false
             if (searchTerm.trim()) {
                 const q = searchTerm.toLowerCase()
                 return (
-                    e.title.toLowerCase().includes(q) ||
-                    e.code.toLowerCase().includes(q) ||
-                    e.term.toLowerCase().includes(q)
+                    String(e.title).toLowerCase().includes(q)
+                    || String(e.code).toLowerCase().includes(q)
+                    || String(e.term).toLowerCase().includes(q)
                 )
             }
             return true
         })
-    }, [statusFilter, classFilter, searchTerm])
+    }, [examRows, statusFilter, classFilter, searchTerm])
 
-    const termCount = EXAMINATION_TERMS.length
-    const paperTotals = EXAMINATION_TERMS.reduce(
+    const termCount = examRows.length
+    const paperTotals = examRows.reduce(
         (acc, exam) => {
             acc.total += Number(exam.totalPapers) || 0
             acc.entered += Number(exam.marksEnteredPapers) || 0
             return acc
         },
-        { total: 0, entered: 0 }
+        { total: 0, entered: 0 },
     )
     const evalPct =
         paperTotals.total > 0 ? Math.round((paperTotals.entered / paperTotals.total) * 100) : null
@@ -89,53 +157,45 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
         setTimeout(() => setActionNotice(''), 4000)
     }
 
-    const handleDownloadSchedule = () => {
-        if (!termCount) {
-            flashNotice('No examination schedule is available to export yet.')
-            return
-        }
-        flashNotice('Schedule export is not connected to a live examination API yet.')
-    }
-
     return (
         <section className='space-y-6 pb-10 font-sans'>
-            {/* Top Workspace Header */}
             <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4'>
                 <div>
                     <div className='flex items-center gap-2.5'>
                         <h1 className='text-2xl font-bold tracking-tight text-slate-900'>
                             Examinations & Academic Assessment
                         </h1>
-                        <span className='px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold'>
-                            Academic Year 2025–2026
-                        </span>
-                        {isTeacher && (
+                        {isTeacher ? (
                             <span className='px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-xs font-semibold'>
                                 Teacher View
                             </span>
-                        )}
+                        ) : null}
                     </div>
                     <p className='mt-1 text-xs text-slate-500'>
-                        {isTeacher
-                            ? 'Official institutional examination schedules, subject blueprints, grading standards, and duty rosters (Scheduled by Examination Cell).'
-                            : 'Centralized institutional examination scheduling, subject blueprints, grading standards, and hall duty invigilation.'}
+                        Live examination records from the campus exams API, plus hall duties when assigned.
+                        Create and approve schedules on the examination timetable screens.
                     </p>
                 </div>
 
                 <div className='flex items-center gap-2.5 flex-wrap'>
                     <button
                         type='button'
-                        onClick={handleDownloadSchedule}
+                        onClick={() => {
+                            if (!termCount) {
+                                flashNotice('No examination schedule is available to export yet.')
+                                return
+                            }
+                            flashNotice('Use the examination timetable list to print or export a schedule.')
+                            navigate(scheduleCreatePath(activeRole).replace(/\/create$/, ''))
+                        }}
                         className='inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer'
                     >
-                        <Download size={14} /> Download Schedule (PDF)
+                        <Download size={14} /> Open timetable list
                     </button>
                     {canCreateExam ? (
                         <button
                             type='button'
-                            onClick={() =>
-                                flashNotice('Examination term scheduling is not wired to the server yet.')
-                            }
+                            onClick={() => navigate(scheduleCreatePath(activeRole))}
                             className='inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer'
                         >
                             <Plus size={14} /> Schedule Examination
@@ -149,54 +209,53 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                 </div>
             </div>
 
-            {/* Action Notice */}
-            {actionNotice && (
-                <div className='p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2 animate-in fade-in'>
+            {actionNotice ? (
+                <div className='p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2'>
                     <CheckCircle2 size={16} className='text-emerald-600 shrink-0' />
                     <span>{actionNotice}</span>
                 </div>
-            )}
+            ) : null}
+            {loadError ? <p role='alert' className='text-xs text-rose-600'>{loadError}</p> : null}
+            {loading ? <p className='text-xs text-slate-500'>Loading examination records…</p> : null}
 
-            {/* KPI Summary Cards — values derived from live arrays only */}
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-1.5'>
                     <div className='flex items-center justify-between text-slate-500'>
-                        <span className='text-xs font-semibold'>Scheduled Terms</span>
+                        <span className='text-xs font-semibold'>Scheduled exams</span>
                         <CalendarDays size={18} className='text-blue-600' />
                     </div>
                     <p className='text-2xl font-bold tracking-tight text-slate-900'>
                         {termCount > 0 ? termCount : '—'}
                     </p>
                     <p className='text-[11px] text-slate-500'>
-                        {termCount > 0 ? 'Terms on this workspace' : 'No examination terms yet'}
+                        {termCount > 0 ? 'From campus exams API' : 'No examinations yet'}
                     </p>
                 </div>
-
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-1.5'>
                     <div className='flex items-center justify-between text-slate-500'>
-                        <span className='text-xs font-semibold'>Total Assessment Papers</span>
+                        <span className='text-xs font-semibold'>Timeline papers</span>
                         <BookOpen size={18} className='text-indigo-600' />
                     </div>
                     <p className='text-2xl font-bold tracking-tight text-slate-900'>
                         {paperTotals.total > 0 ? paperTotals.total : '—'}
                     </p>
                     <p className={`text-[11px] font-semibold ${evalPct != null ? 'text-emerald-600' : 'text-slate-500'}`}>
-                        {evalPct != null ? `${evalPct}% evaluations entered` : 'No papers scheduled'}
+                        {evalPct != null ? `${evalPct}% marks entered (when linked)` : 'No papers scheduled'}
                     </p>
                 </div>
-
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-1.5'>
                     <div className='flex items-center justify-between text-slate-500'>
-                        <span className='text-xs font-semibold'>Enrolled Candidates</span>
+                        <span className='text-xs font-semibold'>Hall duties</span>
                         <Users size={18} className='text-purple-600' />
                     </div>
-                    <p className='text-2xl font-bold tracking-tight text-slate-900'>—</p>
-                    <p className='text-[11px] text-slate-500'>Candidate counts load from roster APIs</p>
+                    <p className='text-2xl font-bold tracking-tight text-slate-900'>
+                        {dutyRows.length > 0 ? dutyRows.length : '—'}
+                    </p>
+                    <p className='text-[11px] text-slate-500'>From exam-hall-duties collection</p>
                 </div>
-
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-1.5'>
                     <div className='flex items-center justify-between text-slate-500'>
-                        <span className='text-xs font-semibold'>Passing Threshold</span>
+                        <span className='text-xs font-semibold'>Passing threshold</span>
                         <Award size={18} className='text-amber-600' />
                     </div>
                     <p className='text-2xl font-bold tracking-tight text-slate-900'>33.0% Minimum</p>
@@ -204,262 +263,130 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                 </div>
             </div>
 
-            {/* Navigation Tabs Bar */}
             <div className='border-b border-slate-200 flex items-center space-x-2 sm:space-x-4 overflow-x-auto text-xs font-semibold'>
-                <button
-                    type='button'
-                    onClick={() => setActiveTab('schedules')}
-                    className={`py-3 px-3.5 border-b-2 transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
-                        activeTab === 'schedules'
-                            ? 'border-blue-600 text-blue-700 font-bold bg-blue-50/30'
-                            : 'border-transparent text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                    <Calendar size={15} /> Examination Schedules & Terms
-                </button>
-                <button
-                    type='button'
-                    onClick={() => setActiveTab('blueprints')}
-                    className={`py-3 px-3.5 border-b-2 transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
-                        activeTab === 'blueprints'
-                            ? 'border-blue-600 text-blue-700 font-bold bg-blue-50/30'
-                            : 'border-transparent text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                    <FileText size={15} /> Subject Blueprints & Weightage
-                </button>
-                <button
-                    type='button'
-                    onClick={() => setActiveTab('grading')}
-                    className={`py-3 px-3.5 border-b-2 transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
-                        activeTab === 'grading'
-                            ? 'border-blue-600 text-blue-700 font-bold bg-blue-50/30'
-                            : 'border-transparent text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                    <Award size={15} /> Grading Scale & Performance Bands
-                </button>
-                <button
-                    type='button'
-                    onClick={() => setActiveTab('duties')}
-                    className={`py-3 px-3.5 border-b-2 transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
-                        activeTab === 'duties'
-                            ? 'border-blue-600 text-blue-700 font-bold bg-blue-50/30'
-                            : 'border-transparent text-slate-600 hover:text-slate-900'
-                    }`}
-                >
-                    <Building2 size={15} /> Invigilation Duties & Halls
-                </button>
+                {[
+                    ['schedules', Calendar, 'Examination schedules'],
+                    ['grading', Award, 'Grading scale'],
+                    ['duties', Building2, 'Invigilation duties'],
+                ].map(([key, TabIcon, label]) => (
+                    <button
+                        key={key}
+                        type='button'
+                        onClick={() => setActiveTab(key)}
+                        className={`py-3 px-3.5 border-b-2 transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
+                            activeTab === key
+                                ? 'border-blue-600 text-blue-700 font-bold bg-blue-50/30'
+                                : 'border-transparent text-slate-600 hover:text-slate-900'
+                        }`}
+                    >
+                        <TabIcon size={15} /> {label}
+                    </button>
+                ))}
             </div>
 
-            {/* TAB 1: Examination Schedules */}
             {activeTab === 'schedules' && (
                 <div className='space-y-4'>
-                    {/* Filters Bar */}
                     <div className='rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3'>
                         <div className='relative flex-1 max-w-sm'>
                             <Search size={14} className='absolute left-3 top-1/2 -translate-y-1/2 text-slate-400' />
                             <input
                                 type='text'
-                                placeholder='Search examination term, code...'
+                                placeholder='Search examination…'
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 className='w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500'
                             />
                         </div>
-
                         <div className='flex items-center gap-2.5 flex-wrap'>
                             <select
                                 value={statusFilter}
                                 onChange={(e) => setStatusFilter(e.target.value)}
                                 className='px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 focus:outline-none'
                             >
-                                <option value='ALL'>All Statuses</option>
+                                <option value='ALL'>All statuses</option>
+                                <option value='draft'>draft</option>
+                                <option value='submitted'>submitted</option>
+                                <option value='published'>published</option>
                                 <option value='Scheduled'>Scheduled</option>
-                                <option value='In Progress'>In Progress</option>
-                                <option value='Evaluation Ongoing'>Evaluation Ongoing</option>
-                                <option value='Completed'>Completed</option>
-                                <option value='Results Published'>Results Published</option>
                             </select>
-
                             <select
                                 value={classFilter}
                                 onChange={(e) => setClassFilter(e.target.value)}
                                 className='px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 focus:outline-none'
                             >
-                                <option value='ALL'>All Classes</option>
+                                <option value='ALL'>All classes</option>
                                 <option value='10'>Class 10</option>
                                 <option value='12'>Class 12</option>
-                                <option value='6 to 12'>Secondary (6-12)</option>
-                                <option value='1 to 12'>Whole School (1-12)</option>
                             </select>
                         </div>
                     </div>
 
-                    {/* Examination Cards Grid */}
                     <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'>
                         {filteredExams.length === 0 ? (
                             <div className='md:col-span-2 lg:col-span-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center'>
-                                <p className='text-sm font-semibold text-slate-800'>No examination terms yet</p>
+                                <p className='text-sm font-semibold text-slate-800'>No examination records yet</p>
                                 <p className='mt-1 text-xs text-slate-500'>
-                                    Schedules stay empty until terms are created and persisted for this campus.
+                                    Create schedules on the examination timetable workspace — they appear here from the exams API.
                                 </p>
                             </div>
                         ) : null}
-                        {filteredExams.map((exam) => {
-                            const isPublished = exam.status === 'Results Published'
-                            const isInProgress = exam.status === 'In Progress'
-                            const isScheduled = exam.status === 'Scheduled'
-                            const isEvaluating = exam.status === 'Evaluation Ongoing'
-
-                            const badgeStyle = isPublished
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : isInProgress
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : isEvaluating
-                                ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                : 'bg-slate-100 text-slate-700 border-slate-200'
-
-                            return (
-                                <div
-                                    key={exam.id}
-                                    className='rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs flex flex-col justify-between hover:border-blue-300 transition-all space-y-4'
-                                >
-                                    <div className='space-y-2.5'>
-                                        <div className='flex items-center justify-between gap-2'>
-                                            <span className='font-mono text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md'>
-                                                {exam.code}
-                                            </span>
-                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeStyle}`}>
-                                                {exam.status}
-                                            </span>
-                                        </div>
-
-                                        <h3 className='font-bold text-slate-900 text-sm leading-snug'>
-                                            {exam.title}
-                                        </h3>
-                                        <p className='text-xs text-slate-500'>
-                                            Scope: <span className='font-semibold text-slate-700'>{exam.applicableClasses}</span>
-                                        </p>
-
-                                        <div className='space-y-1.5 pt-2 text-xs border-t border-slate-100'>
-                                            <div className='flex items-center justify-between text-slate-600'>
-                                                <span>Exam Window:</span>
-                                                <span className='font-semibold text-slate-800'>{exam.startDate} to {exam.endDate}</span>
-                                            </div>
-                                            <div className='flex items-center justify-between text-slate-600'>
-                                                <span>Marks Deadline:</span>
-                                                <span className='font-semibold text-slate-800'>{exam.marksEntryDeadline}</span>
-                                            </div>
-                                            <div className='flex items-center justify-between text-slate-600'>
-                                                <span>Result Date:</span>
-                                                <span className='font-semibold text-slate-800'>{exam.resultDate}</span>
-                                            </div>
-                                        </div>
+                        {filteredExams.map((exam) => (
+                            <div
+                                key={exam.id}
+                                className='rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs flex flex-col justify-between space-y-4'
+                            >
+                                <div className='space-y-2.5'>
+                                    <div className='flex items-center justify-between gap-2'>
+                                        <span className='font-mono text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md'>
+                                            {exam.code}
+                                        </span>
+                                        <span className='px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-100 text-slate-700 border-slate-200'>
+                                            {exam.status}
+                                        </span>
                                     </div>
-
-                                    <div className='pt-3 border-t border-slate-100 flex items-center justify-between'>
-                                        <div className='text-[11px] text-slate-500'>
-                                            Evaluated: <span className='font-bold text-slate-800'>{exam.marksEnteredPapers}/{exam.totalPapers}</span> papers
+                                    <h3 className='font-bold text-slate-900 text-sm leading-snug'>{exam.title}</h3>
+                                    <p className='text-xs text-slate-500'>
+                                        Scope: <span className='font-semibold text-slate-700'>{exam.applicableClasses}</span>
+                                    </p>
+                                    <div className='space-y-1.5 pt-2 text-xs border-t border-slate-100'>
+                                        <div className='flex items-center justify-between text-slate-600'>
+                                            <span>Exam window:</span>
+                                            <span className='font-semibold text-slate-800'>{exam.startDate} to {exam.endDate}</span>
                                         </div>
-                                        <button
-                                            type='button'
-                                            onClick={() =>
-                                                flashNotice(
-                                                    `Detailed schedule for “${exam.title}” is not linked to a live marks roster yet.`
-                                                )
-                                            }
-                                            className='text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer'
-                                        >
-                                            View Schedule <ChevronRight size={14} />
-                                        </button>
                                     </div>
                                 </div>
-                            )
-                        })}
+                                <div className='pt-3 border-t border-slate-100 flex items-center justify-between'>
+                                    <div className='text-[11px] text-slate-500'>
+                                        Timelines: <span className='font-bold text-slate-800'>{exam.totalPapers}</span>
+                                    </div>
+                                    <button
+                                        type='button'
+                                        onClick={() => navigate(scheduleCreatePath(activeRole).replace(/\/create$/, ''))}
+                                        className='text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer'
+                                    >
+                                        Open timetable <ChevronRight size={14} />
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 </div>
             )}
 
-            {/* TAB 2: Subject Blueprints & Weightage */}
-            {activeTab === 'blueprints' && (
-                <div className='rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4'>
-                    <div>
-                        <h3 className='text-sm font-bold text-slate-900'>Subject Assessment Blueprints & Weightage Matrix</h3>
-                        <p className='text-xs text-slate-500 mt-0.5'>
-                            Governed allocation between theory examinations, practical laboratories, and internal continuous assessments.
-                        </p>
-                    </div>
-
-                    <div className='overflow-x-auto'>
-                        <table className='w-full text-left text-xs'>
-                            <thead>
-                                <tr className='border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase'>
-                                    <th className='py-3 px-4'>Subject</th>
-                                    <th className='py-3 px-4 text-center'>Theory Marks</th>
-                                    <th className='py-3 px-4 text-center'>Internal Assessment</th>
-                                    <th className='py-3 px-4 text-center'>Practical Lab</th>
-                                    <th className='py-3 px-4 text-center'>Maximum Total</th>
-                                    <th className='py-3 px-4 text-center'>Passing Benchmark</th>
-                                    <th className='py-3 px-4'>Duration & Format</th>
-                                </tr>
-                            </thead>
-                            <tbody className='divide-y divide-slate-100 text-slate-700'>
-                                {SUBJECT_BLUEPRINTS.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className='py-8 px-4 text-center text-xs text-slate-500'>
-                                            No subject blueprints configured for this campus yet.
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    SUBJECT_BLUEPRINTS.map((bp) => (
-                                        <tr key={bp.subject} className='hover:bg-slate-50/60 transition-colors'>
-                                            <td className='py-3 px-4 font-bold text-slate-900'>{bp.subject}</td>
-                                            <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.theory}</td>
-                                            <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.internal}</td>
-                                            <td className='py-3 px-4 text-center font-semibold text-slate-800'>{bp.practical || '—'}</td>
-                                            <td className='py-3 px-4 text-center font-bold text-blue-700'>{bp.total}</td>
-                                            <td className='py-3 px-4 text-center'>
-                                                <span className='px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-100'>
-                                                    {bp.passMarks}% ({Math.ceil(bp.total * (bp.passMarks / 100))})
-                                                </span>
-                                            </td>
-                                            <td className='py-3 px-4'>
-                                                <span className='font-semibold text-slate-800'>{bp.duration}</span>
-                                                <p className='text-[11px] text-slate-500'>{bp.format}</p>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            )}
-
-            {/* TAB 3: Grading Scale & Performance Bands */}
             {activeTab === 'grading' && (
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4'>
                     <div>
-                        <h3 className='text-sm font-bold text-slate-900'>Institutional Grading Standards & Performance Descriptors</h3>
-                        <p className='text-xs text-slate-500 mt-0.5'>
-                            Standardized academic classification benchmarks mapped directly to grade points and transcript notations.
-                        </p>
+                        <h3 className='text-sm font-bold text-slate-900'>Institutional grading standards</h3>
+                        <p className='text-xs text-slate-500 mt-0.5'>Reference bands used across mark entry.</p>
                     </div>
-
                     <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-2'>
                         {GRADING_SCALE.map((item) => (
-                            <div
-                                key={item.grade}
-                                className='rounded-xl border border-slate-200/80 bg-white p-4 space-y-2 shadow-2xs hover:shadow-xs transition-shadow'
-                            >
+                            <div key={item.grade} className='rounded-xl border border-slate-200/80 bg-white p-4 space-y-2 shadow-2xs'>
                                 <div className='flex items-center justify-between'>
                                     <span className={`px-2.5 py-1 rounded-lg text-sm font-black border ${item.badge}`}>
                                         Grade {item.grade}
                                     </span>
-                                    <span className='font-mono text-xs font-bold text-slate-700'>
-                                        GP: {item.gradePoint}
-                                    </span>
+                                    <span className='font-mono text-xs font-bold text-slate-700'>GP: {item.gradePoint}</span>
                                 </div>
                                 <div className='text-xs font-bold text-slate-900'>{item.range}</div>
                                 <p className='text-[11px] text-slate-500 leading-snug'>{item.remark}</p>
@@ -469,52 +396,42 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
                 </div>
             )}
 
-            {/* TAB 4: Invigilation Duties & Halls */}
             {activeTab === 'duties' && (
                 <div className='rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4'>
                     <div className='flex flex-col sm:flex-row sm:items-center justify-between gap-3'>
                         <div>
-                            <h3 className='text-sm font-bold text-slate-900'>Invigilation Duty Roster & Examination Hall Seating</h3>
-                            <p className='text-xs text-slate-500 mt-0.5'>
-                                Assigned faculty supervision, hall capacities, and backup emergency contacts.
-                            </p>
+                            <h3 className='text-sm font-bold text-slate-900'>Invigilation duty roster</h3>
+                            <p className='text-xs text-slate-500 mt-0.5'>From the exam-hall-duties academics collection.</p>
                         </div>
                         <button
                             type='button'
-                            onClick={() =>
-                                flashNotice(
-                                    INVIGILATION_DUTIES.length
-                                        ? 'Duty roster print is not connected to a live export yet.'
-                                        : 'No invigilation roster is available to print yet.'
-                                )
-                            }
+                            onClick={() => navigate(hallDutyPath(activeRole))}
                             className='inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer'
                         >
-                            <Printer size={14} /> Print Duty Roster
+                            <Printer size={14} /> Manage hall duties
                         </button>
                     </div>
-
                     <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-                        {INVIGILATION_DUTIES.length === 0 ? (
+                        {dutyRows.length === 0 ? (
                             <div className='md:col-span-2 rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center'>
                                 <p className='text-sm font-semibold text-slate-800'>No hall duties assigned</p>
-                                <p className='mt-1 text-xs text-slate-500'>
-                                    Invigilation rooms and faculty names stay empty until a roster is saved.
-                                </p>
+                                <p className='mt-1 text-xs text-slate-500'>Assign duties on the Exam Hall Duty workspace.</p>
                             </div>
                         ) : (
-                            INVIGILATION_DUTIES.map((duty) => (
-                                <div key={duty.room} className='p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2'>
+                            dutyRows.map((duty) => (
+                                <div key={duty.id || duty.dutyId} className='p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2'>
                                     <div className='flex items-center justify-between'>
-                                        <h4 className='font-bold text-slate-900 text-xs'>{duty.room}</h4>
+                                        <h4 className='font-bold text-slate-900 text-xs'>
+                                            {[duty.buildingName, duty.hallNumber].filter(Boolean).join(' · ') || duty.examName || 'Hall duty'}
+                                        </h4>
                                         <span className='text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md'>
-                                            Capacity: {duty.capacity} Desk Units
+                                            {duty.examDate || '—'}
                                         </span>
                                     </div>
                                     <div className='text-xs space-y-1 text-slate-600'>
-                                        <p>Primary Invigilator: <span className='font-bold text-slate-800'>{duty.invigilator}</span></p>
-                                        <p>Reserve Invigilator: <span className='font-semibold text-slate-700'>{duty.backup}</span></p>
-                                        <p>Candidate Cohort: <span className='font-semibold text-slate-700'>{duty.classes}</span></p>
+                                        <p>Invigilator: <span className='font-bold text-slate-800'>{duty.teacherName || '—'}</span></p>
+                                        <p>Class: <span className='font-semibold text-slate-700'>{[duty.className, duty.section].filter(Boolean).join(' ') || '—'}</span></p>
+                                        <p>Session: <span className='font-semibold text-slate-700'>{duty.session || duty.examStartTime || '—'}</span></p>
                                     </div>
                                 </div>
                             ))
@@ -527,4 +444,3 @@ const EnterpriseExamManagementPage = ({ roleOverride }) => {
 }
 
 export default EnterpriseExamManagementPage
-

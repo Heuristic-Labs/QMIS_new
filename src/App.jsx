@@ -353,7 +353,8 @@ const AppContent = () => {
   }
 
   if (role === ROLES.CCTV) {
-    if (!pathname.startsWith("/cctv")) {
+    const isCctvPath = pathname === "/cctv" || pathname.startsWith("/cctv/");
+    if (!isCctvPath) {
       return <Navigate to={ROLE_HOME_PATHS[ROLES.CCTV]} replace />;
     }
     return <CctvLayout />;
@@ -362,7 +363,7 @@ const AppContent = () => {
   if (
     (pathname === "/pro" || pathname.startsWith("/pro/")) ||
     pathname.startsWith("/file-room") ||
-    pathname.startsWith("/cctv") ||
+    (pathname === "/cctv" || pathname.startsWith("/cctv/")) ||
     pathname.startsWith("/super-admin") ||
     pathname.startsWith("/librarian") ||
     pathname.startsWith("/front-office") ||

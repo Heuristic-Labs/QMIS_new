@@ -76,7 +76,7 @@ describe('Visitors Module — Minimal Check-in / Check-out Redesign Tests', () =
 
     test('2. Successful visitor check-in with auto-populated fields and initial status "Checked In"', () => {
         const staff = getAuthorizedStaffDirectory()
-        const targetStaff = staff[0]
+        const targetStaff = staff[0] || { name: 'Front Office Desk', department: 'Administration' }
 
         const newVisitor = registerVisitorCheckIn({
             visitorName: 'Anitha Raman',

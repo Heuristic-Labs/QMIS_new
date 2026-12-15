@@ -1,10 +1,10 @@
 import { useParams } from 'react-router-dom'
 import OperationsRequestDetail from '../../../Common/operations/OperationsRequestDetail'
-import { REQUESTS } from './requestsData'
+import { getRequestById } from './requestsData'
 
 const ViewRequest = () => {
     const { id } = useParams()
-    const request = REQUESTS.find((entry) => entry.requestId === id)
+    const request = getRequestById(id)
 
     return (
         <OperationsRequestDetail

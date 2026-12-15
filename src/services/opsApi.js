@@ -1,7 +1,7 @@
-import { apiRequest, getAccessToken, isApiAuthEnabled } from './apiClient.js'
+import { apiRequest, getAccessToken, isApiAuthEnabled, readEnv } from './apiClient.js'
 
 export const isApiOpsEnabled = () => {
-    const explicit = import.meta.env?.VITE_USE_API_OPS
+    const explicit = readEnv().VITE_USE_API_OPS
     if (explicit !== undefined && explicit !== '') return String(explicit) === 'true'
     return isApiAuthEnabled()
 }
@@ -29,6 +29,10 @@ export const listOpsCollectionApi = (collection) => apiRequest(`/ops/${enc(colle
 /** Save one record of an item-saved collection (e.g. som-matrix) without replacing the rest. */
 export const upsertOpsItemApi = (collection, itemId, body) =>
     apiRequest(`/ops/${enc(collection)}/items/${enc(itemId)}`, { method: 'PUT', body })
+
+/** Delete one record from an item-saved collection. */
+export const deleteOpsItemApi = (collection, itemId) =>
+    apiRequest(`/ops/${enc(collection)}/items/${enc(itemId)}`, { method: 'DELETE' })
 
 /** Any signed-in user raises one IT ticket; the server numbers it and records the requester. */
 export const raiseItTicketApi = (body) =>

@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "node --test \"src/**/__tests__/**/*.test.js\"",
     "test:ui": "node --test src/Common/ui/__tests__/*.test.js",
+    "test:e2e": "playwright test",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@babel/core": "^7.29.0",
     "@eslint/js": "^9.39.4",
+    "@playwright/test": "^1.66.0",
     "@rolldown/plugin-babel": "^0.2.1",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",

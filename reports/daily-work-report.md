@@ -8,6 +8,72 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 15 December 2026 — Phase 3 stability / production readiness
+
+- Branch: `phase3-stability-readiness` (no commit/push).
+- Pytest: **1123 passed, 0 failed, 39 skipped** (was 62 failed + 6 errors). Fixed IT AddRequest persist, jiti `readEnv`, ADMS/auto-sync `.env`, portal static expectations, EMP-QMIS fixture.
+- Playwright: **50/50** including Phase-3 ADMS/refund regression guards.
+- ESLint: critical `no-undef`/`no-dupe-keys` cleared in `src/`; controlled backlog (~514 unused-vars / set-state-in-effect).
+- Reports: `QMIS_ERP_PHASE3_STABILITY_REPORT.md` + updated E2E workflow report.
+- ADMS remains false; not production-deploy certified.
+
+---
+
+## 15 December 2026 — E2E Phase 2 remaining workflow coverage
+
+- Seeded academic masters on `qmis_erp_e2e.db` (classes/sections/subjects + teacher allocations).
+- Added Playwright Phase 2 specs: Academic (5), Finance (3), FO/ops (7), Student/Parent (4); helpers in `e2e/helpers/seed.js`.
+- Full Playwright: **47/47 passed** (Phase 1 baseline retained; 19 new workflow tests).
+- Full pytest: **1057 passed, 62 failed, 38 skipped, 6 errors** — same legacy static/roster failure class; assertions not weakened.
+- Frontend `npm run build` pass; `npm run lint` still 555 errors (pre-existing).
+- Documented findings (material gate-pass no `/decision`, Razorpay confirm needs capture, TT-04 slot conflicts) in `QMIS_ERP_END_TO_END_WORKFLOW_REPORT.md`.
+- ADMS remains off; no commit/push/deploy.
+
+---
+
+## 15 December 2026 — Live E2E workflow testing (browser + Playwright)
+
+- Started isolated stack: FastAPI + `qmis_erp_e2e.db` + Vite with API flags / mock off.
+- Added Playwright harness (`e2e/`, `npm run test:e2e`); fixed login selectors.
+- Result: **23/23 E2E passed** (15 role login/refresh loops; PRO/FileRoom/CCTV persistence; finance refunds bag; biometric summary; ADMS off).
+- Manual browser: admin live dashboard KPIs; admin blocked from `/pro`; PRO login shows ops correspondence count.
+- Documented honest gaps (timetable/marks/fee UI/gate-pass/visitor loops not run) in `QMIS_ERP_END_TO_END_WORKFLOW_REPORT.md`.
+- No commit/push; ADMS remains false.
+
+---
+
+## 15 December 2026 — Audit follow-up: ops rewire PRO/FileRoom/CCTV + finance refunds
+
+- Expanded ops collections (PRO correspondence/permits/…, File Room disposals/access/activities, CCTV issues/PA/GPS/bus).
+- Rewired `cctvService` / `fileRoomService` / `proService` to prefer `/ops/{collection}` when signed in (`opsCollectionCrud.js`); mock only offline.
+- Added finance `refunds` state collection; `feeService` refunds use it under finance API.
+- Tests: new collections **2 passed**; portals **42 passed**; PRO/FileRoom node **8 passed**.
+- Updated `QMIS_ERP_FULL_AUDIT_REPORT.md` §6–7. No commit/push.
+
+---
+
+## 15 December 2026 — Full FE↔BE audit + P0/P1 fixes
+
+- Produced `QMIS_ERP_FULL_AUDIT_REPORT.md` (inventory, coverage matrix, P0–P3, biometric status). Coverage score **18/28 modules (64%)** with a backend-backed primary path — not “90% complete.”
+- P0: fixed module `apiClient` always-mock (`|| true`).
+- P1: CCTV home path tests → `/cctv/dashboard`; emptied Process/Quality/JD Audit invented KPIs; Super Admin student/employee KPIs → `—`.
+- Confirmed PRO/FileRoom/CCTV/Fees module services call routers that do **not** exist on FastAPI; live SoT is thin `/ops/{collection}` or mock.
+- Biometric: eSSL suites green; `ESSL_ADMS_ENABLED` stays false; real device punch unverified.
+- No commit/push.
+
+---
+
+## 15 December 2026 — 90% bending sweep (academic + non-academic honesty)
+
+- Enterprise Exam Management hydrates from exams API + exam-hall-duties; create navigates to role timetable paths; no invented term/invigilation cards.
+- HR dashboard KPIs use live HR store (workforce, pending leave, salary advances, open actions) — removed ₹24.8k / fake leave counts.
+- Director command center fail-closed: enrollment/staff/fee/SLA/capex tiles empty-honest; biometric panel kept.
+- PRO sidebar: ERP Data Handover + Daily Work Update; File Room `reports-analytics` alias; CCTV path guard excludes `/cctv-room`.
+- Visitors check-in no longer defaults person-to-meet to a demo name; Maintenance + Housekeeping demo seeds emptied.
+- Still out of 90% go-live: production ADMS on, full student/fee KPI wiring for Director, ops dashboards that still show IntegrationNotice demo state.
+
+---
+
 ## 15 December 2026 — FE/BE deploy mirrors for DevOps
 
 - Created public repos `Heuristic-Labs/QMIS_frontend` and `Heuristic-Labs/QMIS_backend` as deploy mirrors; monorepo `QMIS_new` stays source of truth.

@@ -292,8 +292,13 @@ class ApiClient {
   }
 }
 
+// Mock stays ON only when explicitly requested, or when no API base is configured.
+// Previous `|| true` made useMock always true and blocked live HTTP for PRO/FileRoom/CCTV modules.
+const _env = typeof import.meta !== 'undefined' ? import.meta.env : undefined
+const _baseUrl = (_env?.VITE_API_BASE_URL || '').trim()
+const _useMockEnv = _env?.VITE_USE_MOCK
 export const apiClient = new ApiClient({
-  baseUrl: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '',
-  useMock: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_USE_MOCK !== 'false') || true,
+  baseUrl: _baseUrl,
+  useMock: _useMockEnv === 'true' || (!_baseUrl && _useMockEnv !== 'false'),
   defaultDelayMs: 0,
 });

@@ -30,7 +30,8 @@ export const resolveSidebarLinks = (pathname, authRole) => {
     if (pathname.startsWith('/quality-auditor')) return qualityAuditorSidebarLinks
     if (pathname.startsWith('/hr')) return hrSidebarLinks
     if (pathname.startsWith('/file-room')) return fileRoomSidebarLinks
-    if (pathname.startsWith('/cctv-room')) return cctvRoomSidebarLinks
+    // Prefer /cctv/* portal paths; do not treat /cctv-room as the live CCTV portal.
+    if (pathname === '/cctv' || pathname.startsWith('/cctv/')) return cctvRoomSidebarLinks
     if (pathname.startsWith('/account-head')) return filterAccountHeadSidebarForRole(accountHeadSidebarLinks, authRole)
     if (pathname.startsWith('/driver')) return driverSidebarLinks
     if (pathname.startsWith('/joint-director-audit')) return jointDirectorAuditSidebarLinks

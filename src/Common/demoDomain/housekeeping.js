@@ -8,70 +8,11 @@ export const RO_KEY = 'schoolerp-housekeeping-ro-testing-v1'
 /** LOST_SEED retired — HK Lost & Found uses live LostFoundRegister (`/ops/lost-found`). */
 export const LOST_KEY = 'schoolerp-housekeeping-lost-found-v1'
 
-export const DUTY_SEED = [
-    { id: 'DUTY-2026-0001', staff: 'Lakshmi P.', area: 'Academic Block A', dutyType: 'Daily Cleaning', assignedBy: 'Housekeeping Manager', date: '2026-09-23', startTime: '07:00', endTime: '11:00', priority: 'Normal', instructions: 'Classrooms and corridors', remarks: '', status: 'Assigned' },
-]
-
-export const SCHEDULE_SEED = [
-    { id: 'SCH-2026-0001', name: 'Daily Cleaning', frequency: 'DAILY', area: 'Academic Block', staff: 'Lakshmi P.', status: 'Active' },
-    { id: 'SCH-2026-0002', name: 'Deep Cleaning', frequency: 'WEEKLY', area: 'Auditorium', staff: 'Ravi S.', status: 'Active', weekday: 1 },
-    { id: 'SCH-2026-0003', name: 'Washroom sanitation', frequency: 'MONTHLY', area: 'All blocks', staff: 'Meena K.', status: 'Active', dayOfMonth: 1 },
-]
-
-export const SOM_SEED = [
-    { id: 'SOM-HK-2026-0001', employee: 'Lakshmi P.', month: '2026-08', criteria: 'Punctuality, quality, attendance', score: 4.6, remarks: 'Consistent floor finish', ratedBy: 'Housekeeping Supervisor' },
-]
-
-export const RO_SEED = [
-    {
-        id: 'RO-2026-0001',
-        date: '2026-09-20',
-        location: 'Academic Block A Central Cooler',
-        test: 'Complete Physico-Chemical & Microbiological Test',
-        tdsInflow: '640 ppm',
-        tdsOutflow: '82 ppm',
-        phLevel: '7.2',
-        turbidity: '0.3 NTU',
-        result: 'Potable / Clear (IS 10500 Compliant)',
-        status: 'Compliant',
-        certificateRef: 'LAB-CERT-NABL-2026-441.pdf',
-        filterDueDate: '2026-12-15',
-        remarks: 'Taste, clarity and mineral balance optimal. UV lamp checked.',
-        recordedBy: 'Muthukumar (Senior Sanitarian)'
-    },
-    {
-        id: 'RO-2026-0002',
-        date: '2026-09-22',
-        location: 'Cafeteria & Dining Hall RO Plant',
-        test: 'Weekly TDS and Membrane Integrity Inspection',
-        tdsInflow: '680 ppm',
-        tdsOutflow: '90 ppm',
-        phLevel: '7.1',
-        turbidity: '0.4 NTU',
-        result: 'Potable / Clear',
-        status: 'Compliant',
-        certificateRef: 'LAB-CERT-NABL-2026-448.pdf',
-        filterDueDate: '2026-11-30',
-        remarks: 'Carbon pre-filter replaced. Pressure levels normal.',
-        recordedBy: 'Arthi (Housekeeping Supervisor)'
-    },
-    {
-        id: 'RO-2026-0003',
-        date: '2026-09-25',
-        location: 'Science Block B 2nd Floor Dispenser',
-        test: 'Routine Spot Quality Check',
-        tdsInflow: '620 ppm',
-        tdsOutflow: '88 ppm',
-        phLevel: '7.3',
-        turbidity: '0.3 NTU',
-        result: 'Potable / Clear',
-        status: 'Compliant',
-        certificateRef: 'LAB-CERT-NABL-2026-455.pdf',
-        filterDueDate: '2027-01-10',
-        remarks: 'Sanitization of storage tanks completed.',
-        recordedBy: 'Muthukumar (Senior Sanitarian)'
-    }
-]
+/** Empty-by-default — never invent HK duty / schedule / SOM / RO sample rows. */
+export const DUTY_SEED = []
+export const SCHEDULE_SEED = []
+export const SOM_SEED = []
+export const RO_SEED = []
 
 export function getDuties() {
     return ensureSeed(DUTY_KEY, DUTY_SEED)
