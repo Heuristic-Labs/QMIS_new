@@ -8,6 +8,15 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 15 December 2026 — FE/BE deploy mirrors for DevOps
+
+- Created public repos `Heuristic-Labs/QMIS_frontend` and `Heuristic-Labs/QMIS_backend` as deploy mirrors; monorepo `QMIS_new` stays source of truth.
+- Sync scripts: `scripts/sync-deploy-mirrors.ps1` / `.sh`; docs in `docs/DEPLOY_MIRRORS.md`.
+- Restored mark-entry API exports so the frontend production build succeeds; FE mirror rebuilt and pushed.
+- Backend mirror pytest `test_essl_dashboard_summary` **7 passed**. No ADMS/env enablement.
+
+---
+
 ## 15 December 2026 — Biometric attendance dashboard integration
 
 - Added `GET /api/v1/essl/dashboard-summary` (unique people vs raw punches; agent heartbeat health; role audiences).

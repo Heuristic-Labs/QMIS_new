@@ -1,6 +1,14 @@
 # Testing report
 
-## Latest run (15 December 2026, Biometric dashboard integration)
+## Latest run (15 December 2026, FE/BE deploy mirrors)
+
+| Check | Result |
+|---|---|
+| Backend mirror | `python -m pytest tests/test_essl_dashboard_summary.py -q` → **7 passed** |
+| Frontend mirror | `npm run build` → **pass** (after restoring mark-entry exports) |
+| Notes | Mirrors only; monorepo remains SoT; ADMS still off |
+
+## Prior run (15 December 2026, Biometric dashboard integration)
 
 | Check | Result |
 |---|---|
