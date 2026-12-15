@@ -26,7 +26,8 @@ dist-ssr
 *.sw?
 
 # miscellaneous
-/scripts
+/scripts/**
+!/scripts/
 !/scripts/sync-deploy-mirrors.ps1
 !/scripts/sync-deploy-mirrors.sh
 scratch/
