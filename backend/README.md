@@ -1,8 +1,11 @@
 # QMIS ERP — Backend (FastAPI)
 
-Python FastAPI boilerplate for the Queen Mira International School ERP.
+Python FastAPI API for the Queen Mira International School ERP.
 
-The React frontend lives at the **repo root**. This `backend/` folder is the API your partner will extend.
+In the **monorepo**, this folder is `backend/` under [QMIS_new](https://github.com/Heuristic-Labs/QMIS_new).  
+The **deploy mirror** [Heuristic-Labs/QMIS_backend](https://github.com/Heuristic-Labs/QMIS_backend) uses these files as the **repo root** (no `cd backend` there). See [docs/DEPLOY_MIRRORS.md](../docs/DEPLOY_MIRRORS.md).
+
+The React frontend lives at the monorepo root (or [QMIS_frontend](https://github.com/Heuristic-Labs/QMIS_frontend)).
 
 **Database:** PostgreSQL for staging and production. For local development you can use SQLite instead (`DATABASE_URL=sqlite+pysqlite:///./qmis_erp_local.db`).
 

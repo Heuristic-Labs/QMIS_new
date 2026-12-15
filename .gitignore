@@ -27,6 +27,8 @@ dist-ssr
 
 # miscellaneous
 /scripts
+!/scripts/sync-deploy-mirrors.ps1
+!/scripts/sync-deploy-mirrors.sh
 scratch/
 output/
 .playwright-mcp/

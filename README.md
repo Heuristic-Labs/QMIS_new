@@ -7,6 +7,16 @@ The school ERP for **Queen Mira International School**. It has two parts:
 | Web app | repo root (`src/`) | React 19, Vite 8, Tailwind CSS 4, React Router 7 |
 | API | [`backend/`](backend/) | Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL or SQLite |
 
+**This monorepo (`QMIS_new`) is the source of truth** for day-to-day development.  
+DevOps deploy mirrors (no app-logic fork):
+
+| Deploy repo | URL |
+|---|---|
+| Frontend | [Heuristic-Labs/QMIS_frontend](https://github.com/Heuristic-Labs/QMIS_frontend) |
+| Backend | [Heuristic-Labs/QMIS_backend](https://github.com/Heuristic-Labs/QMIS_backend) |
+
+How to refresh mirrors after a release: [docs/DEPLOY_MIRRORS.md](docs/DEPLOY_MIRRORS.md).
+
 Each role signs in to its own portal: Super Admin, Admin, Principal, Director, Teacher, Coordinator, Student, Parent, Front Office (PRM), HR, Account Head, Librarian, Gate Keeper, Transport, Operations managers, Auditors, and others. The portals cover admissions, academics (lesson plans, marks, exams), attendance (including eSSL biometric push), fees and accounting, HR and payroll, gate passes, transport tracking, tasks, leave, escalations, and audits.
 
 ---
