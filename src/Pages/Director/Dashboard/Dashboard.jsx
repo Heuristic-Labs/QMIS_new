@@ -19,6 +19,7 @@ import {
     ArrowRight
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import BiometricDashboardPanel from '../../../Common/Attendance/BiometricDashboardPanel'
 
 const Dashboard = () => {
     const [filterState, setFilterState] = useState({
@@ -73,10 +74,10 @@ const Dashboard = () => {
                 />
                 <EnterpriseKpiCard
                     title='Average Daily Attendance'
-                    value='96.2%'
-                    change='+1.1%'
+                    value='—'
+                    change='See biometric panel'
                     isPositive={true}
-                    context='Biometric ESSL SilkBio verified'
+                    context='Final marks stay on attendance sync — not invented here'
                 />
                 <EnterpriseKpiCard
                     title='Annual Fee Realization'
@@ -86,6 +87,13 @@ const Dashboard = () => {
                     context='Term 1 & Term 2 target achieved'
                 />
             </div>
+
+            <BiometricDashboardPanel
+                audience='director'
+                title='Institutional biometric summary'
+                biometricPath='/director/attendance/biometric'
+                mappingPath='/director/biometric-mapping'
+            />
 
             {/* Second Row: 2/3 Dual-Spline Trend Chart + 1/3 Workload Breakdown Card */}
             <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>

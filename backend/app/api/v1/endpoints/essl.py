@@ -71,6 +71,41 @@ def essl_mapping_report(
     return adms.mapping_report(db)
 
 
+@router.get("/dashboard-summary")
+def essl_dashboard_summary(
+    audience: str = "admin",
+    db: Session = Depends(get_db),
+    user: User = Depends(require_any("ops.read", "attendance.write", "hr.read")),
+) -> dict:
+    """Biometric KPI snapshot for ERP dashboards. Does not finalize attendance marks."""
+    _ = user
+    return adms.dashboard_summary(db, audience=audience)
+
+
+@router.post("/mappings/import-csv")
+async def essl_import_mappings_csv(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_any("attendance.write", "hr.write", "ops.write")),
+    file: UploadFile = File(...),
+    validateErp: bool = True,
+) -> dict:
+    """CSV mapping import: biometric PIN → ERP employee/student code. Preserves raw punches."""
+    _ = user
+    raw = await file.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("latin-1", errors="replace")
+    if not text.strip():
+        fail(400, "validation_error", "CSV file is empty.")
+    campus_id = adms.resolve_campus_id(db)
+    result = adms.import_mappings_csv_text(
+        db, campus_id, text, require_existing_erp=validateErp
+    )
+    db.commit()
+    return result
+
+
 @router.post("/import-csv")
 async def essl_import_csv(
     db: Session = Depends(get_db),

@@ -13,6 +13,7 @@ import {
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../../context/AuthContext'
 import { EnterpriseKpiCard } from '../../../Common/ui'
+import BiometricDashboardPanel from '../../../Common/Attendance/BiometricDashboardPanel'
 import { useTeacherAssignments } from '../../../Common/Teacher/useTeacherAssignments'
 import {
     hydrateEnrolledStudentsFromApi,
@@ -158,6 +159,17 @@ const TeacherDashboard = () => {
         return students.filter((row) => assignments.matchesClassSection(row, primaryLabel))
     }, [students, primaryAssignment, primaryLabel, assignments])
 
+    const biometricStudentKeys = useMemo(() => {
+        const keys = []
+        students.forEach((row) => {
+            ;[row.admissionNumber, row.admissionNo, row.erpCode, row.id, row.name].forEach((value) => {
+                const text = String(value || '').trim()
+                if (text) keys.push(text)
+            })
+        })
+        return keys
+    }, [students])
+
     const filteredStudents = useMemo(() => {
         const query = searchQuery.toLowerCase().trim()
         if (!query) return rosterStudents
@@ -279,6 +291,13 @@ const TeacherDashboard = () => {
                     context='Draft / pending / submitted'
                 />
             </div>
+
+            <BiometricDashboardPanel
+                audience='teacher'
+                title='Class biometric punches'
+                biometricPath='/teacher/attendance/biometric'
+                allowedStudentKeys={biometricStudentKeys}
+            />
 
             <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
                 <div className='lg:col-span-2 space-y-6'>

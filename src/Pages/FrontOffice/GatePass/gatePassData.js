@@ -5,7 +5,6 @@
 
 import {
     createFrontOfficeItem,
-    decideFrontOfficeItem,
     deleteFrontOfficeItem,
     frontOfficeApiOn,
     hydrateFrontOfficeCollection,
@@ -324,28 +323,6 @@ export const updateStudentGatePass = async (id, payload, meta = {}) => {
         return { success: true, record: hydrateRecord(row) }
     } catch (err) {
         return { success: false, message: err?.message || 'Could not update student gate pass.' }
-    }
-}
-
-/** Principal approval: records Approved / Rejected through the server decision endpoint. */
-export const decideStudentGatePassStatus = async (id, status, { remark = '' } = {}) => {
-    if (!STATUS_OPTIONS.includes(status) || status === 'Pending') {
-        return { success: false, message: 'Choose Approved or Rejected.' }
-    }
-    if (!frontOfficeApiOn()) {
-        return { success: false, message: 'Front Office API is off. Sign in to decide student gate passes.' }
-    }
-    const existing = getStudentGatePassById(id)
-    if (!existing) return { success: false, message: 'Gate pass not found.' }
-    if (existing.status && existing.status !== 'Pending') {
-        return { success: false, message: `Gate pass is already ${existing.status}.` }
-    }
-    try {
-        const row = await decideFrontOfficeItem(COLLECTION, existing.id, { decision: status, remark })
-        emitUpdated()
-        return { success: true, record: hydrateRecord(row) }
-    } catch (err) {
-        return { success: false, message: err?.message || 'Could not record the decision.' }
     }
 }
 

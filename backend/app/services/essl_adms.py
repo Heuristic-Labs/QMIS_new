@@ -868,3 +868,263 @@ def status_snapshot(db: Session) -> dict:
         "existingEsslServer": "192.168.1.235:99",
         "note": "Live path: tools/essl-sync-agent reads eTimeTrackLite (devices stay pointed at it). Do not re-point machines.",
     }
+
+
+def _campus_today_iso() -> str:
+    """Campus-local calendar day as YYYY-MM-DD (same clock attendance_sync uses)."""
+    from app.services.substitute_duties import local_now
+
+    return local_now().date().isoformat()
+
+
+def _is_staff_kind(kind: str) -> bool:
+    code = str(kind or "").strip().lower()
+    return code in {"staff", "employee", "teacher", "hr", "faculty"} or "staff" in code
+
+
+def _is_student_kind(kind: str) -> bool:
+    code = str(kind or "").strip().lower()
+    return code in {"student", "pupil"} or "student" in code
+
+
+def _person_key(body: dict) -> str:
+    erp = str(body.get("erpCode") or body.get("employeeId") or body.get("admissionNumber") or "").strip()
+    if erp:
+        return f"erp:{erp}"
+    pin = str(body.get("deviceUserId") or body.get("biometricPin") or "").strip()
+    if pin:
+        return f"pin:{pin}"
+    return f"id:{body.get('id') or body.get('public_id') or ''}"
+
+
+def _agent_recently_active(agents: list[dict], *, max_age_minutes: int = 30) -> list[dict]:
+    """Agents with a recent heartbeat/batch — not merely historical punch totals."""
+    from app.services.substitute_duties import local_now
+
+    now = local_now()
+    active = []
+    for agent in agents:
+        stamp = str(agent.get("lastSeenAt") or agent.get("lastBatchAt") or "").strip()
+        if not stamp:
+            continue
+        try:
+            seen = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if seen.tzinfo is None:
+                seen = seen.replace(tzinfo=now.tzinfo)
+            age = (now - seen.astimezone(now.tzinfo)).total_seconds()
+            if age <= max_age_minutes * 60:
+                active.append({**agent, "ageMinutes": round(age / 60, 1)})
+        except ValueError:
+            continue
+    return active
+
+
+def dashboard_summary(db: Session, *, audience: str = "admin") -> dict:
+    """Role-oriented biometric dashboard snapshot.
+
+    Distinguishes raw punch events from unique people and never marks a device
+    online solely because historical punches exist.
+    Does not convert punches into Present marks (attendance_sync stays separate).
+    """
+    campus_id = resolve_campus_id(db)
+    today = _campus_today_iso()
+    report = mapping_report(db)
+    agents = agent_summaries(db, campus_id)
+    recently_active_agents = _agent_recently_active(agents)
+    status = status_snapshot(db)
+
+    raw_today = 0
+    latest_ingest = ""
+    for rec in db.scalars(
+        select(OpsRecord).where(OpsRecord.campus_id == campus_id, OpsRecord.collection == RAW_COLLECTION)
+    ).all():
+        body = dict(rec.body or {})
+        if str(body.get("date") or "")[:10] == today:
+            raw_today += 1
+        for key in ("ingestedAt", "punchedAt"):
+            stamp = str(body.get(key) or "").strip()
+            if stamp and stamp > latest_ingest:
+                latest_ingest = stamp
+
+    day_rows = []
+    for rec in db.scalars(
+        select(OpsRecord).where(OpsRecord.campus_id == campus_id, OpsRecord.collection == PUNCH_COLLECTION)
+    ).all():
+        body = dict(rec.body or {})
+        body["_id"] = rec.public_id
+        if str(body.get("date") or "")[:10] == today:
+            day_rows.append(body)
+
+    staff_rows = [r for r in day_rows if _is_staff_kind(r.get("role") or r.get("kind") or "")]
+    student_rows = [r for r in day_rows if _is_student_kind(r.get("role") or r.get("kind") or "")]
+    other_rows = [r for r in day_rows if r not in staff_rows and r not in student_rows]
+
+    def _unique(rows: list[dict]) -> int:
+        return len({_person_key(r) for r in rows if _person_key(r) not in {"erp:", "pin:", "id:"}})
+
+    def _checked_in(rows: list[dict]) -> int:
+        count = 0
+        for row in rows:
+            status_text = str(row.get("finalStatus") or row.get("dayStatus") or row.get("biometricStatus") or "").lower()
+            has_punch = bool(
+                row.get("morningCheckIn")
+                or row.get("afternoonCheckIn")
+                or row.get("punchTime")
+                or row.get("morningCheckOut")
+                or row.get("afternoonCheckOut")
+            )
+            if status_text in {"pending mapping", "absent"} and not has_punch:
+                continue
+            if has_punch or status_text in {"present", "half day", "checked in", "checked out", "late", "od"}:
+                count += 1
+        return count
+
+    unmapped_today = [
+        r
+        for r in day_rows
+        if not r.get("mapped")
+        or str(r.get("mappingStatus") or "").lower() == "pending"
+        or str(r.get("finalStatus") or "").lower() == "pending mapping"
+    ]
+
+    error_count = len(
+        db.scalars(
+            select(OpsRecord).where(OpsRecord.campus_id == campus_id, OpsRecord.collection == ERROR_COLLECTION)
+        ).all()
+    )
+
+    connectivity = "pending"
+    if recently_active_agents:
+        connectivity = "agent_recent"
+    elif status.get("realDevicePunchConfirmed"):
+        connectivity = "agent_historical"
+    elif status.get("punchesStored"):
+        connectivity = "stored_only"
+
+    base = {
+        "asOf": utcnow().isoformat(),
+        "campusId": str(campus_id),
+        "timezone": settings.campus_timezone,
+        "today": today,
+        "admsEnabled": adms_enabled(),
+        "agentEnabled": agent_enabled(),
+        "liveDeviceConnectivity": connectivity,
+        "realDevicePunchConfirmed": bool(status.get("realDevicePunchConfirmed")),
+        "disclaimer": (
+            "Counts come from stored biometric collections. "
+            "Historical punches do not prove a device is online. "
+            "ADMS stays off in production until explicitly approved."
+        ),
+        "todayRawPunches": raw_today,
+        "todayUniquePeople": _unique(day_rows),
+        "todayStaffPeople": _unique(staff_rows),
+        "todayStudentPeople": _unique(student_rows),
+        "todayOtherPeople": _unique(other_rows),
+        "todayStaffCheckedIn": _checked_in(staff_rows),
+        "todayStudentCheckedIn": _checked_in(student_rows),
+        "todayUnmappedPeople": _unique(unmapped_today),
+        "todayUnmappedDayRows": len(unmapped_today),
+        "mappingsTotal": report["mappingsTotal"],
+        "mappingsWithErpCode": report["mappingsWithErpCode"],
+        "mappingsMissingErpCode": report["mappingsMissingErpCode"],
+        "pendingPunchCount": report["pendingPunchCount"],
+        "latestIngestAt": latest_ingest or None,
+        "ingestErrorCount": error_count,
+        "devicesKnown": len(KNOWN_DEVICES),
+        "recentlyActiveAgents": len(recently_active_agents),
+        "agents": agents,
+        "note": status.get("note"),
+    }
+
+    audience_code = str(audience or "admin").strip().lower()
+    if audience_code in {"hr", "humanresources"}:
+        return {
+            **base,
+            "audience": "hr",
+            "focus": {
+                "staffPeopleToday": base["todayStaffPeople"],
+                "staffCheckedInToday": base["todayStaffCheckedIn"],
+                "unmappedStaffOrPins": base["todayUnmappedPeople"],
+                "lastSuccessfulIngestAt": base["latestIngestAt"],
+            },
+        }
+    if audience_code in {"director", "managingdirector", "md"}:
+        return {
+            **base,
+            "audience": "director",
+            "focus": {
+                "uniquePeopleToday": base["todayUniquePeople"],
+                "staffPeopleToday": base["todayStaffPeople"],
+                "studentPeopleToday": base["todayStudentPeople"],
+                "syncHealth": connectivity,
+                "recentlyActiveAgents": base["recentlyActiveAgents"],
+            },
+        }
+    if audience_code in {"teacher", "coordinator"}:
+        # School-wide staff/device health is withheld; callers should further scope students in the UI.
+        return {
+            "asOf": base["asOf"],
+            "campusId": base["campusId"],
+            "timezone": base["timezone"],
+            "today": today,
+            "audience": "teacher",
+            "admsEnabled": base["admsEnabled"],
+            "disclaimer": (
+                "Teacher view must filter biometric day rows to assigned classes only. "
+                "School-wide staff and device totals are not included here."
+            ),
+            "todayStudentPeople": base["todayStudentPeople"],
+            "todayStudentCheckedIn": base["todayStudentCheckedIn"],
+            "todayUnmappedDayRows": base["todayUnmappedDayRows"],
+            "pendingPunchCount": base["pendingPunchCount"],
+            "latestIngestAt": base["latestIngestAt"],
+        }
+    return {**base, "audience": "admin"}
+
+
+def import_mappings_csv_text(
+    db: Session,
+    campus_id: UUID,
+    text: str,
+    *,
+    require_existing_erp: bool = True,
+) -> dict:
+    """Import PIN → ERP mappings from CSV. Raw punches are never deleted."""
+    reader = csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        return {"saved": 0, "rejected": [{"reason": "empty_csv"}], "mappings": []}
+    field_map = {str(name or "").strip().lower(): name for name in reader.fieldnames}
+
+    def col(*aliases: str) -> str | None:
+        for alias in aliases:
+            if alias.lower() in field_map:
+                return field_map[alias.lower()]
+        return None
+
+    pin_col = col("deviceUserId", "biometricPin", "pin", "userid", "user id", "device user id")
+    erp_col = col("erpCode", "employeeId", "admissionNumber", "employee code", "admission no", "erp")
+    name_col = col("name", "employee name", "student name")
+    kind_col = col("kind", "role", "type")
+    sn_col = col("deviceSerial", "serial", "sn", "device sn")
+    dept_col = col("department", "class", "className")
+    if not pin_col:
+        return {"saved": 0, "rejected": [{"reason": "missing_pin_column"}], "mappings": []}
+
+    rows = []
+    for raw in reader:
+        pin = str(raw.get(pin_col) or "").strip()
+        if not pin:
+            continue
+        rows.append(
+            {
+                "deviceUserId": pin,
+                "erpCode": str(raw.get(erp_col) or "").strip() if erp_col else "",
+                "name": str(raw.get(name_col) or "").strip() if name_col else "",
+                "kind": str(raw.get(kind_col) or "Staff").strip() if kind_col else "Staff",
+                "deviceSerial": str(raw.get(sn_col) or "").strip().upper() if sn_col else "",
+                "department": str(raw.get(dept_col) or "").strip() if dept_col else "",
+            }
+        )
+    result = save_mappings(db, campus_id, rows, require_existing_erp=require_existing_erp)
+    result["importedRows"] = len(rows)
+    return result

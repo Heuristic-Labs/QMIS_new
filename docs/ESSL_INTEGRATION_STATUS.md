@@ -1,7 +1,7 @@
 # eSSL Biometric Integration — Status Report
 
-**Date:** 2026-12-09  
-**Scope:** ERP-side ADMS receiver only. Live device connectivity = **pending**.
+**Date:** 2026-12-15  
+**Scope:** ERP-side ADMS receiver + dashboard summaries. Live device connectivity = **pending** until agent/ADMS is approved.
 
 ## 1. Existing functionality discovered
 
@@ -10,8 +10,10 @@
 | Framework | FastAPI (`backend/app/main.py`) |
 | ADMS routes | `GET/POST /iclock/cdata`, `GET /iclock/getrequest` |
 | Ingest service | `backend/app/services/essl_adms.py` |
-| Admin APIs | `/api/v1/essl/status`, `/devices`, `/mappings`, `/mappings/report`, `/import-csv` |
-| Attendance conversion | `attendance_sync.py` → student_attendance / HR attendance (manual trigger or auto-sync) |
+| Admin APIs | `/api/v1/essl/status`, `/devices`, `/mappings`, `/mappings/report`, `/mappings/import-csv`, `/dashboard-summary`, `/import-csv` |
+| Dashboard panel | `BiometricDashboardPanel` on Admin / HR / Director / Teacher dashboards |
+| Mapping UI | `/admin/biometric-mapping`, `/hr/biometric-mapping`, `/director/biometric-mapping` |
+| Attendance conversion | `attendance_sync.py` → student_attendance / HR attendance (manual trigger or auto-sync) — **unchanged policy** |
 | Punch storage | Ops collections `biometric-raw`, `biometric-attendance` (no new Alembic migration) |
 | Local runtime | `ENVIRONMENT=development`, SQLite `./qmis_erp_local.db`, `ESSL_ADMS_ENABLED=true` |
 | Known devices | 13 BJ2C serials (Staff pilot `BJ2C225060891`); C3-200B excluded |
@@ -36,6 +38,22 @@
 - `POST /iclock/cdata?SN=…&table=ATTLOG` → `OK: N`
 - `GET /iclock/getrequest?SN=…` → `OK`
 - `GET /api/v1/essl/status`
+- `GET /api/v1/essl/dashboard-summary?audience=admin|hr|director|teacher`
+- `POST /api/v1/essl/mappings/import-csv`
+
+### ADMS environment (keep production off until approved)
+
+```
+RFID_IMPORT_ENABLED=false
+ESSL_ADMS_ENABLED=false
+ESSL_COMM_KEY=
+ESSL_ALLOWED_SERIALS=
+ESSL_FN_CUTOFF=12:00
+ESSL_AGENT_TOKEN=   # preferred live path with tools/essl-sync-agent
+ATTENDANCE_AUTO_SYNC_ENABLED=false
+```
+
+Never mark a device online solely because historical punches exist. Dashboard connectivity uses agent heartbeats (`agent_recent`) vs stored-only.
 
 ## 5. Tests
 

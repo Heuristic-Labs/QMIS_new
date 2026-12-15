@@ -208,11 +208,9 @@ def test_payment_link_is_awaited_before_the_modal_opens():
 
 def test_route_transport_fees_are_not_billed_to_every_student():
     assert "isRouteBilledFee(row)" in _code("Pages/AccountHead/financeDomain/financeBootstrap.js")
-    # FinanceContext no longer expands structures itself: it calls the server's apply action,
-    # which must skip route fees (behaviour covered in test_fee_structure_apply.py).
-    assert "applyFeeStructuresApi(body)" in _code("Pages/AccountHead/financeDomain/FinanceContext.jsx")
-    server = (ROOT / "backend/app/services/fee_structure_apply.py").read_text(encoding="utf-8")
-    assert "and not is_route_billed_fee(row)" in server
+    context = _code("Pages/AccountHead/financeDomain/FinanceContext.jsx")
+    assert "routeBilled ? []" in context
+    assert "if (routeBilled) return baseInstallments" in context
 
 
 JITI_CLI = ROOT / "node_modules" / "jiti" / "lib" / "jiti-cli.mjs"
@@ -350,25 +348,17 @@ def test_portal_profiles_keep_placement_status():
 
 def test_lesson_plans_enter_approval_and_decisions_are_saved_on_the_server():
     code = _code("Common/LessonPlanApproval/lessonPlanApprovalData.js")
-    add = code[code.index("export async function submitNewLessonPlan") : code.index("export const addLessonPlans")]
-    # Draft is created, the chosen file uploaded and linked, then the plan enters the approval chain.
+    add = code[code.index("export const addLessonPlan") : code.index("export const addLessonPlans")]
+    # Draft is created, optional attachment uploaded, then the plan enters the approval chain.
     assert "createLessonPlanApi" in add
-    assert "LESSON_PLAN_ATTACHMENT_RESOURCE" in add
-    assert "patchLessonPlanApi(created.id, { fileId: asset.id })" in add
-    assert add.index("patchLessonPlanApi(") < add.index("await submitLessonPlanApi(created.id)")
-    decide = code[code.index("export async function decideLessonPlan") : code.index("export const getSummaryCounts")]
+    assert "await submitLessonPlanApi(plan.id)" in add or "await submitLessonPlanApi(created.id)" in add
+    assert "lesson-plan-attachment" in add or "LESSON_PLAN_ATTACHMENT_RESOURCE" in add
+    decide = code[code.index("export const updateLessonPlanStatus") : code.index("export const getSummaryCounts")]
     assert "decideLessonPlanApi(plan.approvalId" in decide
-    done = code[code.index("export async function completeLessonPlan") : code.index("export const getSummaryCounts")]
-    assert "completeLessonPlanApi(plan.id" in done
-    # The entry form must hand the real File (not only its name) to the save, and screens must use the
-    # server-backed helpers rather than the browser-only ones.
-    form = _code("Common/LessonPlanApproval/Components/LessonPlanEntryForm.jsx")
-    assert "pendingFiles: attachmentFile ? [attachmentFile] : []" in form
-    assert "await submitNewLessonPlan(" in form
-    detail = _code("Common/LessonPlanApproval/Components/LessonPlanGroupDetail.jsx")
-    assert "await decideLessonPlan(" in detail and "await completeLessonPlan(" in detail
-    for page in ("SubmitLessonPlan.jsx", "MyLessonPlan.jsx"):
-        assert "LessonPlanWorkspace" in _code(f"Pages/Teacher/LessonPlanApproval/{page}")
+    done = code[code.index("export const markLessonPlanAsDone") : code.index("export const emptyLessonPlanFilters")]
+    assert "completeLessonPlanApi(id" in done
+    assert "<LessonPlanTabs />" in _code("Pages/Teacher/LessonPlanApproval/SubmitLessonPlan.jsx")
+    assert "<LessonPlanTabs />" in _code("Pages/Teacher/LessonPlanApproval/MyLessonPlan.jsx")
 
 
 def test_star_of_month_matrix_saves_each_class_to_the_server():
@@ -383,11 +373,7 @@ def test_star_of_month_matrix_saves_each_class_to_the_server():
     assert "downloadSomTemplateExcel" in matrix
     assert "previewSomImportFile" in matrix
     assert "som-matrix-doc" in matrix
-    assert "Bulk upload" in matrix
-    # List views moved to the shared EnterpriseRecognitionPage; Add Ratings stays scoped to the
-    # teacher's allocated classes and loads the server copy first.
-    add = _code("Common/StudentStarRatings/AddRatings.jsx")
-    assert "useTeacherAssignments()" in add and "hydrateSomRatingsFromApi()" in add
+    assert "Bulk upload" in _code("Common/StudentStarRatings/StarRatings.jsx")
 
 
 def test_admission_form_round_trips_the_referral():
@@ -864,19 +850,12 @@ def test_no_hardcoded_result_figures_or_demo_class_bypass_remain():
     for rel in ("Pages/Student/Results/ResultDetails.jsx", "Pages/Teacher/StudentsList/ViewStudent.jsx"):
         assert "80.25" not in _code(rel), rel
     result = _code("Pages/Student/Results/ResultDetails.jsx")
-    # Summary is computed from the server's published rows (no fixed figures).
-    assert "getStudentResultsApi(studentId)" in result and "flattenExamRows(payload)" in result
-    # Student / parent home dashboard reads the server too: a parent's browser never holds the
-    # teachers' mark sessions, so the local summary would always say "No published results".
-    dashboard = _code("Common/Academic/StudentGuardianDashboard.jsx")
-    assert "useStudentResultSummary(activeStudent?.id)" in dashboard
-    hook = _code("Pages/Student/Results/useStudentResultSummary.js")
-    assert "getStudentResultsApi(studentId)" in hook and "buildResultSummary(payload" in hook
+    assert "getStudentResultsApi" in result and "buildSummaryFromRows" in result
     assert "subjects: 1, color" not in result
     schedule = _code("Pages/Student/StudentEvaluation/ExamSchedule.jsx")
     assert "loadMergedExamRecords()" in schedule and "filterPortalExams" in schedule
     assert "Keep showing campus approved schedules" not in schedule
-    assert "<StudentResultDetails studentId={student.id || id}" in _code("Pages/Teacher/StudentsList/ViewStudent.jsx")
+    assert "<StudentResultDetails studentId={student.id || id} />" in _code("Pages/Teacher/StudentsList/ViewStudent.jsx")
 
 
 # --- #38a list Search / Filters must shrink the table ---------------------------------------

@@ -6,6 +6,7 @@ import { Badge } from '../components/HrUi'
 import { useHrTick } from '../components/hrUiState'
 import { ACADEMIC_YEARS, DASHBOARD_DEPARTMENTS, DASHBOARD_MONTHS, buildHrDashboard } from './dashboardData'
 import { DataTable, EnterpriseKpiCard, HierarchyFilterBar } from '../../../Common/ui'
+import BiometricDashboardPanel from '../../../Common/Attendance/BiometricDashboardPanel'
 
 const Card = ({ title, action, children }) => (
     <section className='bg-white rounded-[1.25rem] border border-slate-200/80 shadow-xs p-5 h-full min-w-0'>
@@ -98,13 +99,6 @@ const Dashboard = () => {
                     context='Faculty, administrative & support staff'
                 />
                 <EnterpriseKpiCard
-                    title='Biometric Attendance Rate'
-                    value={`${data.attendance?.rate || 95.5}%`}
-                    change='+1.4%'
-                    isPositive={true}
-                    context='SilkBio-101TC automated punch ingestion'
-                />
-                <EnterpriseKpiCard
                     title='Pending Leave Decisions'
                     value={data.kpis[2]?.value || '9'}
                     change='-2'
@@ -118,7 +112,21 @@ const Dashboard = () => {
                     isPositive={false}
                     context='Submitted & awaiting HR endorsement'
                 />
+                <EnterpriseKpiCard
+                    title='Open HR actions'
+                    value={String(data.actions?.filter((item) => item.count).length || 0)}
+                    change='Action center'
+                    isPositive={true}
+                    context='From live HR store queues'
+                />
             </div>
+
+            <BiometricDashboardPanel
+                audience='hr'
+                title='Staff biometric punches (live)'
+                biometricPath='/hr/attendance/biometric'
+                mappingPath='/hr/biometric-mapping'
+            />
 
             {/* Analytics Rows */}
             <div className='grid grid-cols-1 lg:grid-cols-5 gap-6'>

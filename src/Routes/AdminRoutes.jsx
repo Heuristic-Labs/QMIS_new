@@ -19,6 +19,8 @@ import AddLibrarian from '../Pages/Admin/FrontOffice/LibrarianList/AddLibrarian'
 import DriverList from '../Pages/Admin/FrontOffice/DriverList/DriverList'
 import AddDriverList from '../Pages/Admin/FrontOffice/DriverList/AddDriverList'
 import EmployeesList from '../Pages/Admin/Attendance/Employees/EmployeesList'
+import EsslMappingQueuePage from '../Common/Attendance/EsslMappingQueuePage'
+import BiometricAttendancePage from '../Common/Attendance/BiometricAttendancePage'
 import ClassDetails from '../Pages/Admin/Class/ClassDetails/ClassDetails'
 import AddClassDetails from '../Pages/Admin/Class/ClassDetails/AddClassDetails'
 import AcademicYears from '../Pages/Admin/Class/AcademicYears/AcademicYears'
@@ -116,6 +118,8 @@ const AdminRoutes = () => {
             <Route path="/admin/attendance/students-list" element={<LiveClassAttendance />} />
             <Route path="/admin/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             <Route path="/admin/attendance/employees-list" element={<AttendanceAndLeaveWorkspace defaultTab="records" />} />
+            <Route path="/admin/attendance/biometric" element={<BiometricAttendancePage canOverride />} />
+            <Route path="/admin/biometric-mapping" element={<EsslMappingQueuePage />} />
             <Route path="/admin/attendance/leave-request-list" element={<Navigate to='/admin/leave-request/my-requests' replace />} />
             <Route path="/admin/attendance/leave-request" element={<Navigate to='/admin/leave-request/my-requests' replace />} />
 

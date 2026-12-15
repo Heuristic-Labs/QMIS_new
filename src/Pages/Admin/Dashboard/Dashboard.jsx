@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { canUseDashboardApi, getAdminDashboardApi } from '../../../services/dashboardApi'
+import BiometricDashboardPanel from '../../../Common/Attendance/BiometricDashboardPanel'
 
 const CARDS = [
     { key: 'students', label: 'Students', to: '/admin/user-management/student-database', hint: 'Enrolled on this campus' },
@@ -73,6 +74,13 @@ const Dashboard = () => {
                     ))}
                 </div>
             ) : null}
+
+            <BiometricDashboardPanel
+                audience='admin'
+                title='Biometric ingestion health'
+                biometricPath='/admin/attendance/biometric'
+                mappingPath='/admin/biometric-mapping'
+            />
 
             <div className='bg-white rounded-2xl shadow-md p-5 border border-[#EEF0F6]'>
                 <h2 className='text-base font-semibold text-[#0C1E5B] mb-3'>Quick Actions</h2>

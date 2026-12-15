@@ -17,6 +17,8 @@ import Interviews from '../Pages/HR/Recruitment/Interviews'
 import Onboarding from '../Pages/HR/Onboarding/Onboarding'
 import Offers from '../Pages/HR/Onboarding/Offers'
 import Attendance from '../Pages/HR/Attendance/Attendance'
+import EsslMappingQueuePage from '../Common/Attendance/EsslMappingQueuePage'
+import BiometricAttendancePage from '../Common/Attendance/BiometricAttendancePage'
 import LeaveManagement from '../Pages/HR/LeaveManagement/LeaveManagement'
 import Training from '../Pages/HR/Training/Training'
 import Performance from '../Pages/HR/Performance/Performance'
@@ -66,6 +68,8 @@ const HRRoutes = () => {
             <Route path="/hr/leave-request/received" element={<ReceivedLeaveRequestsList roleKey="hr" description="Staff leave requests waiting for HR final approval after the department head." />} />
             <Route path="/hr/leave-request/received/view/:id" element={<ViewReceivedLeaveRequestPage roleKey="hr" />} />
             <Route path="/hr/attendance" element={<Attendance />} />
+            <Route path="/hr/attendance/biometric" element={<BiometricAttendancePage canOverride />} />
+            <Route path="/hr/biometric-mapping" element={<EsslMappingQueuePage />} />
             <Route path="/hr/leave-management/policies" element={<LeaveManagement />} />
             <Route path="/hr/leave-management" element={<LeaveManagement />} />
             <Route path="/hr/training-records" element={<Training />} />

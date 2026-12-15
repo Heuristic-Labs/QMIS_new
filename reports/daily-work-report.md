@@ -8,6 +8,17 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 15 December 2026 — Biometric attendance dashboard integration
+
+- Added `GET /api/v1/essl/dashboard-summary` (unique people vs raw punches; agent heartbeat health; role audiences).
+- Added `POST /api/v1/essl/mappings/import-csv` with ERP validation + duplicate conflict rejection; raw punches preserved.
+- Wired live `BiometricDashboardPanel` on Admin, HR, Director, and Teacher dashboards (teacher class-scoped only).
+- Mapping queue pages at `/admin|hr|director/biometric-mapping`; biometric punch pages for those roles.
+- Kept production ADMS disabled; docs/`.env.example` clarify agent-preferred path and no device re-point.
+- Attendance finalization policy untouched. Pytest eSSL dashboard + ADMS suite **16 passed**.
+
+---
+
 ## 11 December 2026 — Academic module gap pass (lesson plan names + SOM)
 
 - Lesson plan Add/workspace use signed-in `useAuth()` name (dropped Anil/Priya hardcodes); group detail scopes by URL teacher, not demo name.

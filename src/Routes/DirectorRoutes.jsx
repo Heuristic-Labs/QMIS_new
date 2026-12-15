@@ -50,6 +50,8 @@ import ClassTimetableList from '../Pages/Principal/ClassTimetable/ClassTimetable
 import CreateClassTimetable from '../Pages/Principal/ClassTimetable/CreateClassTimetable'
 import CoordinatorGradeBands from '../Pages/Principal/CoordinatorGradeBands/CoordinatorGradeBands'
 import SubstituteDuties from '../Common/SubstituteDuties/SubstituteDuties'
+import EsslMappingQueuePage from '../Common/Attendance/EsslMappingQueuePage'
+import BiometricAttendancePage from '../Common/Attendance/BiometricAttendancePage'
 import { PlacementRoutes } from './placementRoutes'
 
 const DirectorRoutes = () => {
@@ -59,6 +61,8 @@ const DirectorRoutes = () => {
             <Route path="/director/attendance" element={<Navigate to="/director/attendance/my-attendance" replace />} />
             <Route path="/director/attendance-and-leave" element={<AttendanceAndLeaveWorkspace defaultTab="overview" />} />
             <Route path="/director/attendance/my-attendance" element={<AttendanceAndLeaveWorkspace defaultTab="records" />} />
+            <Route path="/director/attendance/biometric" element={<BiometricAttendancePage canOverride />} />
+            <Route path="/director/biometric-mapping" element={<EsslMappingQueuePage />} />
             <Route path="/director/broadcast" element={<AnnouncementList />} />
             <Route path="/director/broadcast/add-broadcast" element={<AddAnnouncement />} />
             <Route path="/director/broadcast/view-broadcast/:id" element={<ViewAnnouncement />} />
