@@ -17,6 +17,10 @@ New days go at the top. Older days stay below so the history is in one file.
 - Built the other six approved templates into the code (gate pass out/in, appointment QR, login OTP, parent ID card, status video) with media-header, URL-button and named-variable support; nothing calls them yet.
 - Created enquiry / admission / enrollment templates in AskEva (waiting for Meta approval) and mapped them in `.env`.
 - Reorganised `backend/.env` into labelled sections; added `docs/WHATSAPP_ASKEVA_TEMPLATES.md`.
+- Email (SMTP, Gmail app password) configured locally; one real test email accepted by Gmail.
+- Razorpay test mode configured locally (keys + webhook secret). Local end-to-end check with a real test order and a signed `payment.captured` webhook marked the fee paid exactly once; bad signature rejected.
+- Bus tracking: ProTrack365 accounts (QMISAPI, RAMCOAPI, NMINFOTECHAPI) authorised; live positions returned for 12 of 13 buses. Added `backend/scripts/load_transport_gps_fleet.py` and loaded 12 vehicles + 12 routes with IMEIs into local staging. Route 11 skipped: IMEI `355710090438966` is not in any ProTrack account (vendor to confirm).
+- Biometric (eSSL): ADMS receiver, mapping UI and sync agent already built and kept OFF; waiting on school decisions (Option A/B/C), PIN → ERP code mapping, HTTPS URL and device details.
 - Open: run the staff-logins SQL on AWS; set ECS variables (`INTEGRATIONS_MODE=live`, WhatsApp URL/token/template names); Meta approval for the 3 new templates; live test of each template; HTTPS; Razorpay, SMTP, eSSL biometric and ProTrack need school credentials; regenerate the AskEva token after go-live.
 
 ---

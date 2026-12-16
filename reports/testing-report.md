@@ -7,7 +7,9 @@
 | Branch | `main` |
 | Pytest | `python -m pytest tests/ -q` → **1160 passed, 0 failed, 5 skipped** (~13m) |
 | New tests | `tests/test_askeva_whatsapp.py` → 9 passed (media header, URL button, named variables, gate pass variable counts, template send with header) |
-| Live check | One real plain-text WhatsApp delivered via AskEva to the test phone; template sends not yet live-tested |
+| Live check | One real plain-text WhatsApp delivered via AskEva to the test phone; template sends not yet live-tested. One real email accepted by Gmail SMTP. |
+| Razorpay (test mode, local) | Real test order created; signed `payment.captured` webhook → payment link PAID, instalment +₹400 once; repeat webhook skipped; wrong signature → 400. Temporary test, not added to the suite. |
+| ProTrack365 | 3 accounts authorise; `/api/track` returned positions for 12 of 13 IMEIs (Route 11 IMEI not found). ERP proxy returned 12/12 for the loaded vehicles. |
 | Notes | `test_results_phase3::test_configured_weightage_drives_the_weighted_final` failed once when run in isolation (also with changes stashed) but passed in the full run — order-dependent, to be looked at. |
 
 ## Prior run (15 December 2026, Phase 3 stability)
