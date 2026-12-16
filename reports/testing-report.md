@@ -1,6 +1,16 @@
 # Testing report
 
-## Latest run (15 December 2026, Phase 3 stability)
+## Latest run (16 December 2026, WhatsApp / AskEva integration)
+
+| Check | Result |
+|---|---|
+| Branch | `main` |
+| Pytest | `python -m pytest tests/ -q` → **1160 passed, 0 failed, 5 skipped** (~13m) |
+| New tests | `tests/test_askeva_whatsapp.py` → 9 passed (media header, URL button, named variables, gate pass variable counts, template send with header) |
+| Live check | One real plain-text WhatsApp delivered via AskEva to the test phone; template sends not yet live-tested |
+| Notes | `test_results_phase3::test_configured_weightage_drives_the_weighted_final` failed once when run in isolation (also with changes stashed) but passed in the full run — order-dependent, to be looked at. |
+
+## Prior run (15 December 2026, Phase 3 stability)
 
 | Check | Result |
 |---|---|

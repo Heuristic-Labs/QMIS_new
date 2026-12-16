@@ -8,6 +8,19 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 16 December 2026 — Staff logins, DB schema head, WhatsApp (AskEva) integration
+
+- Loaded the 120 client staff logins (exact Excel temporary passwords, forced change at first login) into local staging DB `qmis_erp_staging`; prepared an upsert SQL for the AWS DB (not yet run — needs CloudShell on the VPC).
+- Regenerated `backend/schema/postgresql_schema_head.sql` to Alembic `0032_essl_device_requests` (59 tables); pushed to `main` and both deploy mirrors.
+- WhatsApp: connected AskEva (URL + token in local `.env`; AWS ECS variables still to be set). Real plain-text test delivered to the test phone.
+- Mapped approved AskEva templates: fee receipt, fee due, payment link, result. Checked variable order against the real template text.
+- Built the other six approved templates into the code (gate pass out/in, appointment QR, login OTP, parent ID card, status video) with media-header, URL-button and named-variable support; nothing calls them yet.
+- Created enquiry / admission / enrollment templates in AskEva (waiting for Meta approval) and mapped them in `.env`.
+- Reorganised `backend/.env` into labelled sections; added `docs/WHATSAPP_ASKEVA_TEMPLATES.md`.
+- Open: run the staff-logins SQL on AWS; set ECS variables (`INTEGRATIONS_MODE=live`, WhatsApp URL/token/template names); Meta approval for the 3 new templates; live test of each template; HTTPS; Razorpay, SMTP, eSSL biometric and ProTrack need school credentials; regenerate the AskEva token after go-live.
+
+---
+
 ## 15 December 2026 — Phase 3 stability / production readiness
 
 - Branch: `phase3-stability-readiness` (no commit/push).
