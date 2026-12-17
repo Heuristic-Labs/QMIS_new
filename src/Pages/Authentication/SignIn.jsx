@@ -9,7 +9,6 @@ import {
     AlertCircle,
     CheckCircle2,
     KeyRound,
-    Wrench,
     HelpCircle,
     X,
     Search,
@@ -372,30 +371,6 @@ const SignIn = () => {
                                 </button>
                             </div>
                         </form>
-
-                        {/* Institutional Role Directory Callout */}
-                        <div className="mt-6 p-3.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-between gap-3 shadow-2xs">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">
-                                    <Wrench size={16} />
-                                </div>
-                                <div className="min-w-0">
-                                    <p className="text-xs font-bold text-slate-900 truncate">
-                                        Institutional Role Directory
-                                    </p>
-                                    <p className="text-[10px] text-slate-600 line-clamp-1">
-                                        Look up @qmis.edu role accounts and pre-fill email before signing in.
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setIsDemoDirectoryOpen(true)}
-                                className="px-3 py-1.5 rounded-lg bg-white border border-blue-300 hover:bg-blue-50 text-blue-700 text-xs font-bold shadow-xs whitespace-nowrap cursor-pointer transition-colors shrink-0"
-                            >
-                                Explore Roles →
-                            </button>
-                        </div>
                     </div>
                 </div>
 
