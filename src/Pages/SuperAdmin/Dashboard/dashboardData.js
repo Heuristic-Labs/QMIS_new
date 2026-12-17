@@ -199,10 +199,10 @@ export const EXECUTIVE_KPI_CARDS = [
 ]
 
 export const EXECUTIVE_SUMMARY = {
-    feeCollectionRate: FEE_COLLECTION_SUMMARY[1].progress ?? 77.7,
+    feeCollectionRate: FEE_COLLECTION_SUMMARY[1]?.progress ?? 77.7,
     netSurplus: '₹19.6L',
     activeRisks: RISK_ANALYSIS_REPORT.filter((item) => item.status === 'Active').length,
-    pendingFees: FEE_COLLECTION_SUMMARY[2].value,
+    pendingFees: FEE_COLLECTION_SUMMARY[2]?.value ?? '',
 }
 
 export const DEPARTMENT_SUMMARIES = departmentRows.map((row) => ({

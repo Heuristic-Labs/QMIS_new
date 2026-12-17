@@ -8,6 +8,27 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 17 December 2026 — Super Admin fix, AWS migration preparation, clean production candidate, final validation
+
+- Fixed the Super Admin dashboard crash (`reading 'progress'`) in `dashboardData.js`; not pushed yet.
+- Diagnosed the live login failure; prepared a SQL fix for the 18 affected accounts (to be run in CloudShell by the team; not run).
+- Took a fresh local backup of staging and built a sanitized, separate database `qmis_erp_production_candidate` (120 staff + 2 central admins, no demo/test data) with a verified clean dump and checksum. Removed records are archived; transport records, teacher allocations, audit logs and the `gamil.com` email stay pending client decision.
+- AWS RDS: could not connect (AWS login expired, root-only); no AWS change made. Wrote the readiness report, env templates and the plan.
+- Incident: an early validation run touched the original staging DB and added 25 audit rows (no other data). Documented, rows left in place. Added a database identity guard so tests, backend and Playwright can never run against staging, the candidate or AWS.
+- Staff login security: all 120 accounts verified (identity, bcrypt, forced password change cannot be bypassed, change persists after restart). Weakness noted: shared `Qmis@` prefix, one shared spreadsheet, no expiry. Central admins checked structurally; real password check is pending the user.
+- Closed a real access gap: teachers could read biometric device lists and mappings; those endpoints are now HR/admin only (with tests).
+- ProTrack: the 503 is only missing vendor credentials; with them it returns live data. Attendance empty state and date validation verified.
+- Browser E2E on a disposable clone: 50 existing tests pass (one navigation flake re-ran clean) plus 5 new tests for real staff and permissions. Updated the three readiness/sanitization/E2E reports.
+- Release preparation: reviewed every uncommitted change and grouped it; checked the 5 skipped tests (all environment skips, concurrency ones pass alone); stabilised the transport login test (60/60 repeats); ignored the plaintext credential folder in git; guarded a known-password dev script; prepared a read-only AWS comparison script, the staff onboarding plan, the backup/rollback and HTTPS plans and `QMIS_RELEASE_READINESS_REPORT.md`. AWS login is still expired; nothing committed or deployed.
+- Release approval round (secure Candidate V2): built per-person temporary credentials with expiry (migration `0033`), enforced at login and on existing sessions, consumed by the first password change; admin/HR reissue now invalidates the old credential; added a guarded batch-reissue tool (dry-run default, approval reference required, never touches changed-password, inactive or admin accounts). Not run on real data.
+- Created a separate local `qmis_erp_production_candidate_v2` (V1 and its dump untouched). Validated on disposable clones (86/86). A backup of V2 as it stands (no credential changes) was taken after approval, see the final-corrections note below.
+- Removed the hard-coded-password dev script and untracked a demo-credentials file (history not rewritten). Reviewed git history: no real staff, cloud or payment secrets. Reviewed the old 18-account SQL (not run; unsafe without guards). Wrote and rehearsed the read-only AWS comparison script locally.
+- Rewrote the release report as a sanitized, Git-safe version; the detailed version stays outside Git. Staged files for review only; nothing committed or pushed.
+- Final corrections before the release commit: removed hard-coded central-admin e-mails from the validation script (now runtime configuration), replaced default passwords in `.env.example` with placeholders (development still works; production still refuses default secrets), re-ran the V2 validation (86/86), confirmed V2 credential state is unchanged from V1, and took a verified backup of V2 with checksum (no credential reissue).
+- Open: confirm whether the existing credentials were already distributed, approve the credential cutover, central-admin credential check (user), AWS login, domain for HTTPS, commit/push approval.
+
+---
+
 ## 16 December 2026 — Staff logins, DB schema head, WhatsApp (AskEva) integration
 
 - Loaded the 120 client staff logins (exact Excel temporary passwords, forced change at first login) into local staging DB `qmis_erp_staging`; prepared an upsert SQL for the AWS DB (not yet run — needs CloudShell on the VPC).

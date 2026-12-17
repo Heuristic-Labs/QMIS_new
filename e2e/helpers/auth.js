@@ -1,3 +1,4 @@
+/* global process */
 /** Shared login helpers for QMIS E2E (live API + browser). */
 
 export const API = process.env.E2E_API_BASE || 'http://127.0.0.1:8000/api/v1'
@@ -56,5 +57,8 @@ export async function browserLogin(page, seed) {
   ])
   // Forced password-change gate is still a successful auth loop.
   if (page.url().includes('/change-password')) return
+  // Let the post-login redirect and its document load finish before the caller navigates again;
+  // a goto issued mid-redirect is what produced the rare net::ERR_ABORTED flake.
+  await page.waitForLoadState('load')
   await page.waitForTimeout(300)
 }

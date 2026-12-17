@@ -60,6 +60,9 @@ extracted_*.txt
 !QMIS_ERP_PRODUCTION_READINESS_REPORT.md
 !QMIS_ERP_COMPLETE_SYSTEM_AUDIT_REPORT.md
 !REMAINING_MODULES_IMPLEMENTATION_REPORT.md
+# Sanitized release report only (no accounts, credentials, hashes or private infrastructure details).
+# The sanitization / AWS migration reports stay local on purpose.
+!QMIS_RELEASE_READINESS_REPORT.md
 
 # Local staff directory generated from the client sheet (real staff emails: never commit)
 src/Pages/Authentication/staffDirectory.local.js
@@ -132,6 +135,20 @@ Queen_Mira_Staff_Login_Credentials*.xlsx
 # Local PostgreSQL dumps / backups (contains password hashes and school data)
 backend/local/
 *.dump
+
+# Local credential JSON generated from the client spreadsheet (plaintext temporary passwords)
+/local/
+# One-off credential spot-check and SQL that carries password hashes: never commit
+/backend/scripts/_verify_client_xlsx_import.py
+*fix-18-logins*
+/backend/_tmp_*.py
+/_tmp_*.py
+
+# Test run output and local scratch
+/test-results/
+/e2e/results/
+/tmp_jiti_*.cjs
+__pycache__/
 
 # eSSL hand-off documents contain device/server logins and phone numbers; keep out of git
 /ESSL*.docx
