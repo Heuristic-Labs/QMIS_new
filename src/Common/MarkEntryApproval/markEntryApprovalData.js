@@ -1,7 +1,7 @@
 import { CLASSES, SECTIONS, SUBJECTS } from '../../Pages/Teacher/AssignedClass/assignedClassData.js'
 import { getStudentsList } from '../../Pages/Teacher/StudentsList/studentsListData.js'
 import { PARENT_CHILD_PROFILES } from '../../Pages/Parent/parentStudentProfiles.js'
-import { appendApprovalDecision } from '../approvals/approvalHistory.js'
+import { appendApprovalDecision } from '../Approvals/approvalHistory.js'
 import { decideApprovalApi } from '../../services/approvalsApi.js'
 import {
     canUseExamsApi,

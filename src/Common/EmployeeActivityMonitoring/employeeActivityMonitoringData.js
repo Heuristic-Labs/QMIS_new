@@ -1,4 +1,4 @@
-import { applyWorkflowDecision, WORKFLOW_TYPES } from '../approvals/approvalEngine.js'
+import { applyWorkflowDecision, WORKFLOW_TYPES } from '../Approvals/approvalEngine.js'
 /**
  * Hierarchical Employee Activity Monitoring Data Engine
  * Aggregates operational activities across all departments to provide

@@ -1,6 +1,6 @@
 import { SECTIONS, SUBJECTS, getClasses } from '../../Pages/Teacher/AssignedClass/assignedClassData.js'
 import { liveArray } from '../RBAC/liveArray.js'
-import { appendApprovalDecision } from '../approvals/approvalHistory.js'
+import { appendApprovalDecision } from '../Approvals/approvalHistory.js'
 import { lessonPlanClassLabel } from './classLabel.js'
 import {
     canUseLessonPlansApi,

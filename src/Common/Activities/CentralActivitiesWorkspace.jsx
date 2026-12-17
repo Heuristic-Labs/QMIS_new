@@ -29,9 +29,9 @@ import {
     CalendarDays
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import MultiTierApprovalModal from '../approvals/MultiTierApprovalModal'
-import ApprovalHistoryTimeline from '../approvals/ApprovalHistoryTimeline'
-import { WORKFLOW_TYPES, canUserActOnTier } from '../approvals/approvalEngine'
+import MultiTierApprovalModal from '../Approvals/MultiTierApprovalModal'
+import ApprovalHistoryTimeline from '../Approvals/ApprovalHistoryTimeline'
+import { WORKFLOW_TYPES, canUserActOnTier } from '../Approvals/approvalEngine'
 import {
     advanceActivityWorkflow,
     enrollStudentInActivity,

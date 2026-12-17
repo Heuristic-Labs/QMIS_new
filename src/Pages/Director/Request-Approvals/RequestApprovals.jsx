@@ -1,4 +1,4 @@
-import CampusApprovalsInbox from '../../../Common/approvals/CampusApprovalsInbox'
+import CampusApprovalsInbox from '../../../Common/Approvals/CampusApprovalsInbox'
 
 const RequestApprovals = () => (
     <CampusApprovalsInbox

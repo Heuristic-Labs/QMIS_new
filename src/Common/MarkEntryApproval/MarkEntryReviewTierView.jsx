@@ -9,7 +9,7 @@ import {
     XCircle,
 } from 'lucide-react'
 import { Navigate, useNavigate, useParams, NavLink } from 'react-router-dom'
-import ApprovalHistoryTimeline from '../approvals/ApprovalHistoryTimeline'
+import ApprovalHistoryTimeline from '../Approvals/ApprovalHistoryTimeline'
 import { ConfirmAction, IntegrationNotice, PageHeader, StatusBadge } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import {

@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { getPurchaseRequests, updatePurchaseRequestDecision, getApprovalStatusLabel, statusBadgeColor, formatAmount, BUDGET_THRESHOLD } from './requestApprovalData'
-import ApprovalHistoryTimeline from '../../../Common/approvals/ApprovalHistoryTimeline'
+import ApprovalHistoryTimeline from '../../../Common/Approvals/ApprovalHistoryTimeline'
 
 const Section = ({ title, children }) => (
     <div className='bg-white rounded-2xl shadow-md p-4'>

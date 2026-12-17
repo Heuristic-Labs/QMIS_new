@@ -38,7 +38,7 @@ const AppShell = lazy(() => import("./Layout/AppShell"));
 const MyProfilePage = lazy(() => import("./Pages/Common/Profile/MyProfilePage"));
 const EnterpriseSettingsPage = lazy(() => import("./Pages/Common/Settings/EnterpriseSettingsPage"));
 const ApprovalCenterPage = lazy(() => import("./Pages/Common/Approvals/ApprovalCenterPage"));
-const ViewCampusApprovalPage = lazy(() => import("./Common/approvals/ViewCampusApprovalPage"));
+const ViewCampusApprovalPage = lazy(() => import("./Common/Approvals/ViewCampusApprovalPage"));
 const ChangePassword = lazy(() => import("./Pages/Authentication/ChangePassword"));
 const HostelManagementWorkspace = lazy(() => import("./Common/Hostel/HostelManagementWorkspace"));
 

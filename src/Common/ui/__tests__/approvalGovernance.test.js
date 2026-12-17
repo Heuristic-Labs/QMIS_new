@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import {
     appendApprovalDecision,
     getLatestApprovalDecision,
-} from '../../approvals/approvalHistory.js'
+} from '../../Approvals/approvalHistory.js'
 
 test('approval decisions are appended without mutating prior history', () => {
     const original = [{ status: 'Submitted', actor: 'Teacher', decidedAt: '2026-10-27T08:00:00.000Z' }]
