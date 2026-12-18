@@ -8,6 +8,17 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 18 December 2026 — AWS live integrations + A–D + Phase E cleanup + local regression
+
+- ECS integrations live; `ESSL_ADMS_ENABLED=false`; Alembic **0032** (0033 / ECS deploy still not approved).
+- A–D earlier; Phase E approved and applied after fresh backup (`qmis_erp_pre_phase_e_20261218_213156.dump`, sha256 `f9ade05b…`, TOC 399, disposable restore OK then dropped).
+- E1–E14 committed: −2 calendar, −1 announcement, −2 tasks, −1 escalation, −2 FO, −5 HR bags; finance snapshot scrubbed (row kept). Students 6 / users 207 / permissions 960 preserved. Post-audit proposed deletes **0**.
+- Frontend seeds emptied + browser purge v2; COA template kept; seed restart test PASS (no ADM-DEMO / EMP-DIR / CAL-DEMO recreate).
+- Regression: pytest **1195 passed**; Vite build OK; Playwright **55/55** after parent empty-state + fresh clone; npm test improved **356/380** (24 remain — outdated offline mock/seed expects).
+- Open: finish remaining npm mock-expectation updates; ECS deploy of seed-fix image + restart proof; classify 6 students; password rotation.
+
+---
+
 ## 17 December 2026 — Super Admin fix, AWS migration preparation, clean production candidate, final validation
 
 - Fixed the Super Admin dashboard crash (`reading 'progress'`) in `dashboardData.js`; not pushed yet.

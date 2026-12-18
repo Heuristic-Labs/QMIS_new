@@ -2,19 +2,16 @@ import React, { useState } from 'react'
 import { toast } from 'react-toastify'
 
 const KEY = 'school-erp-maintenance-inventory-v1'
-const SEED = [
-    { id: 'MNT-001', item: 'Electrical wire', category: 'Electrical', available: 40, minimum: 20, movement: 'Opening stock' },
-    { id: 'MNT-002', item: 'LED tube light', category: 'Electrical', available: 12, minimum: 15, movement: 'Issued 3 to Block B' },
-    { id: 'MNT-003', item: 'Toolkit', category: 'Tools', available: 6, minimum: 4, movement: 'Received 1' },
-]
+const SEED = []
 
 const load = () => {
     try {
         const stored = JSON.parse(localStorage.getItem(KEY) || 'null')
-        return Array.isArray(stored) && stored.length ? stored : SEED
+        if (Array.isArray(stored)) return stored
     } catch {
-        return SEED
+        /* empty */
     }
+    return SEED
 }
 
 const MaintenanceInventory = () => {
@@ -34,7 +31,7 @@ const MaintenanceInventory = () => {
         <section className='space-y-4'>
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <h2 className='text-xl font-semibold'>Maintenance Inventory</h2>
-                <p className='text-sm text-[#667085] mt-1'>Separate from Stores and Stationery. Seeded with wire, light, and toolkit.</p>
+                <p className='text-sm text-[#667085] mt-1'>Separate from Stores and Stationery. Add stock items below when needed.</p>
             </div>
             <form onSubmit={add} className='bg-white rounded-2xl shadow-md p-4 grid md:grid-cols-4 gap-3'>
                 <input className='border rounded-md px-2 py-2 text-sm' placeholder='Item' value={form.item} onChange={(event) => setForm({ ...form, item: event.target.value })} />

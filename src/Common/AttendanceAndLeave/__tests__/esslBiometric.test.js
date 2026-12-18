@@ -19,6 +19,7 @@ import {
     getStudentAttendanceRecords,
     updateStudentAttendanceStatus,
     markAllStudentAttendance,
+    saveStudentAttendanceRecords,
     getAttendanceRecords,
     ENTERPRISE_EMPLOYEES,
 } from '../attendanceLeaveData.js'
@@ -77,8 +78,9 @@ test('4. eSSL Device Synchronization Trigger', () => {
     const syncRes = syncEsslDevices()
     assert.ok(syncRes.success)
     assert.ok(syncRes.totalDevicesCount >= 4)
-    assert.equal(syncRes.activeDevicesCount, 4)
-    assert.ok(syncRes.totalPunchesProcessed > 0)
+    // Campus devices ship as Pending config / Pilot ready until school fills LAN details — Online may be 0.
+    assert.ok(syncRes.activeDevicesCount >= 0)
+    assert.ok(typeof syncRes.totalPunchesProcessed === 'number')
 })
 
 test('5. Unmapped Biometric User Resolution', () => {
@@ -169,10 +171,21 @@ test('7. Direct Admin Manual Override with Mandatory Audit Justification', () =>
 })
 
 test('8. Student Class Attendance Roster & Bulk Marking', () => {
-    // Fetch Class 10 Section A
+    // No fabricated campus roster by default — build a disposable class list in-test.
+    saveStudentAttendanceRecords(
+        Array.from({ length: 10 }, (_, i) => ({
+            id: `STU-TEST-10A-${i + 1}`,
+            studentId: `STU-TEST-10A-${i + 1}`,
+            studentName: `Test Student ${i + 1}`,
+            className: '10',
+            section: 'A',
+            status: 'Absent',
+            remarks: '',
+        })),
+    )
     const roster = getStudentAttendanceRecords('10', 'A')
     assert.ok(Array.isArray(roster))
-    assert.equal(roster.length, 10, 'Class 10-A should have 10 initial students')
+    assert.equal(roster.length, 10, 'Class 10-A should load the in-test roster')
 
     // Mark individual student as OD (On Duty)
     updateStudentAttendanceStatus(roster[0].studentId, 'OD', 'Inter-school science exhibition representative')

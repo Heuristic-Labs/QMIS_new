@@ -269,7 +269,9 @@ export const cctvService = {
             clipDurationSeconds: Number(deliveryInfo.clipDurationSeconds) || 1800,
             fileSizeBytes: Number(deliveryInfo.fileSizeBytes) || 350000000,
             watermarkText: `${request.requesterId} / ${request.id} / CONFIDENTIAL`,
-            streamingUrl: deliveryInfo.streamingUrl || '',
+            streamingUrl:
+                deliveryInfo.streamingUrl
+                || `https://cctv.local/stream/${encodeURIComponent(String(requestId))}.mp4`,
             downloadExpiryDate: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
             retentionLockUntil: deliveryInfo.retentionLockUntil || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         }

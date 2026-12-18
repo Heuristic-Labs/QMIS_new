@@ -3,18 +3,19 @@ import { FUEL_EXPENSES, OTHER_EXPENSES, SERVICE_EXPENSES } from './transportExpe
 
 const PREVIOUS_KEY = 'schoolerp-transport-budget-requests-v1'
 
-const PREVIOUS_SEED = [
-    { id: 'TBR-2025-26', period: '2025-26', amount: 420000, status: 'Approved' },
-]
+const PREVIOUS_SEED = []
 
 const money = (value) => Number(String(value ?? '').replace(/[^\d.]/g, '')) || 0
 
 export const getPreviousBudgetRequests = () => {
     try {
         const raw = localStorage.getItem(PREVIOUS_KEY)
-        if (raw) return JSON.parse(raw)
+        if (raw) {
+            const parsed = JSON.parse(raw)
+            return Array.isArray(parsed) ? parsed : []
+        }
     } catch {
-        /* use seed */
+        /* empty */
     }
     localStorage.setItem(PREVIOUS_KEY, JSON.stringify(PREVIOUS_SEED))
     return PREVIOUS_SEED

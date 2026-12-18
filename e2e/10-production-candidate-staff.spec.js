@@ -17,7 +17,21 @@ test.describe('Production candidate: genuine staff (browser + API)', () => {
   test.skip(accounts.length === 0, 'staff credential file not available')
 
   test('forced password-change flow in the browser, persists after refresh and re-login', async ({ page }) => {
-    const a = byRole('teacher', 5)
+    // Pick a teacher whose temp password still requires change (clone may have been reused).
+    const teachers = accounts.filter((row) => row.role === 'teacher')
+    let a = null
+    for (const candidate of teachers) {
+      try {
+        const login = await apiLogin(candidate.loginUsername, candidate.temporaryPassword)
+        if (login.must_change_password) {
+          a = candidate
+          break
+        }
+      } catch {
+        /* already rotated on this clone — try next */
+      }
+    }
+    test.skip(!a, 'no teacher with unused temporary password on this clone')
     const newPassword = `Cand9@${Date.now().toString(36)}Xy`
     await page.goto(`${APP}/signin`)
     await page.locator('#login-identifier').fill(a.loginUsername)

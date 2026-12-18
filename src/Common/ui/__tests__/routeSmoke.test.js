@@ -2,19 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { roleBasedSidebarLinks } from '../../CommonSidebar/Components/sidebarLinks.js'
 
-const sourceRoot = new URL('../../../', import.meta.url)
+const sourceRoot = fileURLToPath(new URL('../../../', import.meta.url))
 
 const walk = (directory) => readdirSync(directory).flatMap((entry) => {
     const path = join(directory, entry)
     return statSync(path).isDirectory() ? walk(path) : [path]
 })
 
-const routeFiles = walk(join(sourceRoot.pathname.slice(1), 'routes'))
+const routeFiles = walk(join(sourceRoot, 'Routes'))
     .filter((path) => /Routes?\.(jsx?|tsx?)$/i.test(path))
 
-const sharedRouteFiles = walk(join(sourceRoot.pathname.slice(1), 'Common'))
+const sharedRouteFiles = walk(join(sourceRoot, 'Common'))
     .filter((path) => /Routes?\.(jsx?|tsx?)$/i.test(path))
 
 const routePatterns = [...routeFiles, ...sharedRouteFiles].flatMap((path) => {
@@ -27,8 +28,8 @@ const routePatterns = [...routeFiles, ...sharedRouteFiles].flatMap((path) => {
 })
 
 const portalConfigPatterns = [
-    join(sourceRoot.pathname.slice(1), 'Pages', 'Student', 'StudentDeliverables', 'studentDeliverablesConfig.js'),
-    join(sourceRoot.pathname.slice(1), 'Pages', 'Parent', 'parentPortalConfig.js'),
+    join(sourceRoot, 'Pages', 'Student', 'StudentDeliverables', 'studentDeliverablesConfig.js'),
+    join(sourceRoot, 'Pages', 'Parent', 'parentPortalConfig.js'),
 ].flatMap((path) => [...readFileSync(path, 'utf8').matchAll(/["'](\/[^"']+)["']/g)].map((match) => match[1]))
 
 routePatterns.push(...portalConfigPatterns)

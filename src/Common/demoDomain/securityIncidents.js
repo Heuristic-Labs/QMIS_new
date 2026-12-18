@@ -10,21 +10,7 @@ import { ensureSeed, saveJson } from './storage'
 
 export const INCIDENT_KEY = 'schoolerp-security-incidents-v1'
 
-const SEED = [
-    {
-        id: 'REP001',
-        incidentType: 'Unauthorized Entry Attempt',
-        date: '05-08-2025',
-        time: '10:20',
-        location: 'Main Gate',
-        description: 'Visitor attempted entry without approval.',
-        reportTo: 'Suresh Kumar',
-        reportedBy: 'CSO / Gate Keeper',
-        priority: 'High',
-        status: 'Open',
-        assignedTo: 'Suresh Kumar',
-    },
-]
+const SEED = []
 
 const incidentTimestamp = (incident) => {
     if (incident.createdAt) return incident.createdAt

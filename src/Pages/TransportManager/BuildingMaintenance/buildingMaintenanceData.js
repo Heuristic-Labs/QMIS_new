@@ -6,17 +6,7 @@ export const BUILDING_MAINTENANCE_CATEGORIES = ['Wire', 'Light', 'Other']
 export const BUILDING_MAINTENANCE_STATUSES = ['Pending', 'Completed']
 
 /** Offline first-run only. API mode hydrates to [] via transportCampus. */
-const OFFLINE_SEED = [
-    {
-        id: 'BM-0001',
-        date: '2026-09-10',
-        category: 'Light',
-        location: 'Block B corridor',
-        cost: 2400,
-        remarks: 'Replaced fittings',
-        status: 'Completed',
-    },
-]
+const OFFLINE_SEED = []
 
 export function getBuildingMaintenanceRows() {
     return getTransportRows(BUILDING_MAINTENANCE_STORAGE_KEY, OFFLINE_SEED)

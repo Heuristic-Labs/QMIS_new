@@ -45,37 +45,53 @@ const ChildSelection = () => {
                         Welcome, {parentAccount?.name ?? 'Parent'}
                     </h1>
                     <p className='text-base text-[#667085] mt-2 mb-8'>
-                        Select a child to view their school information.
+                        {mappedChildren.length
+                            ? 'Select a child to view their school information.'
+                            : 'No linked student is available for this parent account yet.'}
                     </p>
 
                     <h2 className='text-lg font-semibold text-[#1E1E1E] mb-4'>Select Child</h2>
 
-                    <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-                        {mappedChildren.map((child) => (
-                            <div
-                                key={child.id}
-                                className='bg-white rounded-2xl shadow-md border border-[#EEF0F6] p-5 flex flex-col gap-4'
-                            >
-                                <div className='flex items-start gap-4'>
-                                    <div className='w-12 h-12 rounded-full bg-[#515DEF1A] flex items-center justify-center shrink-0'>
-                                        <GraduationCap className='text-[#515DEF]' size={24} />
-                                    </div>
-                                    <div>
-                                        <h3 className='text-lg font-semibold text-[#0C1E5B]'>{child.name}</h3>
-                                        <p className='text-sm text-[#667085] mt-1'>{formatGradeSection(child)}</p>
-                                        <p className='text-xs text-[#808080] mt-1'>Student ID: {getStudentDisplayId(child)}</p>
-                                    </div>
-                                </div>
-                                <button
-                                    type='button'
-                                    onClick={() => handleSelect(child.id)}
-                                    className='w-full bg-[#515DEF] text-white text-sm py-2.5 rounded-md hover:opacity-90 transition-opacity cursor-pointer'
+                    {mappedChildren.length === 0 ? (
+                        <div
+                            className='bg-white rounded-2xl shadow-md border border-[#EEF0F6] p-6'
+                            role='status'
+                            data-testid='parent-no-children'
+                        >
+                            <p className='text-base text-[#0C1E5B] font-medium'>No children linked</p>
+                            <p className='text-sm text-[#667085] mt-2'>
+                                Your login works, but the school has not linked a student profile to this parent account.
+                                Contact the front office or school admin to link your child. You can sign out and return later.
+                            </p>
+                        </div>
+                    ) : (
+                        <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
+                            {mappedChildren.map((child) => (
+                                <div
+                                    key={child.id}
+                                    className='bg-white rounded-2xl shadow-md border border-[#EEF0F6] p-5 flex flex-col gap-4'
                                 >
-                                    View Dashboard
-                                </button>
-                            </div>
-                        ))}
-                    </div>
+                                    <div className='flex items-start gap-4'>
+                                        <div className='w-12 h-12 rounded-full bg-[#515DEF1A] flex items-center justify-center shrink-0'>
+                                            <GraduationCap className='text-[#515DEF]' size={24} />
+                                        </div>
+                                        <div>
+                                            <h3 className='text-lg font-semibold text-[#0C1E5B]'>{child.name}</h3>
+                                            <p className='text-sm text-[#667085] mt-1'>{formatGradeSection(child)}</p>
+                                            <p className='text-xs text-[#808080] mt-1'>Student ID: {getStudentDisplayId(child)}</p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type='button'
+                                        onClick={() => handleSelect(child.id)}
+                                        className='w-full bg-[#515DEF] text-white text-sm py-2.5 rounded-md hover:opacity-90 transition-opacity cursor-pointer'
+                                    >
+                                        View Dashboard
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
         </main>

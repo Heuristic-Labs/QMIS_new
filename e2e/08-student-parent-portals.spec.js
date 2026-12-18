@@ -24,11 +24,25 @@ test.describe('Student and Parent portals (Phase 2)', () => {
 
   test('Parent login → dashboard → fee/attendance surfaces', async ({ page }) => {
     await browserLogin(page, SEEDS.parent)
-    await expect(page).toHaveURL(/\/parent\/dashboard|\/change-password/)
+    await expect(page).toHaveURL(/\/parent\/(dashboard|select-child)|\/change-password/)
     if (page.url().includes('/change-password')) {
       test.info().annotations.push({ type: 'note', description: 'parent forced password change gate' })
       return
     }
+
+    if (page.url().includes('/parent/select-child')) {
+      // No linked student after demo-child removal — empty state, not a broken page.
+      await expect(page.locator('body')).toContainText(/Welcome|Select Child|No children linked|No linked student/i)
+      await expect(page.locator('body')).not.toContainText('Something went wrong')
+      const headers = await apiAuthHeaders(SEEDS.parent)
+      const myFees = await fetch(`${API}/finance/my-fees`, { headers })
+      expect([200, 404].includes(myFees.status)).toBeTruthy()
+      await page.goto('/teacher/dashboard')
+      await page.waitForTimeout(800)
+      expect(page.url()).not.toMatch(/\/teacher\/dashboard/)
+      return
+    }
+
     await expect(page.locator('body')).toContainText(/Parent|Dashboard|Child|Fee|Welcome/i)
 
     const headers = await apiAuthHeaders(SEEDS.parent)
@@ -79,8 +93,9 @@ test.describe('Student and Parent portals (Phase 2)', () => {
 
     await browserLogin(page, SEEDS.parent)
     if (!page.url().includes('/change-password')) {
+      // With no linked child, guardian shell stays on select-child (or redirects there).
       await page.goto('/parent/dashboard')
-      await page.reload()
+      await expect(page).toHaveURL(/\/parent\/(dashboard|select-child)/)
       await expect(page.locator('body')).not.toContainText('Something went wrong')
     }
   })

@@ -9,13 +9,13 @@ export {
     hydrateGateDutyAssignmentsFromApi,
     saveGateDutyAssignments,
     upsertGateDutyAssignment,
-} from './gateDutyData'
+} from './gateDutyData.js'
 
 import {
     getGateDutyAssignments,
     hydrateGateDutyAssignmentsFromApi,
     saveGateDutyAssignments,
-} from './gateDutyData'
+} from './gateDutyData.js'
 
 /** @deprecated Demo fixture — kept empty for import compatibility; never seed under API. */
 export const DEFAULT_GATEKEEPER_DUTIES = []

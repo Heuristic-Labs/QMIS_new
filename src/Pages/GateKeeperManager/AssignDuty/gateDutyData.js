@@ -3,31 +3,18 @@
  * API: /api/v1/ops/gate-duty-assignments
  * Fail-closed: never invent rows when campus/ops API auth is on.
  */
-import { isApiAuthEnabled } from '../../../services/apiClient'
+import { isApiAuthEnabled } from '../../../services/apiClient.js'
 import {
     getCampusMemory,
     hydrateCampusKey,
     persistCampusJson,
     usesCampusApiForKey,
-} from '../../../services/campusJsonStore'
+} from '../../../services/campusJsonStore.js'
 
 export const GATE_DUTY_ASSIGNMENTS_KEY = 'schoolerp-security-duty-assignments-v1'
 
-const DEMO_DUTIES = [
-    {
-        id: 'DUT001',
-        dutyId: 'DUT001',
-        gateKeeperName: 'Ravi Kumar',
-        employeeId: 'GK-1001',
-        gateLocation: 'Main Gate',
-        shift: 'Morning',
-        dutyDate: '05-08-2025',
-        startTime: '07:00',
-        endTime: '13:00',
-        assignedBy: 'Gate Keeper Manager',
-        status: 'Assigned',
-    },
-]
+/** Empty default — duties come from API / manager create. */
+const DEMO_DUTIES = []
 
 const readLocal = () => {
     try {

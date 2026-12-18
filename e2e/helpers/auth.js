@@ -21,7 +21,8 @@ export const SEEDS = {
   housekeeping: { email: 'housekeepingmanager@qmis.edu', password: 'housekeeping123', home: '/housekeeping-manager/dashboard' },
   superadmin: { email: 'superadmin@qmis.edu', password: 'superadmin123', home: '/super-admin/dashboard' },
   student: { email: 'student@qmis.edu', password: 'student123', home: '/student/dashboard' },
-  parent: { email: 'parent@qmis.edu', password: 'parent123', home: '/parent/dashboard' },
+  // Parent home is select-child; dashboard only after a linked student is chosen.
+  parent: { email: 'parent@qmis.edu', password: 'parent123', home: '/parent/select-child' },
   financeAssistant: { email: 'finance.assistant@qmis.edu', password: 'finance123', home: '/account-head/dashboard' },
   stationery: { email: 'stationerystoremanager@qmis.edu', password: 'stationery123', home: '/stationery-store-manager/dashboard' },
   gatekeeper: { email: 'gatekeeper@qmis.edu', password: 'gatekeeper123', home: '/gate-keeper/dashboard' },

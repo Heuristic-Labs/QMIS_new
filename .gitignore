@@ -63,6 +63,7 @@ extracted_*.txt
 # Sanitized release report only (no accounts, credentials, hashes or private infrastructure details).
 # The sanitization / AWS migration reports stay local on purpose.
 !QMIS_RELEASE_READINESS_REPORT.md
+!QMIS_CLIENT_DELIVERY_REPORT.md
 
 # Local staff directory generated from the client sheet (real staff emails: never commit)
 src/Pages/Authentication/staffDirectory.local.js

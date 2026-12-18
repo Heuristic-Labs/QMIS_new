@@ -19,7 +19,7 @@ export const BUDGET_CATEGORIES = [
 ]
 
 export const AUTO_FILLED = {
-    requestedBy: 'Gopalakrishnan R',
+    requestedBy: '',
     department: 'Maintenance',
     sentTo: 'JD Operations',
     status: 'Pending',

@@ -11,8 +11,9 @@ test('PRO M1 - ERP Data Handover CRUD & Status Progression', async () => {
   const listRes = await proService.getErpHandovers();
   assert.equal(listRes.success, true);
   assert.ok(Array.isArray(listRes.data));
+  // Offline seed starts empty — create below; do not require fabricated demo rows.
   const initialCount = listRes.data.length;
-  assert.ok(initialCount >= 1);
+  assert.ok(initialCount >= 0);
 
   // Test 2: Validation - missing required field
   const invalidRes = await proService.createErpHandover({
@@ -69,7 +70,8 @@ test('PRO M1 - Daily Work Update CRUD & Follow-up Tracking', async () => {
   const listRes = await proService.getDailyWorkUpdates();
   assert.equal(listRes.success, true);
   assert.ok(Array.isArray(listRes.data));
-  assert.ok(listRes.data.length >= 1);
+  // Offline seed starts empty — create below.
+  assert.ok(listRes.data.length >= 0);
 
   // Test 2: Validation - missing required field
   const invalidRes = await proService.createDailyWorkUpdate({
@@ -129,6 +131,28 @@ test('PRO M1 - Compliance Stats Integration for ERP & Daily Updates', async () =
   assert.ok(typeof statsRes.data.totalDailyUpdates === 'number');
   assert.ok(typeof statsRes.data.pendingDailyVisits === 'number');
 
-  assert.ok(statsRes.data.totalErpHandovers >= 1);
-  assert.ok(statsRes.data.totalDailyUpdates >= 1);
+  // With empty seeds, totals may be zero until users create records.
+  assert.ok(statsRes.data.totalErpHandovers >= 0);
+  assert.ok(statsRes.data.totalDailyUpdates >= 0);
+
+  await proService.createErpHandover({
+    batchId: 'ERP-BATCH-STATS-1',
+    date: '2026-03-15',
+    dataCategory: 'Statutory Licensing & Fire NOC',
+    description: 'Stats probe handover',
+    handoverBy: 'PRO Officer',
+    receivedBy: 'ERP Lead',
+    recordCount: 1,
+  });
+  const dwu = await proService.createDailyWorkUpdate({
+    date: '2026-03-14',
+    officerName: 'PRO Officer',
+    licensingMatter: 'Stats probe visit',
+    authoritiesVisited: ['DEO'],
+    meetingSummary: 'Probe meeting for compliance stats.',
+  });
+  assert.equal(dwu.success, true);
+  const after = await proService.getComplianceStats();
+  assert.ok(after.data.totalErpHandovers >= 1);
+  assert.ok(after.data.totalDailyUpdates >= 1);
 });
