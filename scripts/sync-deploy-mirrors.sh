@@ -81,10 +81,11 @@ sync_backend() {
   find "$BE_ROOT" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
   rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '.pytest_cache' \
         --exclude 'uploads' --exclude 'local' --exclude '*.db' --exclude '.env' \
-        --exclude '.env.*' --exclude '.env.staging' --exclude '*.dump' --exclude '*.xlsx' \
+        --exclude '.env.*' --exclude '.env.staging' --exclude '_tmp_*' --exclude '*.dump' --exclude '*.xlsx' \
         --exclude 'cred.txt' \
         "$MONO_ROOT/backend/" "$BE_ROOT/"
-  # Keep the example template if rsync copied it; drop any other env files.
+  # rsync --exclude '.env.*' also skips .env.example, so restore the placeholder template.
+  cp -a "$MONO_ROOT/backend/.env.example" "$BE_ROOT/.env.example"
   find "$BE_ROOT" -maxdepth 1 -type f -name '.env*' ! -name '.env.example' -delete
   if [[ -d "$BE_ROOT/scripts" ]]; then
     find "$BE_ROOT/scripts" -maxdepth 1 -type f \( \

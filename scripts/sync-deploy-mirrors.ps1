@@ -114,16 +114,19 @@ function Sync-Backend {
 
     robocopy $srcBackend $Dest /E `
         /XD .venv __pycache__ .pytest_cache uploads local `
-        /XF *.db .env .env.* *.dump *.xlsx cred.txt `
+        /XF *.db .env .env.* _tmp_* *.dump *.xlsx cred.txt `
         /NFL /NDL /NJH /NJS /nc /ns /np | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy backend failed: $LASTEXITCODE" }
+
+    # robocopy /XF .env.* also skips .env.example, so restore the placeholder template.
+    Copy-Item -Path (Join-Path $srcBackend ".env.example") -Destination (Join-Path $Dest ".env.example") -Force
 
     # Drop any env/credential artifacts that may have slipped through robocopy XF quirks.
     Get-ChildItem -Force $Dest -File | Where-Object {
         $_.Name -like ".env*" -and $_.Name -ne ".env.example"
     } | Remove-Item -Force
     Get-ChildItem -Force (Join-Path $Dest "scripts") -File -ErrorAction SilentlyContinue | Where-Object {
-        $_.Name -like "_verify_client*" -or $_.Name -like "_audit_extras*" -or $_.Name -like "_list_aws*" -or $_.Name -like "_post_purge*"
+        $_.Name -like "_verify_client*" -or $_.Name -like "_audit_extras*" -or $_.Name -like "_list_aws*" -or $_.Name -like "_post_purge*" -or $_.Name -like "_tmp_*"
     } | Remove-Item -Force
 
     foreach ($item in $preserve) {
