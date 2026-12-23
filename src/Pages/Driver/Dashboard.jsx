@@ -43,6 +43,9 @@ const Dashboard = () => {
                         ? `Today’s duty: ${activeDuty.dutyType || activeDuty.shift || 'Trip'} · ${activeDuty.dutyStatus || activeDuty.status || 'Assigned'} on ${activeDuty.routeName || ctx.routeName}`
                         : 'No active duty for today yet. Check My Duty when Transport Manager assigns one.'}
                 </p>
+                <p className='text-xs text-[#667085] mt-2'>
+                    Vehicle GPS is loaded from the assigned ProTrack device on the operational dashboard.
+                </p>
                 <div className='mt-4 flex flex-wrap gap-3'>
                     <NavLink
                         to='/driver/my-duty'

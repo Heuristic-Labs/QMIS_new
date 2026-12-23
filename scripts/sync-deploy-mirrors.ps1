@@ -38,8 +38,19 @@ function Ensure-GitRepo([string]$Path, [string]$RemoteUrl) {
 function Sync-Frontend {
     param([string]$Dest)
     Ensure-GitRepo $Dest "https://github.com/Heuristic-Labs/QMIS_frontend.git"
-    $keep = @(".git")
-    Get-ChildItem -Force $Dest | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Recurse -Force
+
+    # Preserve deploy-only files that live only on the mirror (not copied from monorepo).
+    $preserve = @("Dockerfile", ".dockerignore", "nginx.conf", ".github")
+    $tmpPreserve = Join-Path $env:TEMP ("qmis-fe-preserve-" + [guid]::NewGuid().ToString("n"))
+    New-Item -ItemType Directory -Force -Path $tmpPreserve | Out-Null
+    foreach ($item in $preserve) {
+        $p = Join-Path $Dest $item
+        if (Test-Path $p) {
+            Copy-Item -Path $p -Destination (Join-Path $tmpPreserve $item) -Recurse -Force
+        }
+    }
+
+    Get-ChildItem -Force $Dest | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
 
     $items = @(
         "package.json", "package-lock.json", "vite.config.js", "index.html",
@@ -52,6 +63,14 @@ function Sync-Frontend {
             Copy-Item -Path $src -Destination (Join-Path $Dest $item) -Recurse -Force
         }
     }
+
+    foreach ($item in $preserve) {
+        $p = Join-Path $tmpPreserve $item
+        if (Test-Path $p) {
+            Copy-Item -Path $p -Destination (Join-Path $Dest $item) -Recurse -Force
+        }
+    }
+    Remove-Item -Recurse -Force $tmpPreserve
 
     $readme = @"
 # QMIS ERP — Frontend (deploy mirror)
@@ -78,24 +97,55 @@ Synced from monorepo commit: $(git -C $MonoRoot rev-parse --short HEAD)
 function Sync-Backend {
     param([string]$Dest)
     Ensure-GitRepo $Dest "https://github.com/Heuristic-Labs/QMIS_backend.git"
-    $keep = @(".git")
-    Get-ChildItem -Force $Dest | Where-Object { $keep -notcontains $_.Name } | Remove-Item -Recurse -Force
 
     $srcBackend = Join-Path $MonoRoot "backend"
+    # Preserve deploy-only files that live only on the mirror (not in monorepo).
+    $preserve = @("Dockerfile", ".dockerignore", ".github")
+    $tmpPreserve = Join-Path $env:TEMP ("qmis-be-preserve-" + [guid]::NewGuid().ToString("n"))
+    New-Item -ItemType Directory -Force -Path $tmpPreserve | Out-Null
+    foreach ($item in $preserve) {
+        $p = Join-Path $Dest $item
+        if (Test-Path $p) {
+            Copy-Item -Path $p -Destination (Join-Path $tmpPreserve $item) -Recurse -Force
+        }
+    }
+
+    Get-ChildItem -Force $Dest | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
+
     robocopy $srcBackend $Dest /E `
-        /XD .venv __pycache__ .pytest_cache uploads `
-        /XF *.db .env .env.staging `
+        /XD .venv __pycache__ .pytest_cache uploads local `
+        /XF *.db .env .env.* *.dump *.xlsx cred.txt `
         /NFL /NDL /NJH /NJS /nc /ns /np | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy backend failed: $LASTEXITCODE" }
 
+    # Drop any env/credential artifacts that may have slipped through robocopy XF quirks.
+    Get-ChildItem -Force $Dest -File | Where-Object {
+        $_.Name -like ".env*" -and $_.Name -ne ".env.example"
+    } | Remove-Item -Force
+    Get-ChildItem -Force (Join-Path $Dest "scripts") -File -ErrorAction SilentlyContinue | Where-Object {
+        $_.Name -like "_verify_client*" -or $_.Name -like "_audit_extras*" -or $_.Name -like "_list_aws*" -or $_.Name -like "_post_purge*"
+    } | Remove-Item -Force
+
+    foreach ($item in $preserve) {
+        $p = Join-Path $tmpPreserve $item
+        if (Test-Path $p) {
+            Copy-Item -Path $p -Destination (Join-Path $Dest $item) -Recurse -Force
+        }
+    }
+    Remove-Item -Recurse -Force $tmpPreserve
+
     $gi = @"
 .env
+.env.*
+!.env.example
 .venv
 __pycache__/
 .pytest_cache/
 *.db
 .env.staging
 uploads/
+local/
+**/cred.txt
 "@
     Set-Content -Path (Join-Path $Dest ".gitignore") -Value $gi -Encoding utf8
     New-Item -ItemType Directory -Force -Path (Join-Path $Dest "uploads") | Out-Null

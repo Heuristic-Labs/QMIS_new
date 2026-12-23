@@ -8,6 +8,65 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 23 December 2026 — GPS production deployment preparation
+
+- Isolated the completed live GPS work from unrelated biometric, Archify, and local audit-script changes. Prepared a selective main-repository commit for the authorized ProTrack APIs, live Track Bus screens, three-account configuration, tests, and deploy-mirror preserve scripts.
+- Read-only production database check: Alembic is already `0033_temp_credential_expiry` and `users.temp_password_expires_at` is present. GPS needs no new migration. Earlier notes that live was still on 0032 are out of date.
+- Production transport records currently include Route 1 `TN58BB3769` with its IMEI, plus two other vehicles and incomplete assignments. Routes 2–13 and Route 11 are not loaded. The fleet loader was not run against production.
+- Required backend secrets are the six `PROTRACK_*` keys for QMISAPI, RAMCOAPI, and NMINFOTECHAPI, plus `ESSL_ADMS_ENABLED=false`. The current operator account cannot read ECS task definitions or Secrets Manager, so DevOps must confirm those keys on the approved path. No secret values were printed or changed.
+- Local frontend production build passed and no longer contains demo Track Bus strings. Full pytest **1208 passed**, 6 skipped. Linux `docker build` could not run here because Docker, WSL, and Hypervisor Platform are unavailable.
+- Nothing was deployed. Deploy mirrors were not pushed. Production records and AWS resources were not modified. `ESSL_ADMS_ENABLED` remains false.
+- Open: explicit approval to back up production, confirm ECS ProTrack secrets, load/reconcile the 13-bus records, push backend then frontend mirrors, and verify live GPS. Route 11 still needs vendor authorization.
+
+---
+
+## 23 December 2026 — Three-account ProTrack reconciliation
+
+- Authenticated all three client ProTrack accounts: QMISAPI, RAMCOAPI, and NMINFOTECHAPI. Combined unique vendor devices: 38. QMISAPI holds 12 of the 13 school-bus IMEIs. RAMCOAPI listed 25 devices, none of them the school buses. NMINFOTECHAPI also lists Route 1, which is recorded as a duplicate IMEI. Tracking prefers QMISAPI.
+- Reconciled the client mapping for all 13 buses. Route 11 was added on the local clone as `TN58BL4028` / `355710090438966`. All three vendor accounts still refuse that IMEI with `can't access to 355710090438966`. Route 11 stays vendor unavailable. Route 12 remains `TN58AL8510` even though the vendor device name says Route No 11.
+- Local Transport Manager Route Data showed 13 cards with live or stale vendor positions. Route 2 Track Bus showed live GPS, 50 km/h, and ETA unavailable. Parent, Student, and Driver screens failed closed because the clone has no transport assignment or driver vehicle. No demo students or assignments were added.
+- Tests: full pytest **1208 passed**, 6 skipped. GPS Playwright **6 passed**. Frontend production build passed. Live AWS `/protrack/fleet` still returns 404. Nothing was deployed. Production records and secrets were not changed. `ESSL_ADMS_ENABLED` remains false.
+- Open: vendor must add Route 11; approved deploy of the GPS backend and frontend; real student and driver allocations before those portals can show an assigned bus.
+
+---
+
+## 23 December 2026 — Live ProTrack GPS wiring
+
+- Reused the existing ProTrack backend and mapped the 12 school buses that already have ERP plates and IMEIs. Route 11 IMEI `355710090438966` stayed unmapped: it is not in the ERP master and not on the vendor accounts. No other bus device was assigned to Route 11.
+- Added authorized GPS APIs so Parent/Student, Transport Manager, and Driver screens resolve the assigned vehicle on the server. Arbitrary IMEI tracking is blocked. Parent and student payloads no longer carry device IMEIs.
+- Replaced sample Track Bus maps with a shared live map and 20-second polling. Speed comes from the vendor when present. ETA stays unavailable. Last valid positions are kept and labelled stale.
+- Local authorized vendor pilot: 38 devices listed, positions for 12 of 13 buses. Transport Manager Route Data and Route 1 Track Bus showed those last-known positions. Speeds were 0 and the UI marked the positions stale because the last GPS times were older than five minutes.
+- Clone browser checks: Transport Manager live fleet worked. Seed parent/student/driver logins had no linked child, student profile, or driver vehicle, so those portals failed closed with no sample map.
+- Live AWS is unchanged. Deployed frontend chunks still contain the old demo Track Bus strings. Nothing was pushed or deployed. Production secrets and biometric settings were not modified. `ESSL_ADMS_ENABLED` remains false.
+- Tests: full pytest **1203 passed**, 6 skipped. GPS Playwright **6 passed**. Full Playwright **60 passed**, 1 unrelated lesson-plan timeout. Frontend production build passed. Linux Docker build was not run because Docker is not installed.
+- Open: approved deploy of the GPS frontend/backend; confirm Route 11 with the vendor; add real student and driver allocations before those portals can show an assigned bus; inspect production ProTrack secrets through the approved ECS path.
+
+---
+
+## 23 December 2026 — Live bus tracking check
+
+- Checked live QMIS bus tracking on the AWS site. Health is OK, and `/api/v1/protrack/status`, `/devices`, and `/track` are deployed and require login.
+- Live Parent/Student Track Bus still shows a static sample map and the notice that a GPS provider is not connected. Transport Manager Route Data / Track Bus still shows **DEMO ROUTE — NOT LIVE GPS** with sample speed and ETA.
+- The live screens do not call ProTrack. CloudWatch for `/ecs/qmis-backend` over the last 30 days has 8 ProTrack requests, all 401/403 probes; none returned a live bus position.
+- On 16 December, ProTrack vendor accounts returned positions for 12 of 13 buses in a local check. Route 11 IMEI `355710090438966` was still missing from those accounts. That vendor check is separate from the live Track Bus screens.
+- Targeted pytest: 5 passed (`test_protrack_proxy.py`, `test_frontend_production_readiness_static.py`).
+- Open: wire live Track Bus to ProTrack after school credentials and vehicle IMEI mapping are confirmed on AWS; confirm Route 11 with the vendor.
+
+---
+
+## 22 December 2026 — Archify overview, screenshots, and school biometric setup guide
+
+- Rebuilt the single current architecture diagram from `main.py`, Alembic head **0033**, and the 40 frontend API clients.
+- Added the routers that were missing from the old October diagram: Library, Geo, eSSL/ADMS, and substitute duties (grouped under Workflows).
+- Pinned diagram evidence to revision `9aaf4b3`. Updated `backend/docs/ARCHITECTURE_OVERVIEW.md` to match.
+- Automated Archify gates passed. A layout repair was tried and rolled back because it placed PostgreSQL/uploads inside the auth boundary. Crossings remain around the FastAPI hub.
+- Captured sample document screenshots on the Desktop folder `QMIS_sample_screenshots`: live sign-in, architecture overview, Super Admin / Admin / Principal / Front Office / HR dashboards, Fees Management, and Admission List.
+- Wrote the school biometric setup guide for the firewall case: keep eTimeTrackLite, run the on-site agent, no public school URL. Sample agent punches appeared on Admin Biometric attendance as Pending mapping.
+- Exported that school guide as Word and PDF on the Desktop: `QMIS_School_Biometric_Setup.docx` and `QMIS_School_Biometric_Setup.pdf`.
+- Open: some API routes still cross near FastAPI; real campus punches still need the school PC agent running.
+
+---
+
 ## 18 December 2026 — AWS live integrations + A–D + Phase E cleanup + local regression
 
 - ECS integrations live; `ESSL_ADMS_ENABLED=false`; Alembic **0032** (0033 / ECS deploy still not approved).

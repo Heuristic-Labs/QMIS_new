@@ -22,6 +22,20 @@ export const trackProtrackImeisApi = (imeis, panel) => {
     return apiRequest(`/protrack/track?${params.toString()}`)
 }
 
+export const getMyBusTrackApi = (studentId) => {
+    const qs = studentId ? `?studentId=${encodeURIComponent(studentId)}` : ''
+    return apiRequest(`/protrack/my-bus${qs}`)
+}
+
+export const getFleetTrackApi = () => apiRequest('/protrack/fleet')
+
+export const getVehicleTrackApi = (vehicleId) =>
+    apiRequest(`/protrack/vehicles/${encodeURIComponent(vehicleId)}`)
+
+export const getDriverTrackApi = () => apiRequest('/protrack/driver')
+
+export const getMyTransportApi = () => apiRequest('/ops/my-transport')
+
 export const datastatusLabel = (code) =>
     ({
         1: 'Never online',
@@ -30,3 +44,9 @@ export const datastatusLabel = (code) =>
         4: 'Offline',
         5: 'Blocked',
     })[Number(code)] || 'Unknown'
+
+export const formatGpsTime = (gpstime) => {
+    const seconds = Number(gpstime)
+    if (!Number.isFinite(seconds) || seconds <= 0) return 'Unavailable'
+    return new Date(seconds * 1000).toLocaleString()
+}

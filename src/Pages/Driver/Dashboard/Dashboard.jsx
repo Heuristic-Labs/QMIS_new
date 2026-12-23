@@ -20,15 +20,19 @@ import {
 } from 'lucide-react'
 import { IntegrationNotice } from '../../../Common/ui'
 import { isApiAuthEnabled } from '../../../services/apiClient'
+import useProtrackLive from '../../../Common/Transport/useProtrackLive'
+import LiveBusMap from '../../../Common/Transport/LiveBusMap'
+import { formatGpsTime } from '../../../services/protrackApi'
 
 const Dashboard = () => {
     const apiMode = isApiAuthEnabled()
+    const live = useProtrackLive({ mode: 'driver', enabled: apiMode })
     const [isDutyActive, setIsDutyActive] = useState(false)
-    const [dutyMessage, setDutyMessage] = useState('No active trip assigned. Waiting for duty roster / live route feed.')
+    const [dutyMessage, setDutyMessage] = useState('No active trip assigned. Vehicle GPS uses the assigned ProTrack device, not the driver phone.')
     const stops = []
     const currentStudents = []
     const currentStopIdx = 0
-    const speed = 0
+    const speed = live.vehicle?.speed
     const totalBoarded = 0
     const totalExpected = 0
     const boardingPct = 0
@@ -39,7 +43,7 @@ const Dashboard = () => {
             setDutyMessage('Duty stopped. No live trip telemetry is connected.')
         } else {
             setIsDutyActive(true)
-            setDutyMessage('Duty marked active locally. Live GPS, fuel, and stop manifests require transport API feed.')
+            setDutyMessage('Duty marked active locally. Vehicle GPS is read from the assigned ProTrack device. Fuel and stop manifests remain separate.')
         }
     }
 
@@ -47,10 +51,32 @@ const Dashboard = () => {
         <div className="space-y-6 pb-12">
             {apiMode && (
                 <IntegrationNotice
-                    state='failed'
-                    title='Driver trip telemetry unavailable'
-                    description='Live route stops, GPS, fuel level, and passenger manifests are not connected. The trip UI stays empty instead of inventing Surampatti / demo GPS / fuel figures.'
+                    state={live.state === 'live' ? 'connected' : live.error ? 'failed' : 'disconnected'}
+                    title={live.assigned === false ? 'No assigned vehicle GPS' : 'Driver vehicle GPS'}
+                    description={
+                        live.error
+                        || (live.assigned === false
+                            ? 'No vehicle is assigned to this driver, so GPS stays off.'
+                            : `GPS ${live.state || 'waiting'}. Last update: ${formatGpsTime(live.vehicle?.gpstime)}. Fuel and stop manifests are separate from GPS.`)
+                    }
                 />
+            )}
+
+            {apiMode && live.assigned && (
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <LiveBusMap
+                        vehicle={live.vehicle}
+                        livePosition={live.livePosition}
+                        routeName="Assigned vehicle"
+                        vehicleNumber={live.vehicle?.vehicleNumber}
+                        driverName=""
+                        busLabel={live.vehicle?.vehicleNumber}
+                        state={live.state}
+                        stale={live.stale}
+                        loading={live.loading}
+                        error={live.error}
+                    />
+                </div>
             )}
 
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
@@ -64,7 +90,7 @@ const Dashboard = () => {
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <h1 className="text-xl font-bold text-slate-800">Driver Live Operational Dashboard</h1>
                                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                                        No assigned vehicle
+                                        {live.vehicle?.vehicleNumber || 'No assigned vehicle'}
                                     </span>
                                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-[#515DEF] border border-indigo-100">
                                         No active route
@@ -81,7 +107,7 @@ const Dashboard = () => {
                         <div className="text-right hidden sm:block">
                             <div className="text-xs text-slate-400 font-medium">GPS Tracking</div>
                             <div className="text-xs font-bold text-slate-500 flex items-center justify-end gap-1">
-                                <Radio className="w-3.5 h-3.5" /> Offline
+                                <Radio className="w-3.5 h-3.5" /> {live.state === 'live' ? 'Online' : (live.state || 'Offline')}
                             </div>
                         </div>
 
@@ -135,8 +161,8 @@ const Dashboard = () => {
                         <div className="text-xs text-blue-600 font-medium mt-0.5">0 of 0 stops</div>
                     </div>
                     <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between">
-                        <span>Speed: <strong className="text-slate-700">{speed} km/h</strong></span>
-                        <span>ETA: <strong className="text-slate-700">—</strong></span>
+                        <span>Speed: <strong className="text-slate-700">{speed != null ? `${speed} km/h` : 'Unavailable'}</strong></span>
+                        <span>ETA: <strong className="text-slate-700">ETA unavailable</strong></span>
                     </div>
                 </div>
 

@@ -1,8 +1,10 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import BusTrackingMap from './Components/BusTrackingMap'
-import { getRouteById } from '../RouteManagement/routeManagementData'
+import LiveBusMap from '../../../Common/Transport/LiveBusMap'
+import useProtrackLive from '../../../Common/Transport/useProtrackLive'
+import { getRouteById, hydrateRoutesFromApi } from '../RouteManagement/routeManagementData'
+import IntegrationNotice from '../../../Common/ui/IntegrationNotice'
 
 const Field = ({ label, value }) => (
     <div className='flex flex-col gap-y-1'>
@@ -11,18 +13,22 @@ const Field = ({ label, value }) => (
     </div>
 )
 
-const TRACKING_PRESETS = [
-    { busIndex: 54, stats: { progress: '~55%', distanceLeft: '3.2 km', eta: '~8 min', speed: '32 km/h' } },
-    { busIndex: 38, stats: { progress: '~40%', distanceLeft: '4.1 km', eta: '~11 min', speed: '28 km/h' } },
-    { busIndex: 62, stats: { progress: '~65%', distanceLeft: '2.4 km', eta: '~6 min', speed: '35 km/h' } },
-    { busIndex: 28, stats: { progress: '~30%', distanceLeft: '5.0 km', eta: '~14 min', speed: '26 km/h' } },
-]
-
 const TrackBus = () => {
     const { id } = useParams()
     const navigate = useNavigate()
-    const route = getRouteById(id)
-    const trackingPreset = TRACKING_PRESETS[(parseInt(route?.id?.split('-')[1] ?? '1', 10) - 1) % TRACKING_PRESETS.length]
+    const [route, setRoute] = useState(() => getRouteById(id))
+
+    useEffect(() => {
+        hydrateRoutesFromApi().finally(() => setRoute(getRouteById(id)))
+    }, [id])
+
+    const vehicleId = route?.vehicleId || route?.id || ''
+    const live = useProtrackLive({
+        mode: 'vehicle',
+        vehicleId,
+        enabled: Boolean(vehicleId),
+    })
+    const gps = live.vehicle
 
     return (
         <section className='space-y-6'>
@@ -50,6 +56,14 @@ const TrackBus = () => {
                             {' · '}
                             <span>{route.distance} · {route.estimatedTime}</span>
                         </p>
+                        <IntegrationNotice
+                            className='mt-3'
+                            state={live.error ? 'failed' : gps?.state === 'live' ? 'connected' : 'disconnected'}
+                            title={gps?.state === 'live' ? 'Live GPS connected' : 'GPS status'}
+                            description={live.error || (gps?.mappingStatus === 'vendor_unavailable'
+                                ? 'This route GPS IMEI is not available on the vendor account. Another bus is not substituted.'
+                                : 'Showing the authorized ProTrack position for this route vehicle.')}
+                        />
                     </div>
 
                     <div className='bg-white rounded-2xl shadow-md p-4'>
@@ -65,22 +79,25 @@ const TrackBus = () => {
                             <Field label='Drop Time' value={route.dropTime} />
                             <Field label='Total Stops' value={route.totalStops} />
                             <Field label='Support Staff' value={route.supportStaff} />
+                            <Field label='GPS mapping' value={gps?.mappingStatus} />
+                            <Field label='GPS IMEI' value={gps?.imei || route.gpsImei || route.imei} />
+                            <Field label='Vendor account' value={(gps?.vendorAccounts || []).join(', ')} />
                         </div>
                     </div>
 
                     <div className='bg-white rounded-2xl shadow-md overflow-hidden'>
-                        <BusTrackingMap
+                        <LiveBusMap
+                            vehicle={gps}
+                            livePosition={live.livePosition}
                             routeName={route.routeName}
                             vehicleNumber={route.vehicleNumber}
                             driverName={route.driverName}
                             driverContact={route.driverContact}
-                            startLocation={route.startLocation}
-                            startSubtitle='Pickup Point'
-                            endLocation={route.endLocation}
-                            endSubtitle='School Campus'
-                            busLabel={route.vehicleId}
-                            stats={trackingPreset.stats}
-                            busIndex={trackingPreset.busIndex}
+                            busLabel={route.vehicleNumber || route.vehicleId}
+                            state={gps?.state || live.state}
+                            stale={live.stale || gps?.stale}
+                            loading={live.loading}
+                            error={live.error}
                         />
                     </div>
                 </>
