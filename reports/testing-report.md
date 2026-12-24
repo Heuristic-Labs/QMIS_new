@@ -1,6 +1,25 @@
 # Testing report
 
-## Latest run (24 December 2026 — production deploy of remaining modules)
+## Latest run (24 December 2026 — final LMS, transport, canteen and Home Fun gaps)
+
+| Check | Result |
+|---|---|
+| Focused gap, student leave, Home Fun and remaining ops pytest | **15 passed** |
+| Remaining workflow pytest | **3 passed** |
+| Academic access and collections pytest | **35 passed** |
+| Full backend pytest | **1229 passed**, 6 skipped, 1 warning (12 min 5 s) |
+| Frontend production build | Passed |
+| Backend ECS deploy | Workflow `51629918962` success |
+| Frontend ECS deploy | Workflow `51629912284` success |
+| Live `/health` | HTTP 200, `{"status":"ok"}` |
+| Live Director LMS | Student and teacher Home Fun lists loaded with 0 live assignments |
+| Live transport expenses | Fuel tab showed 1 campus row. Service and other tabs showed empty tables |
+| Live canteen reports | 1 live order. CSV and Excel enabled. Order Summary still unavailable |
+| Live Home Fun access | Unauthenticated 401. Pending-placement student has no portal login, so the new empty state was not opened live |
+| ADMS | `admsEnabled` false |
+| Notes | Genuine school records were not modified. Hostel fees, MFP, exam weightage, payment, GPS, email, WhatsApp and biometric settings were not changed. |
+
+## Earlier run (24 December 2026 — production deploy of remaining modules)
 
 | Check | Result |
 |---|---|

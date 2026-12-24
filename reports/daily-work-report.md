@@ -8,6 +8,18 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 24 December 2026 — Final LMS, transport, canteen and Home Fun gaps closed
+
+- Director student and teacher LMS homework lists now load from the existing Home Fun assignment and submission APIs. Sample homework names were removed.
+- Transport expenses no longer fall back to sample fuel, service or other rows. The live page shows campus records, or an empty table when a tab has none.
+- Authorized canteen managers can export the currently filtered campus report rows as CSV or Excel. Order Summary remains unavailable.
+- Students without class and section still cannot see class Home Fun work. The student empty state now says class and section are not allocated yet.
+- Hostel fees, MFP, exam weightage, payment, GPS, email, WhatsApp and biometric attendance were left unchanged. No genuine school records were created or edited.
+- Focused pytest passed. Full backend pytest **1229 passed**, 6 skipped. Frontend production build passed.
+- Commit `4bf9706` was pushed to `qmis/main`. Deploy mirrors: frontend `285999a`, backend `2deedf9`. Both ECS workflows succeeded. Live Director LMS, transport expenses and canteen reports were checked. The one live pending-placement student has no portal login, so that empty state was not opened in the browser.
+
+---
+
 ## 24 December 2026 — Remaining modules deployed
 
 - The remaining pending and partial ERP modules were committed as `80a77eb` and pushed to `qmis/main`.
