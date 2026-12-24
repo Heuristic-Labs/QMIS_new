@@ -1,15 +1,28 @@
 # Testing report
 
-## Latest run (23 December 2026 — GPS production deployment preparation)
+## Latest run (24 December 2026 — production deploy of remaining modules)
 
 | Check | Result |
 |---|---|
-| Full backend pytest | **1208 passed**, 6 skipped, 1 warning (~11.9 min) |
-| GPS pytest (`test_protrack_gps.py`, `test_protrack_accounts.py`, production-readiness static) | **16 passed** |
-| Frontend GPS source tests | **2 passed** |
-| Frontend production build | Passed. Built assets contain `/protrack/fleet`, `/protrack/my-bus`, `/protrack/driver`, `ETA unavailable`, and `VENDOR UNAVAILABLE`. Demo strings `DEMO ROUTE`, `NOT LIVE GPS`, and `Palanganatham` are absent |
-| Live production Alembic (read-only) | `0033_temp_credential_expiry`. `users.temp_password_expires_at` present. GPS needs no migration |
-| Live AWS `/health` | 200 |
-| Live `/api/v1/protrack/fleet`, `/my-bus`, `/driver` | 404 — authorized GPS APIs are not deployed |
-| Linux container build | Not run. Docker, WSL, and Hypervisor Platform are unavailable on this machine |
-| Notes | Mocked and local tests are not live-tracking proof. Production was not deployed. Mirrors were not pushed. Production records, secrets, and biometric settings were not changed. `ESSL_ADMS_ENABLED` remains false. |
+| Targeted backend pytest | **72 passed** (`test_student_leave_and_home_fun`, `test_remaining_pending_ops`, `test_admin_users`, `test_hr_modules`, `test_exams`) |
+| Full backend pytest | **1221 passed**, 6 skipped (reused; application code unchanged after that run) |
+| Frontend unit tests | **382** tests, **358 passed**, **24 failed**. Rechecked: pre-existing demo/assertion failures, not production defects from this release |
+| Frontend production build | Passed |
+| PostgreSQL migration tests | **56 passed** (reused). No new Alembic revision |
+| Backend ECS deploy | Workflow `51618754541` success |
+| Frontend ECS deploy | Workflow `51618762008` success |
+| Live `/health` | HTTP 200, `{"status":"ok"}` |
+| Live sign-in and admin pages | Admin login succeeded. Dashboard, student leave, roles, admissions and staff leave loaded |
+| Live module APIs | Unauthenticated 401. Authorized admin GET 200 for the updated collections |
+| ADMS | `admsEnabled` false |
+| Notes | Genuine school records were not modified. Payment, GPS, email, WhatsApp and biometric settings were not changed. |
+
+## Earlier run (24 December 2026 — remaining pending and partial functionalities)
+
+| Check | Result |
+|---|---|
+| Full backend pytest | **1221 passed**, 6 skipped, 1 warning (9 min 24 s) |
+| Frontend unit tests | **382** tests, **358 passed**, **24 failed** |
+| Playwright e2e | **61 passed**, 0 failed (clone database, API 8010, app 5174) |
+| PostgreSQL migration tests | **56 passed** |
+| Frontend production build | Passed |

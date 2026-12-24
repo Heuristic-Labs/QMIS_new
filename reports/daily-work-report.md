@@ -8,6 +8,103 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 24 December 2026 — Remaining modules deployed
+
+- The remaining pending and partial ERP modules were committed as `80a77eb` and pushed to `qmis/main`.
+- Deploy mirrors were updated: backend `5a1a563`, frontend `5306a34`. Dockerfiles, nginx and GitHub workflows were kept. Unrelated biometric, Archify and ESSL files were left out of the mirrors.
+- Both ECS workflows succeeded. Live `/health` returned 200. Live sign-in worked with an authorized admin account. New module APIs returned 401 without login and 200 after admin login. Admin student leave, roles, admissions and staff leave pages loaded. No genuine school records were changed. ADMS remained disabled.
+- No database migration was required, so no production backup was taken. Hostel invoice rules and the MFP template remain open.
+
+---
+
+## 24 December 2026 — Remaining pending and partial ERP functionalities
+
+- Finished the remaining pending and partial modules with small, backward-compatible changes. Working login, admissions, timetable, exams, staff leave, attendance, finance, front office, GPS, payment, email, WhatsApp and biometric paths were left in place.
+- Student leave, Home Fun submissions, PRO challans, CCTV retention logs, shared audit deviations, maintenance registers and housekeeping approvals now save on the campus database. Admin and Super Admin can edit role permissions with lockout and escalation checks.
+- HR profile fields persist without changing employee IDs, emails or passwords. Transport budget figures now come from the finance ledger. Canteen, housekeeping, maintenance and IT reports read server records and show empty tables when there is no data. Task, admission, leave and lesson-plan lists can export the loaded rows.
+- Hostel charges stay on the hostel payments register until the school confirms invoice rules. The MFP page keeps the interim summary because the approved template is not in the repository. Exam weightage still locks class-wide once a cycle has started.
+- Local checks used a disposable clone database. Full pytest **1221 passed**, 6 skipped. Frontend unit tests **382** tests, **358 passed**, **24 failed** (same pre-existing failures). Playwright **61 passed**. PostgreSQL migration tests **56 passed**. Frontend production build passed.
+- Live employee statuses were not changed. Open at that point: hostel invoice rules, MFP template, and production deploy.
+- The verification write-up is `QMIS_FINAL_FUNCTIONAL_VERIFICATION_REPORT.md`.
+
+---
+
+## 24 December 2026 — HR deactivate fix pushed
+
+- Reviewed the HR employee save changes. Deactivate and Activate now wait for the server save, and a bulk save no longer fails when the register includes roles HR cannot assign.
+- HR backend tests: **36 passed**. The four HR files were committed as `3879f76` and pushed to `qmis/main`.
+- The same HR fix was then pushed to the deploy mirrors: backend `3dc3110` on `QMIS_backend`, frontend `f91a844` on `QMIS_frontend`.
+- Both ECS deploy workflows succeeded. Live `/health` returned 200 after the deploy.
+- The live HR Employees page now shows the server-save wording. The old browser-only save text is gone.
+- Full pytest **1213 passed**, 6 skipped, in 12 minutes 6 seconds.
+- Unrelated local files were left uncommitted. Open: signed-in live HR Activate and Deactivate refresh check.
+
+---
+
+## 24 December 2026 — Live HR activate and deactivate check
+
+- Signed in to the live HR portal and checked Employees. Deactivate and Activate still change the row on screen only. After refresh, the previous status returns.
+- The live page still uses the earlier browser-only save text. The live API also refused the HR employee save because the register includes roles HR cannot assign, such as Accounts.
+- No live employee status was left changed. Rahul Mehta remained Active. Priya Sharma remained Inactive, matching the status found before the check.
+
+---
+
+## 24 December 2026 — HR employee deactivate
+
+- HR Employees Deactivate changed the status on screen only after a delayed save. Refreshing the page reloaded the previous Active status from the server.
+- Deactivate and Activate now save the employee register to the API before the list updates. After refresh, the employee remains Inactive, and the linked login stays blocked while the status is Inactive.
+- Checked in the HR Employees screen: deactivate, refresh, status stays Inactive; activate, refresh, status returns to Active. The test employee used for this check was restored to Active.
+- Full pytest **1209 passed**, 6 skipped, in 12 minutes 12 seconds.
+
+---
+
+## 24 December 2026 — Client project completion report
+
+- Prepared the official client handover document, *QMIS ERP – Project Completion and Implementation Report*, for Queen Mira International School. The same 40-page report was issued as `documentation/client-handover/QMIS_ERP_Project_Completion_Report.docx` and `documentation/client-handover/QMIS_ERP_Project_Completion_Report.pdf`.
+- The report covers the delivered ERP solution in 18 chapters: architecture, technology, modules, 34 role portals, workflows, the 59-table schema, APIs, integrations, AWS hosting, security, verified testing, operations, deliverables and blank acceptance signatures.
+- Content was checked against the application source, schema manifest, role routes and live production health. Integration chapters distinguish implemented capability from the current production posture. No passwords, tokens or personal records were included.
+- Full pytest **1208 passed**, 6 skipped, in 12 minutes 35 seconds. Frontend unit tests: **382** tests, **358 passed**, **24 failed**. Frontend production build passed. Live `/health` and the production sign-in page both returned HTTP 200.
+- After the architecture review, the handover report was corrected so that password sign-in, API one-time-code endpoints, ProTrack map verification, and the PRO functional list match the running application. The DOCX and PDF remain 40 pages. Chapter and section page numbers were rechecked.
+- The handover report now records Heuristic Labs as the organisation that implemented and completed QMIS ERP. The cover, document control, executive summary, conclusion and acceptance pages were updated. Signature fields remain blank.
+- Application source, databases, AWS resources and credentials were not changed. Nothing was committed, pushed or deployed.
+
+---
+
+## 24 December 2026 — Recovery admin logins
+
+- Two new live logins were created because the earlier admin passwords were forgotten: `admin1@qmis.edu` with role admin, and `superadmin1@qmis.edu` with role superadmin.
+- Both accounts are active on campus `QMIS-MDU`, with no forced password change. The original `admin@qmis.edu` and `superadmin@qmis.edu` accounts were left unchanged.
+- Live `/api/v1/auth/login` returned 200 for both new emails. Tokens and passwords were not printed.
+- Temporary helper scripts were deleted. The SSM tunnel was closed after the check.
+- Full pytest **1208 passed**, 6 skipped. Biometric settings were not changed. `ESSL_ADMS_ENABLED` was left false.
+- Open: authorized signed-in live GPS check; confirm ECS ProTrack secrets; vendor authorization for Route 11; leftover sample rows on student Bus Route Details; school biometric agent install and mapping.
+
+---
+
+## 24 December 2026 — Live admin login restore
+
+- The live `admin@qmis.edu` and `superadmin@qmis.edu` accounts were already present and active. A new user insert was not needed.
+- The stored hashes did not match the passwords supplied for those two accounts, which is why live sign-in returned `Invalid email or password.`
+- Both accounts were updated in the production database through the approved tunnel. The new bcrypt hashes were verified locally. Live `/api/v1/auth/login` then returned 200 for both emails. Tokens and passwords were not printed.
+- Temporary helper scripts were deleted. The SSM tunnel was closed after the check.
+- Full pytest **1208 passed**, 6 skipped. Biometric settings were not changed. `ESSL_ADMS_ENABLED` was left false.
+- Open: authorized signed-in live GPS check; confirm ECS ProTrack secrets; vendor authorization for Route 11; leftover sample rows on student Bus Route Details; school biometric agent install and mapping.
+
+---
+
+## 23 December 2026 — Approved live GPS deploy
+
+- Production was backed up first (`qmis_erp_pre_phase_e_20261223_155933.dump`). A disposable restore was verified, then that disposable database was dropped.
+- After approval, the 13 school-bus plate/IMEI records were loaded. Route 1 kept its existing live ids. Routes 2–13, including Route 11 `TN58BL4028`, were created. Users 207 and students 6 were unchanged. Alembic stayed on `0033_temp_credential_expiry`. No GPS migration was applied.
+- Backend mirror `f588447` deployed successfully. Live `/health` is 200. The new GPS APIs now return 401 without login, where `/fleet` previously returned 404.
+- Frontend mirror `cf843bc` deployed successfully. Live sign-in is up and shows Live API. Released Track Bus bundles contain the ProTrack endpoints and no longer contain `DEMO ROUTE`, `NOT LIVE GPS`, or `Palanganatham`. Unauthenticated Track Bus URLs redirect to sign-in.
+- A fresh vendor check still returned last-known positions for 12 of 13 buses. Route 11 IMEI `355710090438966` is still unauthorized on all three accounts.
+- Live GPS is not marked complete. Production staff passwords were not used, so signed-in Transport Manager / Parent / Student / Driver screens have not yet shown genuine bus positions on AWS. ECS secret names remain unreadable to this operator account.
+- Full pytest **1208 passed**, 6 skipped. Biometric settings were not changed. `ESSL_ADMS_ENABLED` was left false. The monorepo was not pushed; only the deploy mirrors were pushed.
+- Open: authorized signed-in live GPS check; confirm ECS ProTrack secrets; vendor authorization for Route 11; leftover sample rows on student Bus Route Details.
+
+---
+
 ## 23 December 2026 — GPS production deployment preparation
 
 - Isolated the completed live GPS work from unrelated biometric, Archify, and local audit-script changes. Prepared a selective main-repository commit for the authorized ProTrack APIs, live Track Bus screens, three-account configuration, tests, and deploy-mirror preserve scripts.
