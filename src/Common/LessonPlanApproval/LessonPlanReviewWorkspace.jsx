@@ -10,6 +10,7 @@ import {
     StatusBadge,
 } from '../ui'
 import { paginateRows, parseTableState, serializeTableState } from '../ui/dataTableState'
+import { downloadAuthorizedCsv } from '../../services/csvExport'
 import GroupStatusProgress from './Components/GroupStatusProgress'
 import {
     APPROVAL_STATUSES,
@@ -18,10 +19,12 @@ import {
     filterLessonPlans,
     getLessonPlans,
     groupLessonPlansByTeacherSubject,
+    hydrateLessonPlansFromApi,
     SECTION_OPTIONS,
     SUBJECT_OPTIONS,
     SUBMITTER_ROLES,
 } from './lessonPlanApprovalData'
+import { canUseLessonPlansApi } from '../../services/lessonPlansApi'
 
 const LessonPlanReviewWorkspace = () => {
     const location = useLocation()
@@ -38,6 +41,15 @@ const LessonPlanReviewWorkspace = () => {
     const [toDate, setToDate] = useState(initialTableState.filters.toDate || '')
     const [page, setPage] = useState(initialTableState.page)
     const [pageSize, setPageSize] = useState(urlParams.has('pageSize') ? initialTableState.pageSize : 10)
+
+    useEffect(() => {
+        if (!canUseLessonPlansApi()) return undefined
+        let cancelled = false
+        hydrateLessonPlansFromApi({ mine: false }).finally(() => {
+            if (!cancelled) setRevision((current) => current + 1)
+        })
+        return () => { cancelled = true }
+    }, [])
 
     const plans = useMemo(() => {
         const refreshToken = `${location.key}:${revision}`
@@ -113,7 +125,7 @@ const LessonPlanReviewWorkspace = () => {
                 actions={(
                     <>
                         <button type='button' onClick={() => setRevision((current) => current + 1)} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--erp-ink)]'><RefreshCw aria-hidden='true' size={16} /> Refresh</button>
-                        <button type='button' disabled title='Export will be enabled after the academic reporting API is connected.' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-60'><Download aria-hidden='true' size={16} /> Export unavailable</button>
+                        <button type='button' onClick={() => downloadAuthorizedCsv('lesson-plan-review.csv', filteredPlans, ['id', 'submitterName', 'subject', 'className', 'section', 'approvalStatus'])} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] bg-white px-4 text-sm font-semibold text-[var(--erp-ink)]'><Download aria-hidden='true' size={16} /> Export</button>
                     </>
                 )}
             />

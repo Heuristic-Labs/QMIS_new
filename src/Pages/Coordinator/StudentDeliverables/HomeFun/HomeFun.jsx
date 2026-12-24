@@ -14,6 +14,7 @@ import {
     getHomeFunItems,
     getRecordAssessmentType,
     formatTotalSubmissions,
+    hydrateHomeFunFromApi,
     SUBJECTS,
     CLASSES,
     SECTIONS,
@@ -22,6 +23,7 @@ import {
 } from './homeFunData'
 import {
     getStudentSubmissionStatus,
+    hydrateHomeFunSubmissionsFromApi,
 } from '../../../Student/StudentDeliverables/studentHomeFunSubmissions'
 import { useActiveStudent } from '../../../../context/ActiveStudentContext'
 
@@ -370,7 +372,16 @@ const HomeFun = ({ routeBase = DEFAULT_ROUTE_BASE, viewMode = 'teacher' }) => {
     const [items, setItems] = useState(() => getHomeFunItems())
 
     useEffect(() => {
-        setItems(getHomeFunItems())
+        let cancelled = false
+        Promise.all([
+            hydrateHomeFunFromApi().catch(() => false),
+            hydrateHomeFunSubmissionsFromApi().catch(() => []),
+        ]).finally(() => {
+            if (!cancelled) setItems(getHomeFunItems())
+        })
+        return () => {
+            cancelled = true
+        }
     }, [location.pathname])
 
     return (

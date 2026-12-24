@@ -1,14 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download, IndianRupee, Layers, Package, ShoppingCart, Trash2, TrendingUp, Truck } from 'lucide-react'
 import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../Common/ui'
 import { filterCanteenReportRows } from '../../../Common/operations/canteenReportState'
+import { canUseOpsApi, listOpsCollectionApi } from '../../../services/opsApi'
 import {
     SUMMARY_CARDS,
     REPORT_CATEGORIES,
-    SALES_REPORT,
-    INVENTORY_CONSUMPTION_REPORT,
-    WASTAGE_REPORT,
-    VENDOR_PURCHASE_REPORT,
 } from './reportsData'
 
 const CARD_ICONS = {
@@ -23,7 +20,7 @@ const CARD_ICONS = {
 
 const REPORT_DEFINITIONS = {
     'Sales Report': {
-        rows: SALES_REPORT,
+        rows: [],
         rowKey: 'orderId',
         dateKey: 'orderDate',
         searchPlaceholder: 'Search order, customer or payment method…',
@@ -38,7 +35,7 @@ const REPORT_DEFINITIONS = {
         ],
     },
     'Inventory Consumption Report': {
-        rows: INVENTORY_CONSUMPTION_REPORT,
+        rows: [],
         rowKey: (row) => `${row.itemName}-${row.consumptionDate}`,
         dateKey: 'consumptionDate',
         searchPlaceholder: 'Search item, quantity or unit…',
@@ -52,7 +49,7 @@ const REPORT_DEFINITIONS = {
         ],
     },
     'Wastage Report': {
-        rows: WASTAGE_REPORT,
+        rows: [],
         rowKey: (row) => `${row.itemName}-${row.date}`,
         dateKey: 'date',
         searchPlaceholder: 'Search item, reason or recorder…',
@@ -66,7 +63,7 @@ const REPORT_DEFINITIONS = {
         ],
     },
     'Vendor Purchase Report': {
-        rows: VENDOR_PURCHASE_REPORT,
+        rows: [],
         rowKey: 'purchaseId',
         dateKey: 'purchaseDate',
         searchPlaceholder: 'Search purchase, vendor or invoice…',
@@ -89,7 +86,64 @@ const Reports = () => {
     const [query, setQuery] = useState('')
     const [fromDate, setFromDate] = useState('')
     const [toDate, setToDate] = useState('')
+    const [liveRows, setLiveRows] = useState({ sales: [], inventory: [], wastage: [], vendor: [] })
+    useEffect(() => {
+        if (!canUseOpsApi()) return undefined
+        let cancelled = false
+        Promise.all([
+            listOpsCollectionApi('canteen-orders').catch(() => []),
+            listOpsCollectionApi('canteen-inventory').catch(() => []),
+            listOpsCollectionApi('canteen-requests').catch(() => []),
+        ]).then(([orders, inventory, requests]) => {
+            if (cancelled) return
+            setLiveRows({
+                sales: (Array.isArray(orders) ? orders : []).map((row) => ({
+                    orderId: row.id || row.orderId,
+                    customerName: row.customerName || row.studentName || row.orderedBy || '—',
+                    customerType: row.customerType || row.role || '—',
+                    orderDate: row.orderDate || row.date || row.createdAt || '',
+                    amount: row.amount || row.total || '',
+                    paymentMethod: row.paymentMethod || row.payment || '—',
+                    status: row.status || '—',
+                })),
+                inventory: (Array.isArray(inventory) ? inventory : []).map((row) => ({
+                    itemName: row.itemName || row.name || row.item,
+                    openingStock: row.openingStock || row.quantity || '',
+                    consumedQuantity: row.consumedQuantity || '',
+                    remainingStock: row.remainingStock || row.quantity || row.stock || '',
+                    unit: row.unit || '',
+                    consumptionDate: row.consumptionDate || row.updatedAt || '',
+                })),
+                wastage: (Array.isArray(inventory) ? inventory : []).filter((row) => row.wastedQuantity || row.wastage).map((row) => ({
+                    itemName: row.itemName || row.name,
+                    wastedQuantity: row.wastedQuantity || row.wastage,
+                    unit: row.unit || '',
+                    reason: row.reason || '',
+                    recordedBy: row.recordedBy || '',
+                    date: row.date || '',
+                })),
+                vendor: (Array.isArray(requests) ? requests : []).map((row) => ({
+                    purchaseId: row.requestId || row.id,
+                    vendor: row.vendor || '—',
+                    itemCount: row.itemCount || '',
+                    purchaseAmount: row.requestedAmount || row.amount || '',
+                    invoiceNo: row.invoiceNo || '—',
+                    purchaseDate: row.submittedDate || row.date || '',
+                })),
+            })
+        })
+        return () => { cancelled = true }
+    }, [])
     const report = REPORT_DEFINITIONS[activeCategory]
+        ? {
+            ...REPORT_DEFINITIONS[activeCategory],
+            rows: activeCategory === 'Sales Report' ? liveRows.sales
+                : activeCategory === 'Inventory Consumption Report' ? liveRows.inventory
+                    : activeCategory === 'Wastage Report' ? liveRows.wastage
+                        : activeCategory === 'Vendor Purchase Report' ? liveRows.vendor
+                            : [],
+        }
+        : null
     const visibleRows = useMemo(() => report ? filterCanteenReportRows(report.rows, {
         query,
         dateKey: report.dateKey,
@@ -112,10 +166,10 @@ const Reports = () => {
                 <h2 className='text-xl font-semibold text-[var(--erp-ink)]'>Canteen reports</h2>
                 <p className='mt-1 max-w-3xl text-sm text-[var(--erp-slate)]'>Review sales, stock consumption, wastage and vendor purchasing without presenting reference records as authoritative finance data.</p>
                 <IntegrationNotice
-                    state='demo'
+                    state={canUseOpsApi() ? 'connected' : 'demo'}
                     className='mt-4'
-                    title='Reference analytics only'
-                    description='All totals and report rows on this page are static frontend samples. Production reports must be generated from reconciled order, payment, inventory, wastage and procurement ledgers with period locks and export audit events.'
+                    title={canUseOpsApi() ? 'Canteen reports loaded from campus records' : 'Canteen reports unavailable offline'}
+                    description='Rows come from canteen orders, inventory and request collections. Empty tables mean no matching campus records were returned.'
                 />
             </div>
 
@@ -125,7 +179,7 @@ const Reports = () => {
                     return (
                         <article key={card.label} className='rounded-2xl bg-white p-4 shadow-md'>
                             <div className='flex items-start justify-between gap-3'>
-                                <div><p className='text-sm text-[var(--erp-muted)]'>{card.label}</p><p className='mt-1 text-xl font-semibold text-[var(--erp-ink)]'>{card.value}</p><p className='mt-1 text-xs text-[var(--erp-slate)]'>{card.sub} · sample</p></div>
+                                <div><p className='text-sm text-[var(--erp-muted)]'>{card.label}</p><p className='mt-1 text-xl font-semibold text-[var(--erp-ink)]'>{card.value}</p><p className='mt-1 text-xs text-[var(--erp-slate)]'>{card.sub}</p></div>
                                 <span className='rounded-xl bg-[var(--erp-indigo-soft)] p-2.5 text-[var(--erp-indigo)]'><Icon aria-hidden='true' size={20} /></span>
                             </div>
                         </article>
@@ -178,7 +232,7 @@ const Reports = () => {
                         columns={report.columns}
                         rowKey={report.rowKey}
                         emptyTitle='No report rows match'
-                        emptyDescription='Reset the search and date range to review the complete sample dataset.'
+                        emptyDescription='No canteen records match the current filters, or the campus collection is empty.'
                     />
                 </div>
             ) : (

@@ -1,4 +1,5 @@
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
+import StudentLeaveWorkspace from '../Common/LeaveRequest/StudentLeaveWorkspace'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
 import React from 'react'
 import { Navigate, Route, Routes as ReactRoutes } from 'react-router-dom'
@@ -35,6 +36,7 @@ import FinanceOverview from '../Pages/SuperAdmin/Finance/FinanceOverview'
 import FinanceSectionList from '../Pages/SuperAdmin/Finance/FinanceSectionList'
 import AuditReportsOverview from '../Pages/SuperAdmin/AuditReports/AuditReportsOverview'
 import AuditReportsSectionList from '../Pages/SuperAdmin/AuditReports/AuditReportsSectionList'
+import RolesPage from '../Pages/Admin/RBAC/RolesPage'
 import AdminUsersList from '../Pages/SuperAdmin/UserCreation/AdminUsersList'
 import CreateAdminUser from '../Pages/SuperAdmin/UserCreation/CreateAdminUser'
 import ViewAdminUser from '../Pages/SuperAdmin/UserCreation/ViewAdminUser'
@@ -59,6 +61,7 @@ const SuperAdminRoutes = () => {
             <Route path="/super-admin/user-creation" element={<AdminUsersList />} />
             <Route path="/super-admin/user-creation/add" element={<CreateAdminUser />} />
             <Route path="/super-admin/user-creation/view/:id" element={<ViewAdminUser />} />
+            <Route path="/super-admin/rbac/roles" element={<RolesPage />} />
 
             <Route path="/super-admin/gate-pass" element={<GatePassList />} />
             <Route path="/super-admin/gate-pass/view/:id" element={<ViewGatePass />} />
@@ -72,6 +75,7 @@ const SuperAdminRoutes = () => {
             {TaskManagementRoutes({ basePath: '/super-admin' })}
 
             <Route path="/super-admin/leave-request/received" element={<ReceivedLeaveRequests />} />
+            <Route path="/super-admin/student-leave" element={<StudentLeaveWorkspace canReview staffApplicant title='Student leave requests' description='Review campus student leave applications.' />} />
             <Route path="/super-admin/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
 
             <Route path="/super-admin/approvals" element={<ApprovalsList />} />

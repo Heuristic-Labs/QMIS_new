@@ -11,7 +11,7 @@
  *   pro-inspections         → inspections CRUD
  *   pro-erp-handovers       → ERP handover CRUD (empty until created when ops online)
  *   pro-daily-work-updates  → daily work update CRUD (empty until created when ops online)
- *   pro-challans            → reserved (UI currently uses localStorage; not exposed here)
+ *   pro-challans            → treasury challan register
  *
  * Aggregations: getComplianceCalendar / getComplianceStats
  */
@@ -36,6 +36,7 @@ const PERMITS = 'pro-permits'
 const INSPECTIONS = 'pro-inspections'
 const HANDOVERS = 'pro-erp-handovers'
 const DAILY_UPDATES = 'pro-daily-work-updates'
+const CHALLANS = 'pro-challans'
 
 /** Offline mock only — never invent handovers when ops API is online. */
 const INITIAL_ERP_HANDOVERS_SEED = []
@@ -728,6 +729,22 @@ export const proService = {
 
     calendarItems.sort((a, b) => new Date(a.date) - new Date(b.date))
     return createSuccessResponse(calendarItems, { total: calendarItems.length })
+  },
+
+  async getChallans(params = {}) {
+    return listCollection(CHALLANS, params, '/api/v1/pro/challans')
+  },
+
+  async saveChallan(data = {}) {
+    const payload = {
+      ...data,
+      id: data.id || generateUniqueId('CHAL'),
+    }
+    if (opsOnline()) {
+      const res = await opsUpsertItem(CHALLANS, payload)
+      if (res) return res
+    }
+    return createErrorResponse('Treasury challans require the campus ops API.')
   },
 
   async getComplianceStats() {

@@ -1,4 +1,5 @@
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
+import StudentLeaveWorkspace from '../Common/LeaveRequest/StudentLeaveWorkspace'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
 import React from 'react'
 import CentralActivitiesWorkspace from '../Common/Activities/CentralActivitiesWorkspace'
@@ -126,6 +127,7 @@ const PrincipalRoutes = () => {
             <Route path="/principal/leave-request/my-requests/add" element={<AddLeaveRequest />} />
             <Route path="/principal/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />
             <Route path="/principal/leave-request/received" element={<ReceivedLeaveRequests />} />
+            <Route path="/principal/student-leave" element={<StudentLeaveWorkspace canReview staffApplicant title='Student leave requests' description='Review campus student leave applications.' />} />
             <Route path="/principal/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
             <Route path="/principal/class/extra-class" element={<ExtraClass canCreate listPath="/principal/class/extra-class" addPath="/principal/class/extra-class/add" />} />
             <Route path="/principal/class/extra-class/add" element={<AddExtraClass listPath="/principal/class/extra-class" />} />

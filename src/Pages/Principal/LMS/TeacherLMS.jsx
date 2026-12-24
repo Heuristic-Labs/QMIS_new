@@ -64,7 +64,7 @@ const TeacherLMS = () => {
                 className: row.className || '—',
                 section: row.section || '',
                 subject: row.subject || '—',
-                title: row.title || '—',
+                title: row.assignmentTitle || row.title || '—',
                 status: row.status || '—',
                 source: 'Home Fun',
             })),

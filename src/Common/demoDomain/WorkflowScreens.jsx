@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
 import RegisterPage from './RegisterPage'
 import { StatusBadge } from './statusBadge'
@@ -22,6 +22,7 @@ import { AUDIT_COMPONENTS_KEY, COMPONENT_SEED, DEVIATION_SEED, OVERALL_REMARKS }
 import { criticalAlerts } from './inventory'
 import { AUDIT_DEVIATIONS_KEY } from './auditSeeds'
 import { ensureSeed } from './storage'
+import { hydrateCampusKey, loadCampusJson, persistCampusJson, usesCampusApiForKey } from '../../services/campusJsonStore'
 
 const PROCUREMENT_FLOWS = {
     minor: ['QUOTATION_PENDING', 'DEPARTMENT_REVIEW', 'MINOR_APPROVED', 'PO_REQUIRED', 'PO_RAISED', 'PO_APPROVED', 'COMPLETED'],
@@ -256,8 +257,21 @@ export function AuditComponentsPage() {
 
 export function SharedDeviationsPage() {
     const [stream, setStream] = useState('All')
-    const [rows] = useState(() => ensureSeed(AUDIT_DEVIATIONS_KEY, DEVIATION_SEED))
+    const [rows, setRows] = useState(() => ensureSeed(AUDIT_DEVIATIONS_KEY, DEVIATION_SEED))
+    useEffect(() => {
+        if (!usesCampusApiForKey(AUDIT_DEVIATIONS_KEY)) return undefined
+        let cancelled = false
+        hydrateCampusKey(AUDIT_DEVIATIONS_KEY, []).finally(() => {
+            if (!cancelled) setRows(loadCampusJson(AUDIT_DEVIATIONS_KEY, []))
+        })
+        return () => { cancelled = true }
+    }, [])
     const visible = rows.filter((row) => stream === 'All' || row.stream === stream)
+    const updateRow = async (id, patch) => {
+        const next = rows.map((row) => (row.id === id ? { ...row, ...patch } : row))
+        setRows(next)
+        await persistCampusJson(AUDIT_DEVIATIONS_KEY, next)
+    }
     return (
         <section className='space-y-6'>
             <div className='bg-white rounded-2xl shadow-md p-4'>
@@ -272,7 +286,8 @@ export function SharedDeviationsPage() {
             <div className='bg-white rounded-2xl shadow-md p-4 overflow-x-auto'>
                 <table className='w-full text-sm'>
                     <thead className='text-xs bg-[#EDEEF5]'>
-                        <tr>{['ID', 'Stream', 'Component', 'Department', 'Severity', 'RCA', 'ATR', 'Status'].map((label) => <th key={label} className='px-2 py-3 text-left text-[#0C1E5B]'>{label}</th>)}</tr>
+                        <tr>{['ID', 'Stream', 'Component', 'Department', 'Severity', 'RCA', 'ATR', 'Status', 'Action'].map((label) => <th key={label} className='px-2 py-3 text-left text-[#0C1E5B]'>{label}</th>)}</tr>
+                        {visible.length === 0 ? <tr><td className='px-2 py-4 text-[#667085]' colSpan={9}>No shared deviations are stored for this campus.</td></tr> : null}
                     </thead>
                     <tbody>
                         {visible.map((row) => (
@@ -285,6 +300,13 @@ export function SharedDeviationsPage() {
                                 <td className='px-2 py-3'>{row.rcaStatus}</td>
                                 <td className='px-2 py-3'>{row.atrStatus}</td>
                                 <td className='px-2 py-3'><StatusBadge status={row.status} /></td>
+                                <td className='px-2 py-3'>
+                                    {row.status !== 'Closed' ? (
+                                        <button type='button' className='text-xs font-semibold text-[#515DEF]' onClick={() => updateRow(row.id, { status: row.status === 'Open' ? 'Corrective Action' : 'Closed' })}>
+                                            {row.status === 'Open' ? 'Start corrective action' : 'Close'}
+                                        </button>
+                                    ) : 'Closed'}
+                                </td>
                             </tr>
                         ))}
                     </tbody>

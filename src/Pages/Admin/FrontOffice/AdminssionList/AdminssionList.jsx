@@ -14,6 +14,7 @@ import {
     StatusBadge,
 } from '../../../../Common/ui'
 import { paginateRows, parseTableState, serializeTableState } from '../../../../Common/ui/dataTableState'
+import { downloadAuthorizedCsv } from '../../../../services/csvExport'
 import {
     ADMISSION_STATUS_OPTIONS,
     deleteAdmission,
@@ -199,8 +200,8 @@ const AdminssionList = () => {
                         </>
                     )}
                     actions={(
-                        <button type='button' disabled title='Export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'>
-                            <Download aria-hidden='true' size={16} /> Export unavailable
+                        <button type='button' onClick={() => downloadAuthorizedCsv('admissions.csv', filteredRecords.map((record) => ({ id: record.id, studentName: getStudentDisplayName(record), className: record.className, status: record.status, createdAt: record.createdAt })), ['id', 'studentName', 'className', 'status', 'createdAt'])} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'>
+                            <Download aria-hidden='true' size={16} /> Export
                         </button>
                     )}
                 />

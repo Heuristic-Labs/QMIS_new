@@ -92,16 +92,19 @@ export const hostelService = {
         ...payload,
       };
       await replaceOpsCollectionApi('hostel-assignments', [record, ...rows]);
-      const fee = Number(allocationData.feeAmount || allocationData.amount || 0);
+      const fee = Number(allocationData.feeAmount || allocationData.amount || allocationData.annualHostelFee || 0);
       if (fee > 0) {
         const payments = asList(await listOpsCollectionApi('hostel-payments'));
-        await replaceOpsCollectionApi('hostel-payments', [{
-          id: `HSP-${Date.now()}`,
-          studentId,
-          amount: fee,
-          status: 'Due',
-          assignmentId: record.id,
-        }, ...payments]);
+        const duplicate = payments.some((row) => String(row.studentId) === String(studentId) && String(row.status || '') === 'Due');
+        if (!duplicate) {
+          await replaceOpsCollectionApi('hostel-payments', [{
+            id: `HSP-${Date.now()}`,
+            studentId,
+            amount: fee,
+            status: 'Due',
+            assignmentId: record.id,
+          }, ...payments]);
+        }
       }
       return ok(record);
     }

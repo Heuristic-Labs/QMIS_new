@@ -12,6 +12,7 @@ import { paginateRows, parseTableState, serializeTableState } from '../ui/dataTa
 import { LEAVE_STATUSES, parseLeaveDate } from './leaveRequestData'
 import { getLeaveMyViewPath, getLeaveRoutes } from './leaveRequestConfigs'
 import { useLeaveRequests } from './useLeaveRequests'
+import { downloadAuthorizedCsv } from '../../services/csvExport'
 
 export default function MyLeaveRequestsList({ roleKey: roleKeyProp }) {
     const apiMode = canUseLeaveApi()
@@ -115,7 +116,7 @@ export default function MyLeaveRequestsList({ roleKey: roleKeyProp }) {
                                 </label>
                             </>
                         )}
-                        actions={<button type='button' disabled title='Export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'><Download aria-hidden='true' size={16} /> Export unavailable</button>}
+                        actions={<button type='button' onClick={() => downloadAuthorizedCsv('leave-requests.csv', filteredRequests, ['leaveRequestId', 'leaveType', 'fromDate', 'toDate', 'status', 'reason'])} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'><Download aria-hidden='true' size={16} /> Export</button>}
                     />
                     <DataTable
                         caption='My leave requests'

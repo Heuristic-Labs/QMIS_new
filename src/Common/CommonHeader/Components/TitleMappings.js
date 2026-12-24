@@ -13,6 +13,7 @@ export const singleTitleMapping = {
 
     "/super-admin/user-creation": "User Creation",
     "/super-admin/user-creation/add": "Create Admin User",
+    "/super-admin/rbac/roles": "Roles",
 
     "/super-admin/gate-pass": "Gate Pass List",
 
@@ -39,6 +40,7 @@ export const singleTitleMapping = {
     "/super-admin/task-management/assign-tasks": "Assign Tasks List",
     "/super-admin/task-management/assign-tasks/add": "Assign Task",
     "/super-admin/leave-request/received": "Received Leave Requests",
+    "/super-admin/student-leave": "Student Leave Requests",
 
     "/super-admin/approvals": "Approvals",
 
@@ -199,6 +201,8 @@ export const singleTitleMapping = {
     "/student/class/extra-class": "Extended Class List",
     "/student/class/timetable-list": "Time Table List",
     "/student/class/attendance-list": "Attendance List",
+    "/student/leave-request": "Student Leave",
+    "/student/leave-request/add": "Apply Student Leave",
     "/student/class/attendance-report": "Attendance Report",
 
     // Student Evaluation
@@ -250,6 +254,8 @@ export const singleTitleMapping = {
     "/parent/class/extra-class": "Extended Class",
     "/parent/class/timetable-list": "Timetable",
     "/parent/class/attendance-list": "Attendance List",
+    "/parent/leave-request": "Student Leave",
+    "/parent/leave-request/add": "Apply Student Leave",
     "/parent/class/attendance-report": "Attendance Report",
     "/parent/student-evaluation/exam-result": "Exam Result",
     "/parent/student-evaluation/exam-schedule": "Exam Schedule",
@@ -455,7 +461,8 @@ export const singleTitleMapping = {
     "/teacher/class/extra-class/add": "Add Extended Class",
     "/teacher/class/online-class": "Online Class",
     "/teacher/class/online-class/add": "Add Online Class",
-    "/teacher/class/leave-request": "Received Leave Requests",
+    "/teacher/class/leave-request": "Student Leave Requests",
+    "/teacher/student-leave": "Student Leave Requests",
     "/teacher/leave-request/my-requests": "My Leave Requests",
     "/teacher/leave-request/my-requests/add": "Apply Leave",
     "/teacher/leave-request/received": "Received Leave Requests",
@@ -504,7 +511,8 @@ export const singleTitleMapping = {
     "/coordinator/class/extra-class/add": "Add Extended Class",
     "/coordinator/class/online-class": "Online Class",
     "/coordinator/class/online-class/add": "Add Online Class",
-    "/coordinator/class/leave-request": "Received Leave Requests",
+    "/coordinator/class/leave-request": "Student Leave Requests",
+    "/coordinator/student-leave": "Student Leave Requests",
     "/coordinator/leave-request/my-requests": "My Leave Requests",
     "/coordinator/leave-request/my-requests/add": "Apply Leave",
     "/coordinator/leave-request/received": "Received Leave Requests",
@@ -812,6 +820,7 @@ export const singleTitleMapping = {
     "/principal/leave-request/my-requests": "My Leave Requests",
     "/principal/leave-request/my-requests/add": "Apply Leave",
     "/principal/leave-request/received": "Received Leave Requests",
+    "/principal/student-leave": "Student Leave Requests",
     "/principal/attendance/my-attendance": "My Attendance",
 
     // ── Director Role ─────────────────────────────────────────────────────────
@@ -850,6 +859,7 @@ export const singleTitleMapping = {
     "/director/leave-request/my-requests": "My Leave Requests",
     "/director/leave-request/my-requests/add": "Apply Leave",
     "/director/leave-request/received": "Received Leave Requests",
+    "/director/student-leave": "Student Leave Requests",
     "/director/attendance/my-attendance": "My Attendance",
     "/director/lesson-plan-approval": "Lesson Plan Approval",
     "/director/mark-entry-approval": "Mark Entry Approval",

@@ -13,6 +13,7 @@ import {
 } from './homeFunData'
 import {
     getStudentSubmission,
+    hydrateHomeFunSubmissionsFromApi,
     saveStudentSubmission,
 } from '../../../Student/StudentDeliverables/studentHomeFunSubmissions'
 import { useActiveStudent } from '../../../../context/ActiveStudentContext'
@@ -72,10 +73,19 @@ const StudentSubmissionSection = ({ record }) => {
     const inputRef = useRef(null)
 
     useEffect(() => {
-        setSubmission(getStudentSubmission(record.assignmentId, record.assignmentTitle, activeStudentId))
+        let cancelled = false
+        hydrateHomeFunSubmissionsFromApi()
+            .catch(() => [])
+            .finally(() => {
+                if (cancelled) return
+                setSubmission(getStudentSubmission(record.assignmentId, record.assignmentTitle, activeStudentId))
+            })
         setNote('')
         setFileData(null)
         setSuccessMessage('')
+        return () => {
+            cancelled = true
+        }
     }, [record.assignmentId, record.assignmentTitle, activeStudentId])
 
     const formatSize = (bytes) => {
@@ -101,10 +111,11 @@ const StudentSubmissionSection = ({ record }) => {
         setFileData({
             name: file.name,
             size: formatSize(file.size),
+            file,
         })
     }
 
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault()
         if (!fileData) {
             alert('Please upload your assignment file before submitting.')
@@ -112,17 +123,23 @@ const StudentSubmissionSection = ({ record }) => {
         }
 
         setSubmitting(true)
-        const saved = saveStudentSubmission({
-            assignmentId: record.assignmentId,
-            assignmentTitle: record.assignmentTitle,
-            fileName: fileData.name,
-            fileSize: fileData.size,
-            additionalNote: note.trim(),
-            dueDate: record.dueDate,
-        }, activeStudentId)
-        setSubmission(saved)
-        setSuccessMessage('Your assignment has been submitted successfully.')
-        setSubmitting(false)
+        try {
+            const saved = await saveStudentSubmission({
+                assignmentId: record.assignmentId,
+                assignmentTitle: record.assignmentTitle,
+                fileName: fileData.name,
+                fileSize: fileData.size,
+                additionalNote: note.trim(),
+                dueDate: record.dueDate,
+                file: fileData.file,
+            }, activeStudentId)
+            setSubmission(saved)
+            setSuccessMessage('Your assignment has been submitted successfully.')
+        } catch (error) {
+            alert(error?.message || 'Could not submit the assignment.')
+        } finally {
+            setSubmitting(false)
+        }
     }
 
     if (submission) {
@@ -238,7 +255,14 @@ const ViewHomeFun = ({ routeBase = DEFAULT_ROUTE_BASE, viewMode = 'teacher' }) =
     const { id } = useParams()
     const navigate = useNavigate()
     const [studentsModal, setStudentsModal] = useState(null)
+    const [, setSubmissionTick] = useState(0)
     const isStudent = viewMode === 'student'
+
+    useEffect(() => {
+        hydrateHomeFunSubmissionsFromApi()
+            .catch(() => [])
+            .finally(() => setSubmissionTick((value) => value + 1))
+    }, [id])
 
     const record = getHomeFunItemById(id)
     const submissionRecord = record ? getHomeFunSubmissionRecord(record) : null

@@ -60,7 +60,7 @@ const StudentLMS = () => {
         }
         return homeFun.filter((row) => {
             if (!q) return true
-            return [row.title, row.subject, row.className, row.section, row.teacherName, row.assessmentType]
+            return [row.assignmentTitle || row.title, row.subject, row.className, row.section, row.teacherName, row.assessmentType]
                 .join(' ')
                 .toLowerCase()
                 .includes(q)
@@ -134,7 +134,7 @@ const StudentLMS = () => {
                             ) : tab === 'home-fun' ? (
                                 rows.map((row) => (
                                     <tr key={row.id} className='border-b border-[#f2f4f7]'>
-                                        <td className='px-2 py-3 font-medium text-slate-800'>{row.title || '—'}</td>
+                                        <td className='px-2 py-3 font-medium text-slate-800'>{row.assignmentTitle || row.title || '—'}</td>
                                         <td className='px-2 py-3'>{row.assessmentType || row.type || '—'}</td>
                                         <td className='px-2 py-3'>
                                             {row.className || '—'}

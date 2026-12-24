@@ -12,6 +12,7 @@ import {
 } from '../ui'
 import { paginateRows, parseTableState, serializeTableState } from '../ui/dataTableState'
 import { useAuth } from '../../context/AuthContext'
+import { downloadAuthorizedCsv } from '../../services/csvExport'
 import GroupStatusProgress from './Components/GroupStatusProgress'
 import {
     APPROVAL_STATUSES,
@@ -238,8 +239,8 @@ const LessonPlanWorkspace = ({ role, mode = 'submitted' }) => {
                             <button type='button' onClick={() => refreshPlans()} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'>
                                 <RefreshCw aria-hidden='true' size={16} /> Refresh
                             </button>
-                            <button type='button' disabled title='Lesson-plan export API is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'>
-                                <Download aria-hidden='true' size={16} /> Export unavailable
+                            <button type='button' onClick={() => downloadAuthorizedCsv('lesson-plans.csv', filteredPlans, ['id', 'teacherName', 'subject', 'className', 'section', 'approvalStatus'])} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'>
+                                <Download aria-hidden='true' size={16} /> Export
                             </button>
                         </>
                     )}

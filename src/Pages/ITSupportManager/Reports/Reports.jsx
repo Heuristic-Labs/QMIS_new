@@ -1,14 +1,11 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { canUseOpsApi, listOpsCollectionApi } from '../../../services/opsApi'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, Download } from 'lucide-react'
 import ExportModal from '../../../Common/CommonComponents/ExportModal'
 import {
     REPORT_TYPES,
-    TICKET_RESOLUTION_REPORT,
-    ASSET_UTILIZATION_REPORT,
-    DAMAGED_ASSETS_REPORT,
-    RENEWED_LICENSES_REPORT,
     priorityBadgeColor,
     ticketStatusBadgeColor,
     usageStatusBadgeColor,
@@ -42,6 +39,55 @@ const Reports = () => {
     const [toDate, setToDate] = useState(new Date())
     const [exportModal, setExportModal] = useState(false)
     const [activeReport, setActiveReport] = useState('All')
+    const [TICKET_RESOLUTION_REPORT, setTickets] = useState([])
+    const [ASSET_UTILIZATION_REPORT, setAssets] = useState([])
+    const [DAMAGED_ASSETS_REPORT, setDamaged] = useState([])
+    const [RENEWED_LICENSES_REPORT, setLicenses] = useState([])
+
+    useEffect(() => {
+        if (!canUseOpsApi()) return undefined
+        let cancelled = false
+        Promise.all([
+            listOpsCollectionApi('it-support-tickets').catch(() => []),
+            listOpsCollectionApi('it-assets').catch(() => []),
+            listOpsCollectionApi('it-asset-service').catch(() => []),
+        ]).then(([tickets, assets, services]) => {
+            if (cancelled) return
+            const ticketRows = Array.isArray(tickets) ? tickets : []
+            const assetRows = Array.isArray(assets) ? assets : []
+            const serviceRows = Array.isArray(services) ? services : []
+            setTickets(ticketRows.map((row) => ({
+                ticketId: row.ticketId || row.id,
+                issueType: row.issueType || row.category || '—',
+                priority: row.priority || '—',
+                assignedTo: row.assignedTo || '—',
+                resolutionTime: row.resolutionTime || '—',
+                status: row.status || '—',
+            })))
+            setAssets(assetRows.map((row) => ({
+                assetId: row.assetId || row.id,
+                assetName: row.assetName || row.name,
+                assignedTo: row.assignedTo || row.owner || '—',
+                usageStatus: row.usageStatus || row.status || '—',
+                department: row.department || '—',
+            })))
+            setDamaged(serviceRows.map((row) => ({
+                assetId: row.assetId || row.id,
+                assetName: row.assetName || row.name,
+                damageType: row.damageType || row.issue || '—',
+                reportedDate: row.reportedDate || row.date || '',
+                status: row.status || '—',
+            })))
+            setLicenses(assetRows.filter((row) => /licen/i.test(String(row.category || row.assetName || row.name || ''))).map((row) => ({
+                licenseName: row.assetName || row.name,
+                vendor: row.vendor || '—',
+                renewalDate: row.renewalDate || '',
+                expiryDate: row.expiryDate || '',
+                cost: row.cost || '',
+            })))
+        })
+        return () => { cancelled = true }
+    }, [])
 
     const show = (type) => activeReport === 'All' || activeReport === type
 
@@ -109,17 +155,19 @@ const Reports = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {TICKET_RESOLUTION_REPORT.map((row) => (
+                            {TICKET_RESOLUTION_REPORT.length === 0 ? (
+                                <tr><td className={tdClass} colSpan={6}>No ticket records match the current campus data.</td></tr>
+                            ) : TICKET_RESOLUTION_REPORT.map((row) => (
                                 <tr key={row.ticketId} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
                                     <td className={`${tdClass} font-medium text-[#1E1E1E] rounded-s-lg`}>{row.ticketId}</td>
                                     <td className={tdClass}>{row.issueType}</td>
                                     <td className={tdClass}>
-                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${priorityBadgeColor[row.priority]}`}>{row.priority}</span>
+                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${priorityBadgeColor[row.priority] || ''}`}>{row.priority}</span>
                                     </td>
                                     <td className={tdClass}>{row.assignedTo}</td>
                                     <td className={tdClass}>{row.resolutionTime}</td>
                                     <td className={`${tdClass} rounded-e-lg`}>
-                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${ticketStatusBadgeColor[row.status]}`}>{row.status}</span>
+                                        <span className={`px-2 py-1 rounded-lg text-xs font-semibold whitespace-nowrap ${ticketStatusBadgeColor[row.status] || ''}`}>{row.status}</span>
                                     </td>
                                 </tr>
                             ))}
@@ -141,7 +189,9 @@ const Reports = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {ASSET_UTILIZATION_REPORT.map((row) => (
+                            {ASSET_UTILIZATION_REPORT.length === 0 ? (
+                                <tr><td className={tdClass} colSpan={5}>No asset records match the current campus data.</td></tr>
+                            ) : ASSET_UTILIZATION_REPORT.map((row) => (
                                 <tr key={row.assetId} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
                                     <td className={`${tdClass} font-medium text-[#1E1E1E] rounded-s-lg`}>{row.assetId}</td>
                                     <td className={`${tdClass} max-w-[180px] truncate`} title={row.assetName}>{row.assetName}</td>
@@ -170,7 +220,9 @@ const Reports = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {DAMAGED_ASSETS_REPORT.map((row) => (
+                            {DAMAGED_ASSETS_REPORT.length === 0 ? (
+                                <tr><td className={tdClass} colSpan={5}>No damaged-asset records match the current campus data.</td></tr>
+                            ) : DAMAGED_ASSETS_REPORT.map((row) => (
                                 <tr key={`${row.assetId}-${row.reportedDate}`} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
                                     <td className={`${tdClass} font-medium text-[#1E1E1E] rounded-s-lg`}>{row.assetId}</td>
                                     <td className={`${tdClass} max-w-[180px] truncate`} title={row.assetName}>{row.assetName}</td>
@@ -199,7 +251,9 @@ const Reports = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {RENEWED_LICENSES_REPORT.map((row) => (
+                            {RENEWED_LICENSES_REPORT.length === 0 ? (
+                                <tr><td className={tdClass} colSpan={5}>No license records match the current campus data.</td></tr>
+                            ) : RENEWED_LICENSES_REPORT.map((row) => (
                                 <tr key={row.licenseName} className="border-b border-[#f2f4f7] hover:bg-[#f2f4f7]">
                                     <td className={`${tdClass} font-medium text-[#1E1E1E] rounded-s-lg`}>{row.licenseName}</td>
                                     <td className={tdClass}>{row.vendor}</td>

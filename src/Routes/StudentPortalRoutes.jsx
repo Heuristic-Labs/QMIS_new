@@ -38,6 +38,7 @@ import ViewSampleQuestion from '../Pages/Teacher/StudentDeliverables/SampleQuest
 import LostAndFoundWorkspace from '../Common/LostAndFound/LostAndFoundWorkspace'
 import ReportCardsPage from '../Common/ReportCards/ReportCardsPage'
 import StudentProfileView from '../Pages/Student/Profile/StudentProfileView'
+import StudentLeaveWorkspace from '../Common/LeaveRequest/StudentLeaveWorkspace'
 
 const StudentPortalRoutes = ({
     routePrefix,
@@ -68,6 +69,8 @@ const StudentPortalRoutes = ({
             )}
             <Route path={`${routePrefix}/class/timetable-list`} element={<TimeTableDetails weeklyOnly={timetableWeeklyOnly} />} />
             <Route path={`${routePrefix}/class/attendance-list`} element={<AttendanceDetails />} />
+            <Route path={`${routePrefix}/leave-request`} element={<StudentLeaveWorkspace canApply title='Student leave' description='Apply for leave and track approval status from the campus server.' />} />
+            <Route path={`${routePrefix}/leave-request/add`} element={<StudentLeaveWorkspace mode='apply' canApply title='Apply for leave' description='Submit a student leave request for review.' />} />
             <Route path={`${routePrefix}/class/attendance-report`} element={<AttendanceReport />} />
 
             <Route path={`${routePrefix}/student-evaluation/exam-result`} element={<ResultDetails />} />

@@ -131,55 +131,6 @@ const HostelManagementWorkspace = ({ roleOverride }) => {
         }
     }, [blocks, rooms, enrolments])
 
-    // Synchronize pending hostel fee to FinanceContext localStorage
-    const syncHostelFeeToFinanceContext = (enrolmentPayload) => {
-        try {
-            const raw = localStorage.getItem(FINANCE_STORAGE_KEY)
-            let parsed = null
-            if (raw) {
-                try {
-                    parsed = JSON.parse(raw)
-                } catch (e) {
-                    parsed = null
-                }
-            }
-
-            const newInstallment = {
-                id: `INST-HSTL-${enrolmentPayload.studentId}-${Date.now()}`,
-                studentId: enrolmentPayload.studentId,
-                academicYear: enrolmentPayload.academicYear || '2025-2026',
-                feeStructureId: 'FS-HOSTEL-ANNUAL',
-                feeCategoryId: 'CAT-HOSTEL',
-                feeHead: 'Hostel & Boarding Fee',
-                installmentLabel: 'Annual Hostel Accommodation & Boarding Fee',
-                month: 'Annual Academic Session',
-                dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                feeAmount: Number(enrolmentPayload.annualHostelFee) || 48000,
-                concessionAmount: 0,
-                paidAmount: 0,
-                status: 'PENDING',
-                fineWaived: false,
-            }
-
-            if (parsed && parsed.data && Array.isArray(parsed.data.installments)) {
-                parsed.data.installments.unshift(newInstallment)
-                parsed.savedAt = new Date().toISOString()
-                localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify(parsed))
-            } else {
-                const freshState = {
-                    version: 1,
-                    savedAt: new Date().toISOString(),
-                    data: {
-                        installments: [newInstallment]
-                    }
-                }
-                localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify(freshState))
-            }
-        } catch (err) {
-            console.warn('Failed to sync hostel fee to finance context state:', err)
-        }
-    }
-
     // Handle Enrolment Submission
     const handleEnrolSubmit = async (e) => {
         e.preventDefault()
@@ -198,10 +149,7 @@ const HostelManagementWorkspace = ({ roleOverride }) => {
 
             const res = await hostelService.assignHostelBed(formData.studentId, payload)
             if (res.success) {
-                // Cross-module sync with FinanceContext state
-                syncHostelFeeToFinanceContext(payload)
-
-                toast.success(`✓ Bed ${formData.bedNumber} in Room ${formData.roomNumber} assigned to ${formData.studentName || formData.studentId}! Fee invoice FH-HSTL generated.`)
+                toast.success(`Bed ${formData.bedNumber} in Room ${formData.roomNumber} assigned to ${formData.studentName || formData.studentId}. Hostel charges stay on the hostel payments register until an approved finance invoice rule is confirmed.`)
                 setEnrolModalOpen(false)
                 setRefreshKey((k) => k + 1)
             } else {

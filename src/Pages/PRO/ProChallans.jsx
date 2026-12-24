@@ -17,93 +17,27 @@ import {
 import { DataTable, StatusBadge } from '../../Common/ui'
 import { proService } from '../../services/modules/proService'
 
-const INITIAL_CHALLANS = [
-    {
-        id: 'CHAL-2026-001',
-        challanNumber: 'TN-TREAS-MDU-2026-9921',
-        statutoryPurpose: 'Tamil Nadu Fire & Rescue Annual Inspection & NOC Fee',
-        issuingDepartment: 'Fire & Rescue Services',
-        amount: 25000,
-        paymentDate: '2026-01-10',
-        bankTreasuryBranch: 'SBI Treasury Branch, Madurai Central',
-        linkedFinanceVoucherId: 'VOUCH-2026-FIN-0881',
-        verificationStatus: 'Verified with Finance',
-        permitRef: 'PERMIT-2026-001',
-        verifiedBy: 'A. Ramanathan (Account Head)',
-        verifiedDate: '2026-01-11',
-    },
-    {
-        id: 'CHAL-2026-002',
-        challanNumber: 'CBSE-AFF-FEE-2026-4412',
-        statutoryPurpose: 'CBSE Secondary & Senior Secondary Annual Affiliation Extension Fee',
-        issuingDepartment: 'CBSE Regional Office',
-        amount: 50000,
-        paymentDate: '2026-01-18',
-        bankTreasuryBranch: 'Canara Bank (Direct CBSE Gateway Transfer)',
-        linkedFinanceVoucherId: 'VOUCH-2026-FIN-0912',
-        verificationStatus: 'Verified with Finance',
-        permitRef: 'AFF-2026-001',
-        verifiedBy: 'A. Ramanathan (Account Head)',
-        verifiedDate: '2026-01-19',
-    },
-    {
-        id: 'CHAL-2026-003',
-        challanNumber: 'DTCP-PLAN-SCRUT-2026-102',
-        statutoryPurpose: 'Directorate of Town & Country Planning (DTCP) Building Stability Scrutiny',
-        issuingDepartment: 'Revenue Dept & DTCP',
-        amount: 35000,
-        paymentDate: '2026-02-05',
-        bankTreasuryBranch: 'Madurai District Treasury e-Challan Portal',
-        linkedFinanceVoucherId: 'VOUCH-2026-FIN-1004',
-        verificationStatus: 'Verified with Finance',
-        permitRef: 'PERMIT-2026-002',
-        verifiedBy: 'A. Ramanathan (Account Head)',
-        verifiedDate: '2026-02-06',
-    },
-    {
-        id: 'CHAL-2026-004',
-        challanNumber: 'TNPCB-AIR-WATER-2026-78',
-        statutoryPurpose: 'Pollution Control Board Consent Renewal Inspection Statutory Fee',
-        issuingDepartment: 'TNPCB Regional Office',
-        amount: 18500,
-        paymentDate: '2026-03-01',
-        bankTreasuryBranch: 'Indian Bank Government Treasury Counter',
-        linkedFinanceVoucherId: 'VOUCH-2026-FIN-1120',
-        verificationStatus: 'Pending Finance Audit',
-        permitRef: 'PERMIT-2026-004',
-        verifiedBy: null,
-        verifiedDate: null,
-    },
-    {
-        id: 'CHAL-2026-005',
-        challanNumber: 'RTE-RECOG-GOV-2026-012',
-        statutoryPurpose: 'Right to Education (RTE) Section 12(1)(c) Compliance Processing Fee',
-        issuingDepartment: 'Directorate of School Education',
-        amount: 12000,
-        paymentDate: '2026-03-10',
-        bankTreasuryBranch: 'SBI Treasury Branch',
-        linkedFinanceVoucherId: 'VOUCH-2026-FIN-1155',
-        verificationStatus: 'Pending Finance Audit',
-        permitRef: 'AFF-2026-004',
-        verifiedBy: null,
-        verifiedDate: null,
-    },
-]
+const INITIAL_CHALLANS = []
 
 const ProChallans = () => {
-    const [challans, setChallans] = useState(() => {
-        const saved = localStorage.getItem('pro_challans_records')
-        return saved ? JSON.parse(saved) : INITIAL_CHALLANS
-    })
-    const [loading, setLoading] = useState(false)
+    const [challans, setChallans] = useState(INITIAL_CHALLANS)
+    const [loading, setLoading] = useState(true)
     const [statusFilter, setStatusFilter] = useState('ALL')
     const [searchQuery, setSearchQuery] = useState('')
     const [selectedChallan, setSelectedChallan] = useState(null)
     const [feedbackMessage, setFeedbackMessage] = useState('')
 
+    const reload = () => {
+        setLoading(true)
+        return proService.getChallans()
+            .then((res) => setChallans(Array.isArray(res?.data) ? res.data : []))
+            .catch(() => setChallans([]))
+            .finally(() => setLoading(false))
+    }
+
     useEffect(() => {
-        localStorage.setItem('pro_challans_records', JSON.stringify(challans))
-    }, [challans])
+        reload()
+    }, [])
 
     const filteredChallans = useMemo(() => {
         return challans.filter((c) => {
@@ -111,29 +45,30 @@ const ProChallans = () => {
             const q = searchQuery.toLowerCase().trim()
             const matchesSearch =
                 !q ||
-                c.challanNumber.toLowerCase().includes(q) ||
-                c.statutoryPurpose.toLowerCase().includes(q) ||
-                c.linkedFinanceVoucherId.toLowerCase().includes(q) ||
-                c.issuingDepartment.toLowerCase().includes(q)
+                String(c.challanNumber || '').toLowerCase().includes(q) ||
+                String(c.statutoryPurpose || '').toLowerCase().includes(q) ||
+                String(c.linkedFinanceVoucherId || '').toLowerCase().includes(q) ||
+                String(c.issuingDepartment || '').toLowerCase().includes(q)
 
             return matchesStatus && matchesSearch
         })
     }, [challans, statusFilter, searchQuery])
 
-    const handleVerify = (id) => {
-        setChallans((prev) =>
-            prev.map((c) => {
-                if (c.id === id) {
-                    return {
-                        ...c,
-                        verificationStatus: 'Verified with Finance',
-                        verifiedBy: 'A. Ramanathan (Account Head)',
-                        verifiedDate: new Date().toISOString().split('T')[0],
-                    }
-                }
-                return c
-            })
-        )
+    const handleVerify = async (id) => {
+        const current = challans.find((row) => row.id === id)
+        if (!current) return
+        const next = {
+            ...current,
+            verificationStatus: 'Verified with Finance',
+            verifiedBy: current.verifiedBy || 'Finance review',
+            verifiedDate: new Date().toISOString().split('T')[0],
+        }
+        const saved = await proService.saveChallan(next)
+        if (saved?.success === false) {
+            setFeedbackMessage(saved.error || 'Could not save the challan verification.')
+            return
+        }
+        await reload()
         setFeedbackMessage('Challan reconciled and verified against Finance accounts ledger.')
         setTimeout(() => setFeedbackMessage(''), 4000)
     }
@@ -167,7 +102,7 @@ const ProChallans = () => {
             required: true,
             render: (row) => (
                 <div className='font-mono font-bold text-xs text-slate-900'>
-                    ₹{row.amount.toLocaleString('en-IN')}
+                    ₹{Number(row.amount || 0).toLocaleString('en-IN')}
                     <div className='text-[10px] text-slate-400 font-normal'>Paid: {row.paymentDate}</div>
                 </div>
             ),
@@ -284,8 +219,9 @@ const ProChallans = () => {
                 <div className='p-2'>
                     <DataTable
                         columns={columns}
-                        data={filteredChallans}
-                        emptyMessage='No treasury challans match the current criteria.'
+                        rows={filteredChallans}
+                        emptyTitle='No matching records'
+                        emptyDescription='No treasury challans match the current criteria.'
                     />
                 </div>
             </div>

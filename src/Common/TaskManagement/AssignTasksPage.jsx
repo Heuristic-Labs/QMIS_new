@@ -20,6 +20,7 @@ import {
     TASK_STATUSES,
 } from './taskManagementConfig'
 import { useTaskRole } from './useTaskRole'
+import { downloadAuthorizedCsv } from '../../services/csvExport'
 
 const AssignTasksPage = () => {
     const roleKey = useTaskRole()
@@ -133,8 +134,8 @@ const AssignTasksPage = () => {
                         </>
                     )}
                     actions={(
-                        <button type='button' disabled title='Export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'>
-                            <Download aria-hidden='true' size={16} /> Export unavailable
+                        <button type='button' onClick={() => downloadAuthorizedCsv('assigned-tasks.csv', filteredTasks, ['taskId', 'title', 'status', 'assigneeRole'])} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'>
+                            <Download aria-hidden='true' size={16} /> Export
                         </button>
                     )}
                 />

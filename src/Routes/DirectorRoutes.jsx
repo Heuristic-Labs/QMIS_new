@@ -1,4 +1,5 @@
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
+import StudentLeaveWorkspace from '../Common/LeaveRequest/StudentLeaveWorkspace'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
 import React from 'react'
 import { Route, Routes as ReactRoutes, Navigate } from 'react-router-dom'
@@ -116,6 +117,7 @@ const DirectorRoutes = () => {
             <Route path="/director/leave-request/my-requests/add" element={<AddLeaveRequest />} />
             <Route path="/director/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />
             <Route path="/director/leave-request/received" element={<ReceivedLeaveRequests />} />
+            <Route path="/director/student-leave" element={<StudentLeaveWorkspace canReview staffApplicant title='Student leave requests' description='Review campus student leave applications.' />} />
             <Route path="/director/leave-request/received/view/:id" element={<ViewReceivedLeaveRequest />} />
             <Route path="/director/lesson-plan-approval" element={<LessonPlanApproval />} />
             <Route path="/director/lesson-plan-approval/group/:teacherName/:subject" element={<LessonPlanGroupDetail />} />

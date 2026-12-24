@@ -93,6 +93,8 @@ import ViewTeacherAllocation from '../Pages/Principal/TeacherAllocation/ViewTeac
 import EditTeacherAllocation from '../Pages/Principal/TeacherAllocation/EditTeacherAllocation'
 import StudentTransfer from '../Pages/FrontOffice/StudentTransfer/StudentTransfer'
 import AddStudentTransfer from '../Pages/FrontOffice/StudentTransfer/AddStudentTransfer'
+import StudentLeaveRequest from '../Pages/Admin/Students/StudentLeaveRequest/StudentLeaveRequest'
+import AddStudentLeaveRequest from '../Pages/Admin/Students/StudentLeaveRequest/AddStudentLeaveRequest'
 
 const AdminRoutes = () => {
     return (
@@ -245,6 +247,10 @@ const AdminRoutes = () => {
             <Route path='/admin/communication/direct-messages' element={<RedirectLegacyDirectMessages inboxBase='/admin/communication/inbox' />} />
             <Route path='/admin/communication/direct-messages/:conversationId' element={<RedirectLegacyDirectMessages inboxBase='/admin/communication/inbox' />} />
             <Route path='/admin/academic-calendar' element={<AcademicCalendar />} />
+
+            {/* Student leave — dedicated server workflow; staff leave routes stay unchanged */}
+            <Route path='/admin/student/leave-request' element={<StudentLeaveRequest />} />
+            <Route path='/admin/student/add-leave-request' element={<AddStudentLeaveRequest />} />
 
             {/* Leave Request */}
             <Route path='/admin/leave-request/my-requests' element={<MyLeaveRequests />} />

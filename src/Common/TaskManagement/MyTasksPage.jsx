@@ -12,6 +12,7 @@ import { getWorkflowDueDate, getWorkflowState } from '../ui/workflow'
 import UpdateTaskStatusModal from './Components/UpdateTaskStatusModal'
 import { getDemoUserId, getMyTasks, updateTaskStatus } from './taskManagementData'
 import { getNextStatusOptions, TASK_STATUSES } from './taskManagementConfig'
+import { downloadAuthorizedCsv } from '../../services/csvExport'
 import { useTaskRole } from './useTaskRole'
 
 const MyTasksPage = () => {
@@ -126,8 +127,8 @@ const MyTasksPage = () => {
                         </>
                     )}
                     actions={(
-                        <button type='button' disabled title='Export service is not connected' className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-65'>
-                            <Download aria-hidden='true' size={16} /> Export unavailable
+                        <button type='button' onClick={() => downloadAuthorizedCsv('tasks.csv', filteredTasks, ['taskId', 'title', 'status', 'assignedBy', 'dueDate'])} className='inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-ink)]'>
+                            <Download aria-hidden='true' size={16} /> Export
                         </button>
                     )}
                 />

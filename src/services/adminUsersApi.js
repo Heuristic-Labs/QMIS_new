@@ -35,3 +35,9 @@ export const listAdminRolesApi = () => apiRequest('/admin/roles')
 
 export const getAdminRolePermissionsApi = (roleCode) =>
     apiRequest(`/admin/roles/${encodeURIComponent(roleCode)}/permissions`)
+
+export const updateAdminRolePermissionsApi = (roleCode, granted) =>
+    apiRequest(`/admin/roles/${encodeURIComponent(roleCode)}/permissions`, {
+        method: 'PATCH',
+        body: { granted },
+    })

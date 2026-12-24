@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar, ChevronLeft, ChevronRight, Download } from 'lucide-react'
-import ExportModal from '../CommonComponents/ExportModal'
 import FilterChips from './Components/FilterChips'
 import LessonPlanGroupedTable from './Components/LessonPlanGroupedTable'
 import {
@@ -10,7 +9,6 @@ import {
     CLASS_OPTIONS,
     emptyLessonPlanFilters,
     filterLessonPlans,
-    getActiveFilterLabels,
     getLessonPlans,
     getSummaryCounts,
     groupLessonPlansByTeacherSubject,
@@ -21,6 +19,7 @@ import {
     TRACK_STATUSES,
 } from './lessonPlanApprovalData'
 import { canUseLessonPlansApi } from '../../services/lessonPlansApi'
+import { downloadAuthorizedCsv } from '../../services/csvExport'
 import { useAuth } from '../../context/AuthContext'
 import { approverLabel, stepAction } from '../Approvals/approvalStep'
 
@@ -40,7 +39,6 @@ const LessonPlanApprovalListPage = ({ listPath, role }) => {
     const { email } = useAuth()
     const [apiPlans, setApiPlans] = useState(null)
     const [filters, setFilters] = useState(emptyLessonPlanFilters)
-    const [exportModal, setExportModal] = useState(false)
 
     useEffect(() => {
         if (!api) return undefined
@@ -67,8 +65,6 @@ const LessonPlanApprovalListPage = ({ listPath, role }) => {
         : summary.pendingApprovals
     const filteredPlans = useMemo(() => filterLessonPlans(plans, filters), [plans, filters])
     const groupedPlans = useMemo(() => groupLessonPlansByTeacherSubject(filteredPlans), [filteredPlans])
-    const activeFilterLabels = useMemo(() => getActiveFilterLabels(filters), [filters])
-
     const updateFilter = (key, value) => {
         setFilters((current) => ({ ...current, [key]: value }))
     }
@@ -76,18 +72,6 @@ const LessonPlanApprovalListPage = ({ listPath, role }) => {
     const clearFilters = () => {
         setFilters(emptyLessonPlanFilters)
     }
-
-    const exportDescription = (
-        <>
-            You are exporting {String(filteredPlans.length).padStart(2, '0')} records
-            {activeFilterLabels.length > 0 ? (
-                <>
-                    {' '}
-                    <span className='text-[#515DEF]'>( Filtered: {activeFilterLabels.join(', ')} )</span>
-                </>
-            ) : null}
-        </>
-    )
 
     if (loading) {
         return <p className='text-[#667085]'>Loading lesson plans…</p>
@@ -287,7 +271,7 @@ const LessonPlanApprovalListPage = ({ listPath, role }) => {
                     <h2 className='text-xl font-medium text-black'>Lesson Plan Approval List</h2>
                     <button
                         type='button'
-                        onClick={() => setExportModal(true)}
+                        onClick={() => downloadAuthorizedCsv('lesson-plan-approvals.csv', filteredPlans, ['id', 'submitterName', 'subject', 'className', 'section', 'approvalStatus'])}
                         className='bg-[#515DEF] text-white text-sm px-4 py-2 rounded-md hover:opacity-90 transition-all duration-200 cursor-pointer flex items-center gap-x-2'
                     >
                         <Download size={16} />
@@ -338,9 +322,6 @@ const LessonPlanApprovalListPage = ({ listPath, role }) => {
                 </div>
             </div>
 
-            <ExportModal exportModal={exportModal} setExportModal={setExportModal} exportDescription={exportDescription}
-                unavailableReason='Export is not available on this page yet.'
-            />
         </section>
     )
 }

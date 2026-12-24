@@ -29,6 +29,8 @@ export const CAMPUS_COLLECTION_BY_STORAGE_KEY = {
     'schoolerp-maintenance-inventory-requirements-v1': { kind: 'ops', collection: 'maint-inventory-requirements' },
     'schoolerp-maintenance-procurement-v1': { kind: 'ops', collection: 'maint-procurement' },
     'schoolerp-maintenance-requests-v1': { kind: 'ops', collection: 'maint-requests' },
+    'schoolerp-building-maintenance-v1': { kind: 'ops', collection: 'maint-building-register' },
+    'schoolerp-maintenance-inspections-v1': { kind: 'ops', collection: 'maint-inspections' },
     // Shared inventory / procurement demos
     'schoolerp-inventory-v1': { kind: 'ops', collection: 'shared-inventory' },
     'schoolerp-inventory-movements-v1': { kind: 'ops', collection: 'shared-inventory-movements' },

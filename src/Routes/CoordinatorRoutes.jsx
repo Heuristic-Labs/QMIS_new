@@ -1,4 +1,5 @@
 import AttendanceAndLeaveWorkspace from '../Common/AttendanceAndLeave/AttendanceAndLeaveWorkspace'
+import StudentLeaveWorkspace from '../Common/LeaveRequest/StudentLeaveWorkspace'
 import { EnterpriseOperationsRoutes } from './EnterpriseOperationsRoutes'
 import React from 'react'
 import CentralActivitiesWorkspace from '../Common/Activities/CentralActivitiesWorkspace'
@@ -93,7 +94,8 @@ const CoordinatorRoutes = () => {
             <Route path="/coordinator/class/online-class" element={<OnlineClass />} />
             <Route path="/coordinator/class/online-class/add" element={<AddOnlineClass />} />
             <Route path="/coordinator/class/online-class/view/:id" element={<ViewOnlineClass />} />
-            <Route path="/coordinator/class/leave-request" element={<Navigate to="/coordinator/leave-request/received" replace />} />
+            <Route path="/coordinator/class/leave-request" element={<Navigate to="/coordinator/student-leave" replace />} />
+            <Route path="/coordinator/student-leave" element={<StudentLeaveWorkspace canReview title='Student leave requests' description='Review leave applications for students in your grade band.' />} />
             <Route path="/coordinator/leave-request/my-requests" element={<MyLeaveRequests />} />
             <Route path="/coordinator/leave-request/my-requests/add" element={<AddLeaveRequest />} />
             <Route path="/coordinator/leave-request/my-requests/view/:id" element={<ViewMyLeaveRequest />} />

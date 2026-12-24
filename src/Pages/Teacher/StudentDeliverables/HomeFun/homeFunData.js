@@ -163,6 +163,8 @@ export const getHomeFunSubmissionRecord = (record, students = null) => {
             const detail = toSubmissionStudent(student, {
                 submittedAt: submission.submittedAt,
                 isLate: Boolean(submission.isLate),
+                submissionId: submission.id,
+                reviewStatus: submission.reviewStatus,
                 submission: {
                     fileName: submission.fileName || '—',
                     fileSize: submission.fileSize || '',
@@ -188,6 +190,8 @@ export const getHomeFunSubmissionRecord = (record, students = null) => {
                 {
                     submittedAt: submission.submittedAt,
                     isLate: Boolean(submission.isLate),
+                    submissionId: submission.id,
+                    reviewStatus: submission.reviewStatus,
                     submission: {
                         fileName: submission.fileName || '—',
                         fileSize: submission.fileSize || '',

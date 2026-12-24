@@ -91,6 +91,12 @@ export const superAdminSidebarLinks = [
         icon: CalendarCheck,
     },
     {
+        id: 21,
+        title: "Student Leave",
+        to: "/super-admin/student-leave",
+        icon: CalendarCheck,
+    },
+    {
         id: 3,
         title: "User Database",
         to: "#0",
@@ -105,6 +111,12 @@ export const superAdminSidebarLinks = [
         title: "User Creation",
         to: "/super-admin/user-creation",
         icon: UserPlus,
+    },
+    {
+        id: 22,
+        title: "Roles",
+        to: "/super-admin/rbac/roles",
+        icon: UsersRound,
     },
     {
         id: 5,
@@ -283,6 +295,7 @@ export const adminSidebarLinks = [
         subLinks: [
             { icon: UserRound, title: "Student Database", to: "/admin/user-management/student-database" },
             { icon: UserRoundCog, title: "Teacher Database", to: "/admin/user-management/employee-database" },
+            { icon: CalendarCheck, title: "Student Leave", to: "/admin/student/leave-request" },
         ],
     },
     {
@@ -460,6 +473,7 @@ export const studentSidebarLinks = [
             { icon: UserPlus, title: "Extended Class", to: "/student/class/extra-class" },
             { icon: CalendarDays, title: "Timetable", to: "/student/class/timetable-list" },
             { icon: UsersRound, title: "Attendance List", to: "/student/class/attendance-list" },
+            { icon: CalendarCheck, title: "Student Leave", to: "/student/leave-request" },
         ],
     },
     {
@@ -587,6 +601,7 @@ export const parentSidebarLinks = [
             { icon: UserPlus, title: "Extended Class", to: "/parent/class/extra-class" },
             { icon: CalendarDays, title: "Timetable", to: "/parent/class/timetable-list" },
             { icon: UsersRound, title: "Attendance List", to: "/parent/class/attendance-list" },
+            { icon: CalendarCheck, title: "Student Leave", to: "/parent/leave-request" },
         ],
     },
     {
@@ -1732,6 +1747,7 @@ export const teacherSidebarLinks = [
         subLinks: [
             { icon: UsersRound, title: "Class Attendance", to: "/teacher/attendance/class-attendance" },
             { icon: CalendarCheck, title: "Attendance & Leave", to: "/teacher/attendance-and-leave" },
+            { icon: CalendarCheck, title: "Student Leave", to: "/teacher/student-leave" },
         ],
     },
     {
@@ -1859,6 +1875,7 @@ export const coordinatorSidebarLinks = [
         subLinks: [
             { icon: UsersRound, title: "Class Attendance", to: "/coordinator/attendance/class-attendance" },
             { icon: CalendarCheck, title: "Attendance & Leave", to: "/coordinator/attendance-and-leave" },
+            { icon: CalendarCheck, title: "Student Leave", to: "/coordinator/student-leave" },
         ],
     },
     {
@@ -3028,6 +3045,12 @@ export const directorSidebarLinks = [
         icon: CalendarCheck,
     },
     {
+        id: 22,
+        title: "Student Leave",
+        to: "/director/student-leave",
+        icon: CalendarCheck,
+    },
+    {
         id: 13,
         title: "Announcement",
         to: "/director/broadcast",
@@ -3204,6 +3227,12 @@ export const principalSidebarLinks = [
         id: 10,
         title: "Attendance & Leave Management",
         to: "/principal/attendance-and-leave",
+        icon: CalendarCheck,
+    },
+    {
+        id: 21,
+        title: "Student Leave",
+        to: "/principal/student-leave",
         icon: CalendarCheck,
     },
     {

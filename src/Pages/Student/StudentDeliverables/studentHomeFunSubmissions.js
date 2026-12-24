@@ -1,18 +1,29 @@
 import { SUBMISSIONS_LIST } from '../../Teacher/StudentDeliverables/HomeFun/homeFunSubmissionsData'
 import { CURRENT_STUDENT_ID } from './studentDeliverablesConfig'
+import { uploadFileWithProgress } from '../../../services/filesApi'
+import {
+    canUseHomeFunSubmissionsApi,
+    listHomeFunSubmissionsApi,
+    submitHomeFunApi,
+} from '../../../services/homeFunSubmissionsApi'
 
 const STORAGE_KEY = 'student-home-fun-submissions'
 
+let apiCache = []
+
 const parseDueDate = (value) => {
     if (!value) return null
-    const [day, month, year] = value.split('-').map(Number)
+    const text = String(value)
+    if (/^\d{4}-\d{2}-\d{2}/.test(text)) return new Date(`${text.slice(0, 10)}T23:59:59`)
+    const [day, month, year] = text.split('-').map(Number)
     if (!day || !month || !year) return null
     return new Date(year, month - 1, day, 23, 59, 59, 999)
 }
 
-const formatSubmittedAt = () => {
-    const now = new Date()
-    return now.toLocaleString('en-IN', {
+const formatSubmittedAt = (value) => {
+    const date = value ? new Date(value) : new Date()
+    if (Number.isNaN(date.getTime())) return String(value || '')
+    return date.toLocaleString('en-IN', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -22,7 +33,31 @@ const formatSubmittedAt = () => {
     })
 }
 
+const mapApiRow = (row) => ({
+    id: row.id,
+    studentId: row.studentId,
+    assignmentId: row.assignmentId,
+    assignmentTitle: row.assignmentTitle,
+    submittedAt: formatSubmittedAt(row.submittedAt),
+    isLate: Boolean(row.isLate),
+    fileName: row.fileName || '',
+    fileSize: row.fileSize || '',
+    fileId: row.fileId || '',
+    additionalNote: row.additionalNote || '',
+    reviewStatus: row.reviewStatus || 'Pending',
+    reviewNote: row.reviewNote || '',
+    status: row.status,
+})
+
+export const hydrateHomeFunSubmissionsFromApi = async () => {
+    if (!canUseHomeFunSubmissionsApi()) return apiCache
+    const rows = await listHomeFunSubmissionsApi()
+    apiCache = (Array.isArray(rows) ? rows : []).map(mapApiRow)
+    return apiCache
+}
+
 export const getStoredSubmissions = () => {
+    if (canUseHomeFunSubmissionsApi()) return apiCache
     try {
         const stored = localStorage.getItem(STORAGE_KEY)
         if (stored) return JSON.parse(stored)
@@ -63,9 +98,10 @@ export const getStudentSubmission = (
     studentId = CURRENT_STUDENT_ID,
 ) => {
     const stored = getStoredSubmissions().find(
-        (entry) => entry.assignmentId === assignmentId && entry.studentId === studentId,
+        (entry) => String(entry.assignmentId) === String(assignmentId) && String(entry.studentId) === String(studentId),
     )
     if (stored) return stored
+    if (canUseHomeFunSubmissionsApi()) return null
     return findInMockData(assignmentId, assignmentTitle, studentId)
 }
 
@@ -75,10 +111,31 @@ export const getStudentSubmissionStatus = (record, studentId = CURRENT_STUDENT_I
     return 'Pending'
 }
 
-export const saveStudentSubmission = (
-    { assignmentId, assignmentTitle, fileName, fileSize, additionalNote, dueDate },
+export const saveStudentSubmission = async (
+    { assignmentId, assignmentTitle, fileName, fileSize, additionalNote, dueDate, file },
     studentId = CURRENT_STUDENT_ID,
 ) => {
+    if (canUseHomeFunSubmissionsApi()) {
+        const saved = await submitHomeFunApi({
+            studentId,
+            assignmentId,
+            assignmentTitle,
+            fileName,
+            fileSize,
+            additionalNote,
+            dueDate,
+        })
+        if (file && saved?.id) {
+            const asset = await uploadFileWithProgress(file, {
+                resourceType: 'home-fun-submission',
+                resourceId: saved.id,
+            })
+            saved.fileId = asset?.id || saved.fileId
+        }
+        await hydrateHomeFunSubmissionsFromApi()
+        return mapApiRow(saved)
+    }
+
     const due = parseDueDate(dueDate)
     const isLate = due ? new Date() > due : false
 

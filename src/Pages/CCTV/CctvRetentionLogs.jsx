@@ -15,59 +15,34 @@ import {
 import { DataTable, StatusBadge } from '../../Common/ui'
 import { cctvService } from '../../services/modules/cctvService'
 
-const INITIAL_PURGE_LOGS = [
-    {
-        id: 'PURGE-2026-003',
-        purgeDate: '2026-03-01',
-        retentionPolicy: 'Standard 45-Day Routine Buffer Cycle',
-        purgedTimeRange: '2026-01-01 to 2026-01-15',
-        totalCamerasPurged: 45,
-        storageFreedTB: '14.8 TB',
-        purgedBy: 'Automatic NVR Cron Engine',
-        auditedBy: 'Dr. K. S. Sundaram (Joint Director)',
-        markedFootageExempted: 4,
-        status: 'Audit Certified',
-    },
-    {
-        id: 'PURGE-2026-002',
-        purgeDate: '2026-02-15',
-        retentionPolicy: 'Standard 45-Day Routine Buffer Cycle',
-        purgedTimeRange: '2025-12-16 to 2025-12-31',
-        totalCamerasPurged: 45,
-        storageFreedTB: '15.2 TB',
-        purgedBy: 'Automatic NVR Cron Engine',
-        auditedBy: 'Dr. K. S. Sundaram (Joint Director)',
-        markedFootageExempted: 3,
-        status: 'Audit Certified',
-    },
-    {
-        id: 'PURGE-2026-001',
-        purgeDate: '2026-02-01',
-        retentionPolicy: 'Standard 45-Day Routine Buffer Cycle',
-        purgedTimeRange: '2025-12-01 to 2025-12-15',
-        totalCamerasPurged: 45,
-        storageFreedTB: '14.5 TB',
-        purgedBy: 'Automatic NVR Cron Engine',
-        auditedBy: 'Dr. K. S. Sundaram (Joint Director)',
-        markedFootageExempted: 2,
-        status: 'Audit Certified',
-    },
-]
+const INITIAL_PURGE_LOGS = []
 
 const CctvRetentionLogs = () => {
-    const [purgeLogs, setPurgeLogs] = useState(() => {
-        const saved = localStorage.getItem('cctv_purge_logs')
-        return saved ? JSON.parse(saved) : INITIAL_PURGE_LOGS
-    })
+    const [purgeLogs, setPurgeLogs] = useState(INITIAL_PURGE_LOGS)
     const [searchQuery, setSearchQuery] = useState('')
     const [feedbackMessage, setFeedbackMessage] = useState('')
 
-    useEffect(() => {
-        localStorage.setItem('cctv_purge_logs', JSON.stringify(purgeLogs))
-    }, [purgeLogs])
+    const reload = () => cctvService.getRetentionLogs()
+        .then((res) => setPurgeLogs(Array.isArray(res?.data) ? res.data : []))
+        .catch(() => setPurgeLogs([]))
 
-    const handleCertifyPurge = (id) => {
-        setFeedbackMessage(`Purge cycle ${id} certified against marked evidence exemption checklist.`)
+    useEffect(() => {
+        reload()
+    }, [])
+
+    const handleCertifyPurge = async (id) => {
+        const current = purgeLogs.find((row) => row.id === id)
+        if (!current) return
+        const saved = await cctvService.saveRetentionLog({
+            ...current,
+            status: 'Audit Certified',
+        })
+        if (saved?.success === false) {
+            setFeedbackMessage(saved.error || 'Could not certify this retention register.')
+            return
+        }
+        await reload()
+        setFeedbackMessage(`Purge cycle ${id} certified. Footage was not deleted by this action.`)
         setTimeout(() => setFeedbackMessage(''), 4000)
     }
 
@@ -76,9 +51,9 @@ const CctvRetentionLogs = () => {
         return purgeLogs.filter((p) => {
             return (
                 !q ||
-                p.id.toLowerCase().includes(q) ||
-                p.purgedTimeRange.toLowerCase().includes(q) ||
-                p.auditedBy.toLowerCase().includes(q)
+                String(p.id || '').toLowerCase().includes(q) ||
+                String(p.purgedTimeRange || '').toLowerCase().includes(q) ||
+                String(p.auditedBy || '').toLowerCase().includes(q)
             )
         })
     }, [purgeLogs, searchQuery])
@@ -211,8 +186,9 @@ const CctvRetentionLogs = () => {
                 <div className='p-2'>
                     <DataTable
                         columns={columns}
-                        data={filtered}
-                        emptyMessage='No purge audit records found.'
+                        rows={filtered}
+                        emptyTitle='No matching records'
+                        emptyDescription='No purge audit records found.'
                     />
                 </div>
             </div>

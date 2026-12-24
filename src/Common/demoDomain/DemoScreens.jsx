@@ -440,9 +440,9 @@ export function BuildingMaintenancePage() {
     return (
         <RegisterPage
             title='Building maintenance actuals'
-            description='Demo register for known categories. EB maintenance official format is still pending specification.'
+            description='Building maintenance register stored on the campus ops API.'
             storageKey='schoolerp-building-maintenance-v1'
-            seed={[{ id: 'BM-0001', date: '2026-09-10', category: 'Light', location: 'Block B corridor', cost: 2400, remarks: 'Replaced fittings', status: 'Completed' }]}
+            seed={[]}
             columns={[{ key: 'date', label: 'Date' }, { key: 'category', label: 'Category' }, { key: 'location', label: 'Location' }, { key: 'cost', label: 'Cost' }, { key: 'status', label: 'Status' }]}
             fields={[
                 { key: 'date', label: 'Date', type: 'date', required: true },

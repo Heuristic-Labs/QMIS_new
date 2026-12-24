@@ -11,7 +11,7 @@ import {
     Surface,
 } from '../../../Common/ui'
 import { paginateRows } from '../../../Common/ui/dataTableState'
-import { canUseAdminUsersApi, getAdminRolePermissionsApi, listAdminRolesApi } from '../../../services/adminUsersApi'
+import { canUseAdminUsersApi, getAdminRolePermissionsApi, listAdminRolesApi, updateAdminRolePermissionsApi } from '../../../services/adminUsersApi'
 
 /**
  * Admin RBAC roles matrix — server SoT via GET /admin/roles (+ /permissions).
@@ -30,6 +30,8 @@ const RolesPage = () => {
     const [catalogPage, setCatalogPage] = useState(1)
     const [catalogPageSize, setCatalogPageSize] = useState(10)
     const [permQuery, setPermQuery] = useState('')
+    const [savingPerms, setSavingPerms] = useState(false)
+    const [draftGranted, setDraftGranted] = useState({})
 
     useEffect(() => {
         if (!apiMode) {
@@ -72,7 +74,9 @@ const RolesPage = () => {
         getAdminRolePermissionsApi(selectedRole)
             .then((payload) => {
                 if (cancelled) return
-                setPermissionRows(Array.isArray(payload?.permissions) ? payload.permissions : [])
+                const rows = Array.isArray(payload?.permissions) ? payload.permissions : []
+                setPermissionRows(rows)
+                setDraftGranted(Object.fromEntries(rows.map((row) => [row.code, Boolean(row.granted)])))
                 setPermsError('')
             })
             .catch((error) => {
@@ -126,11 +130,35 @@ const RolesPage = () => {
         {
             key: 'granted',
             label: 'Granted',
-            render: (row) => (row.granted
-                ? <StatusBadge status='Approved' label='Granted' />
-                : <StatusBadge status='Rejected' label='Not granted' />),
+            render: (row) => (
+                <label className='inline-flex items-center gap-2 text-xs font-semibold text-[var(--erp-ink)]'>
+                    <input
+                        type='checkbox'
+                        checked={Boolean(draftGranted[row.code])}
+                        onChange={(event) => setDraftGranted((current) => ({ ...current, [row.code]: event.target.checked }))}
+                    />
+                    {draftGranted[row.code] ? 'Granted' : 'Not granted'}
+                </label>
+            ),
         },
     ]
+
+    const savePermissions = async () => {
+        if (!selectedRole) return
+        setSavingPerms(true)
+        try {
+            const granted = Object.entries(draftGranted).filter(([, on]) => on).map(([code]) => code)
+            const payload = await updateAdminRolePermissionsApi(selectedRole, granted)
+            const rows = Array.isArray(payload?.permissions) ? payload.permissions : []
+            setPermissionRows(rows)
+            setDraftGranted(Object.fromEntries(rows.map((row) => [row.code, Boolean(row.granted)])))
+            toast.success('Role permissions saved.')
+        } catch (error) {
+            toast.error(error?.message || 'Could not save role permissions.')
+        } finally {
+            setSavingPerms(false)
+        }
+    }
 
     return (
         <section className='space-y-5'>
@@ -146,7 +174,7 @@ const RolesPage = () => {
                 state={apiMode ? 'connected' : 'demo'}
                 title={apiMode ? 'Connected to Admin RBAC APIs' : 'Admin RBAC API is off'}
                 description={apiMode
-                    ? 'Roles and grants load from GET /admin/roles. Staff logins are created through User Creation (/admin/users). Permission rows are seeded on the server — there is no browser matrix write path.'
+                    ? 'Roles and grants load from GET /admin/roles. Authorized administrators can save grant changes. Staff logins stay on User Creation (/admin/users).'
                     : 'Sign in with a campus Admin session to load the live role catalog. Local browser role toggles are not used as the system of record.'}
             />
 
@@ -198,13 +226,13 @@ const RolesPage = () => {
 
                     <Surface
                         title={selectedMeta ? `${selectedMeta.label} permissions` : 'Role permissions'}
-                        description='API authorization codes for the selected role (read-only).'
+                        description='API authorization codes for the selected role.'
                         contentClassName='p-4 sm:p-5'
                     >
                         <div className='mb-4 flex items-start gap-2 rounded-xl border border-[var(--erp-line)] bg-[var(--erp-canvas)] p-3'>
                             <ShieldCheck aria-hidden='true' size={18} className='mt-0.5 text-[var(--erp-indigo)]' />
                             <p className='text-xs text-[var(--erp-muted)]'>
-                                Changing who can sign in is done under User Creation. Changing these grants requires a controlled server update — the legacy browser checkbox matrix is retired.
+                                Changing who can sign in is done under User Creation. Grant changes are saved on the server and cannot remove your own role-management permissions.
                             </p>
                         </div>
                         {permsError ? <p className='mb-3 text-sm text-[var(--erp-red)]' role='alert'>{permsError}</p> : null}
@@ -227,6 +255,16 @@ const RolesPage = () => {
                                     emptyTitle='No permissions listed'
                                     emptyDescription='Select a role from the catalog, or this role has an empty grant set.'
                                 />
+                                <div className='mt-4'>
+                                    <button
+                                        type='button'
+                                        disabled={savingPerms || !selectedRole}
+                                        onClick={savePermissions}
+                                        className='inline-flex min-h-10 items-center rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white disabled:opacity-60'
+                                    >
+                                        {savingPerms ? 'Saving…' : 'Save permissions'}
+                                    </button>
+                                </div>
                             </>
                         )}
                     </Surface>

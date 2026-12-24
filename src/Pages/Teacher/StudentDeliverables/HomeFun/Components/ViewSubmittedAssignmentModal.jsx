@@ -1,8 +1,12 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Clock, Download, Eye, FileText, X } from 'lucide-react'
 import pdf_icon from '../../../../../assets/images/pdf-icon.png'
+import { reviewHomeFunSubmissionApi } from '../../../../../services/homeFunSubmissionsApi'
+import { hydrateHomeFunSubmissionsFromApi } from '../../../../Student/StudentDeliverables/studentHomeFunSubmissions'
 
 const ViewSubmittedAssignmentModal = ({ assignmentView, onClose }) => {
+    const [reviewNote, setReviewNote] = useState('')
+    const [reviewing, setReviewing] = useState(false)
     if (!assignmentView) return null
 
     const { record, student } = assignmentView
@@ -112,6 +116,38 @@ const ViewSubmittedAssignmentModal = ({ assignmentView, onClose }) => {
                             </p>
                         </div>
                     )}
+                    {student.submissionId ? (
+                        <div>
+                            <p className='text-sm font-medium text-[#1E1E1E] mb-2'>Review</p>
+                            <p className='text-xs text-[#667085] mb-2'>{student.reviewStatus || 'Pending'}</p>
+                            <textarea
+                                className='w-full rounded-lg border border-[#EEF0F6] px-3 py-2 text-sm'
+                                rows={2}
+                                placeholder='Optional review note'
+                                value={reviewNote}
+                                onChange={(event) => setReviewNote(event.target.value)}
+                            />
+                            <button
+                                type='button'
+                                disabled={reviewing}
+                                className='mt-2 rounded-lg bg-[#515DEF] px-3 py-2 text-sm text-white disabled:opacity-60'
+                                onClick={async () => {
+                                    setReviewing(true)
+                                    try {
+                                        await reviewHomeFunSubmissionApi(student.submissionId, { reviewNote })
+                                        await hydrateHomeFunSubmissionsFromApi()
+                                        onClose()
+                                    } catch (error) {
+                                        alert(error?.message || 'Could not review this submission.')
+                                    } finally {
+                                        setReviewing(false)
+                                    }
+                                }}
+                            >
+                                {reviewing ? 'Saving…' : 'Mark reviewed'}
+                            </button>
+                        </div>
+                    ) : null}
                 </div>
 
                 <div className='px-5 py-4 border-t border-[#EEF0F6] bg-[#FAFBFD]'>

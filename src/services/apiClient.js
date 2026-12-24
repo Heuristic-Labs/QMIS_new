@@ -11,6 +11,12 @@ export const readEnv = () => {
     } catch {
         /* Node/jiti path */
     }
+    try {
+        // Vite replaces this literal during dev/build. Node tests leave import.meta.env unset.
+        if (typeof import.meta !== 'undefined' && import.meta.env) return import.meta.env
+    } catch {
+        /* CJS transformers */
+    }
     const nodeProcess = globalThis.process
     if (nodeProcess && nodeProcess.env) return nodeProcess.env
     return {}

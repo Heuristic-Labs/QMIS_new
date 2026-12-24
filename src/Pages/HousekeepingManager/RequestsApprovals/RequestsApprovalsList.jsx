@@ -1,6 +1,8 @@
 import OperationsRecordRegister from '../../../Common/operations/OperationsRecordRegister'
 import { StatusBadge } from '../../../Common/ui'
-import { REQUESTS, REQUEST_TYPE_OPTIONS } from './requestsData'
+import { useHydratedRows } from '../../../services/useHydratedRows'
+import { usesCampusApiForKey } from '../../../services/campusJsonStore'
+import { getRequests, hydrateRequestsFromApi, REQUEST_TYPE_OPTIONS, REQUESTS_STORAGE_KEY } from './requestsData'
 
 const columns = [
     { key: 'requestId', label: 'Request', required: true },
@@ -18,23 +20,26 @@ const columns = [
     { key: 'status', label: 'Decision', required: true, render: (request) => <StatusBadge status={request.status} /> },
 ]
 
-const RequestsApprovalsList = () => (
+const RequestsApprovalsList = () => {
+    const rows = useHydratedRows(getRequests, hydrateRequestsFromApi)
+    return (
     <OperationsRecordRegister
-        rows={REQUESTS}
+        rows={rows}
         columns={columns}
         rowKey='requestId'
         title='Housekeeping requests and approvals'
         description='Track replenishment and equipment requests through JD Operations and Finance while keeping workflow owner separate from final decision.'
         caption='Housekeeping approval request register'
         searchPlaceholder='Search request, title, vendor or budget category…'
-        integrationTitle='Housekeeping approval workflow not connected'
-        integrationDescription='These requests are frontend reference data. Production requires budget checks, safe attachment handling, vendor controls, RBAC-scoped stage transitions, rejection rationale and an immutable Housekeeping → JD Operations → Finance decision history.'
+        integrationTitle={usesCampusApiForKey(REQUESTS_STORAGE_KEY) ? 'Housekeeping requests loaded from the server' : 'Housekeeping approval workflow not connected'}
+        integrationDescription='Requests persist on the campus ops collection. Joint Director decisions continue through the existing department-request workflow.'
         primaryFilter={{ key: 'requestType', label: 'Request type', options: REQUEST_TYPE_OPTIONS }}
         secondaryFilter={{ key: 'status', label: 'Decision status' }}
         createPath='/housekeeping-manager/requests-approvals/add-request'
         createLabel='Add request'
         viewPath={(request) => `/housekeeping-manager/requests-approvals/view-request/${request.requestId}`}
     />
-)
+    )
+}
 
 export default RequestsApprovalsList

@@ -31,6 +31,7 @@ const PA = 'cctv-pa-announcements'
 const GPS = 'cctv-gps-halts'
 const LAST_DROP = 'cctv-bus-last-drops'
 const BUS_CAM = 'cctv-bus-cameras'
+const RETENTION = 'cctv-retention-logs'
 
 const toCamera = (row) => {
     if (!row) return row
@@ -486,6 +487,19 @@ export const cctvService = {
             if (res) return res
         }
         return apiClient.post('/api/v1/cctv/bus-cameras', payload)
+    },
+
+    async getRetentionLogs(params = {}) {
+        return listCollection(RETENTION, params, '/api/v1/cctv/retention-logs')
+    },
+
+    async saveRetentionLog(data = {}) {
+        const payload = { ...data, id: data.id || generateUniqueId('PURGE') }
+        if (opsOnline()) {
+            const res = await opsUpsertItem(RETENTION, payload)
+            if (res) return res
+        }
+        return createErrorResponse('CCTV retention logs require the campus ops API.')
     },
 
     async getCctvStats() {

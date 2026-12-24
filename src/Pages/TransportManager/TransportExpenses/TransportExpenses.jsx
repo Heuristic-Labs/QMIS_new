@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
@@ -38,7 +38,14 @@ const TransportExpenses = () => {
     const [editRequestModal, setEditRequestModal] = useState(false)
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
 
-    const budget = transportBudgetOverview()
+    const [budget, setBudget] = useState({ previous: 0, current: 0, actual: 0, balance: 0 })
+    useEffect(() => {
+        let cancelled = false
+        transportBudgetOverview().then((overview) => {
+            if (!cancelled) setBudget(overview)
+        })
+        return () => { cancelled = true }
+    }, [])
     const budgetOption = {
         tooltip: { trigger: 'axis' },
         xAxis: { type: 'category', data: ['Previous Budget', 'Current Budget', 'Actual Expenses'] },
@@ -133,14 +140,13 @@ const TransportExpenses = () => {
 
             <div className='bg-white rounded-2xl shadow-md p-4 mt-8'>
                 <h2 className='text-xl font-medium text-black mb-4'>Transport Budget Overview</h2>
-                {budget.hasPrevious ? (
-                    <div className='grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4 text-sm'>
-                        <p>Previous Budget: ₹{budget.previous.toLocaleString('en-IN')}</p>
-                        <p>Current Budget: ₹{budget.current.toLocaleString('en-IN')}</p>
-                        <p>Actual Expenses: ₹{budget.actual.toLocaleString('en-IN')}</p>
-                        <p>Balance: ₹{budget.balance.toLocaleString('en-IN')}</p>
-                    </div>
-                ) : <p className='text-sm text-[#667085] mb-4'>No previous budget request available</p>}
+                <div className='grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4 text-sm'>
+                    <p>Previous Budget: ₹{Number(budget.previous || 0).toLocaleString('en-IN')}</p>
+                    <p>Current Budget: ₹{Number(budget.current || 0).toLocaleString('en-IN')}</p>
+                    <p>Actual Expenses: ₹{Number(budget.actual || 0).toLocaleString('en-IN')}</p>
+                    <p>Balance: ₹{Number(budget.balance || 0).toLocaleString('en-IN')}</p>
+                </div>
+                {budget.hasPrevious ? null : <p className='text-sm text-[#667085] mb-4'>No previous budget request available</p>}
                 <ReactECharts option={budgetOption} style={{ height: 260 }} />
             </div>
 
