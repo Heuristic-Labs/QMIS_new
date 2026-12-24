@@ -1,10 +1,11 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import {
     getFuelExpenseById,
     getServiceExpenseById,
     getOtherExpenseById,
+    hydrateTransportExpensesFromApi,
 } from './transportExpensesData'
 
 const Section = ({ title, children }) => (
@@ -75,7 +76,14 @@ const ViewTransportExpense = () => {
     const { type, id } = useParams()
     const navigate = useNavigate()
     const config = VIEW_CONFIG[type]
-    const record = config?.getRecord(id)
+    const [record, setRecord] = useState(() => config?.getRecord(id) ?? null)
+    useEffect(() => {
+        let cancelled = false
+        hydrateTransportExpensesFromApi().finally(() => {
+            if (!cancelled) setRecord(config?.getRecord(id) ?? null)
+        })
+        return () => { cancelled = true }
+    }, [config, id])
 
     return (
         <section className='space-y-6'>

@@ -67,6 +67,7 @@ const normalizeRecord = (raw) => {
         lateSubmissions: Number(raw?.lateSubmissions) || 0,
         studentDetails: raw?.studentDetails || { submitted: [], pending: [], late: [] },
         createdBy: String(raw?.createdBy || '').trim(),
+        teacherName: String(raw?.teacherName || raw?.createdBy || '').trim(),
         createdAt: String(raw?.createdAt || '').trim(),
     }
 }

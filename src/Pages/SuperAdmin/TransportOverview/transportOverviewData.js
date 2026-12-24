@@ -5,7 +5,7 @@ import {
     getDriverDisplayName,
     statusBadgeColor as driverStatusBadgeColor,
 } from '../../TransportManager/DriverManagement/driverManagementData'
-import { FUEL_EXPENSES } from '../../TransportManager/TransportExpenses/transportExpensesData'
+import { getFuelExpenses } from '../../TransportManager/TransportExpenses/transportExpensesData'
 import {
     MAINTENANCE_RECORDS,
     statusBadgeColor as maintenanceStatusBadgeColor,
@@ -22,7 +22,8 @@ export const OVERVIEW_SECTIONS = [
     { key: 'vehicle-documents', label: 'Vehicle Documents' },
 ]
 
-export { ROUTES, VEHICLES, DRIVERS, FUEL_EXPENSES, MAINTENANCE_RECORDS }
+export { ROUTES, VEHICLES, DRIVERS, MAINTENANCE_RECORDS }
+export { getFuelExpenses }
 export { getDriverDisplayName, driverStatusBadgeColor, maintenanceStatusBadgeColor }
 
 export const docStatusBadgeColor = {
@@ -66,7 +67,8 @@ export const getFleetSummary = () => {
     const totalStops = ROUTES.reduce((sum, route) => sum + (route.totalStops ?? 0), 0)
     const totalCapacity = VEHICLES.reduce((sum, vehicle) => sum + (vehicle.capacity ?? 0), 0)
     const activeDrivers = DRIVERS.filter((driver) => driver.status === 'Active').length
-    const fuelSpend = FUEL_EXPENSES.reduce((sum, item) => sum + parseAmount(item.amount), 0)
+    const fuelRows = getFuelExpenses()
+    const fuelSpend = fuelRows.reduce((sum, item) => sum + parseAmount(item.amount), 0)
     const scheduledMaintenance = MAINTENANCE_RECORDS.filter((item) => item.status === 'Scheduled').length
     const expiringDocs = VEHICLE_DOCUMENTS.filter((doc) => doc.status === 'Expiring Soon').length
 
@@ -108,13 +110,14 @@ export const getSectionSummary = (sectionKey) => {
                 { label: 'Avg Experience', value: '10 yrs' },
             ]
         case 'fuel-expenses': {
-            const total = FUEL_EXPENSES.reduce((s, item) => s + parseAmount(item.amount), 0)
-            const totalLitres = FUEL_EXPENSES.reduce((s, item) => s + parseFloat(item.fuelQuantity), 0)
+            const fuelRows = getFuelExpenses()
+            const total = fuelRows.reduce((s, item) => s + parseAmount(item.amount), 0)
+            const totalLitres = fuelRows.reduce((s, item) => s + parseFloat(item.fuelQuantity), 0)
             return [
-                { label: 'Fuel Entries', value: FUEL_EXPENSES.length },
+                { label: 'Fuel Entries', value: fuelRows.length },
                 { label: 'Total Spend', value: formatRupee(total) },
                 { label: 'Total Quantity', value: `${totalLitres} L` },
-                { label: 'Vehicles Fueled', value: new Set(FUEL_EXPENSES.map((f) => f.vehicleNumber)).size },
+                { label: 'Vehicles Fueled', value: new Set(fuelRows.map((f) => f.vehicleNumber)).size },
             ]
         }
         case 'vehicle-maintenance':
@@ -189,7 +192,7 @@ export const getSectionTable = (sectionKey) => {
                     { key: 'amount', label: 'Amount' },
                     { key: 'paymentMode', label: 'Payment' },
                 ],
-                rows: FUEL_EXPENSES,
+                rows: getFuelExpenses(),
             }
         case 'vehicle-maintenance':
             return {

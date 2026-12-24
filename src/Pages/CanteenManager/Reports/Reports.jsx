@@ -3,6 +3,7 @@ import { Download, IndianRupee, Layers, Package, ShoppingCart, Trash2, TrendingU
 import { DataTable, DataToolbar, IntegrationNotice, StatusBadge } from '../../../Common/ui'
 import { filterCanteenReportRows } from '../../../Common/operations/canteenReportState'
 import { canUseOpsApi, listOpsCollectionApi } from '../../../services/opsApi'
+import { downloadAuthorizedCsv, downloadAuthorizedExcel } from '../../../services/csvExport'
 import {
     SUMMARY_CARDS,
     REPORT_CATEGORIES,
@@ -159,6 +160,17 @@ const Reports = () => {
         setActiveCategory(category)
         resetFilters()
     }
+    const exportColumns = report ? report.columns.map((column) => ({ key: column.key, label: column.label })) : []
+    const exportSlug = String(activeCategory || 'canteen-report').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const canExport = Boolean(canUseOpsApi() && report && visibleRows.length > 0)
+    const exportCsv = () => {
+        if (!canExport) return
+        downloadAuthorizedCsv(`${exportSlug}.csv`, visibleRows, exportColumns)
+    }
+    const exportExcel = async () => {
+        if (!canExport) return
+        await downloadAuthorizedExcel(`${exportSlug}.xlsx`, visibleRows, exportColumns)
+    }
 
     return (
         <section className='space-y-5'>
@@ -221,9 +233,26 @@ const Reports = () => {
                             </>
                         )}
                         actions={(
-                            <button type='button' disabled title='Export requires the reporting service.' className='inline-flex min-h-10 cursor-not-allowed items-center gap-2 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-muted)] opacity-70'>
-                                <Download aria-hidden='true' size={16} /> Export unavailable
-                            </button>
+                            <>
+                                <button
+                                    type='button'
+                                    onClick={exportCsv}
+                                    disabled={!canExport}
+                                    title={canExport ? 'Download the filtered campus rows as CSV.' : 'Export needs loaded canteen records and campus API access.'}
+                                    className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold ${canExport ? 'border-[var(--erp-line-strong)] text-[var(--erp-ink)]' : 'cursor-not-allowed border-[var(--erp-line-strong)] text-[var(--erp-muted)] opacity-70'}`}
+                                >
+                                    <Download aria-hidden='true' size={16} /> CSV
+                                </button>
+                                <button
+                                    type='button'
+                                    onClick={exportExcel}
+                                    disabled={!canExport}
+                                    title={canExport ? 'Download the filtered campus rows as Excel.' : 'Export needs loaded canteen records and campus API access.'}
+                                    className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold ${canExport ? 'border-[var(--erp-line-strong)] text-[var(--erp-ink)]' : 'cursor-not-allowed border-[var(--erp-line-strong)] text-[var(--erp-muted)] opacity-70'}`}
+                                >
+                                    <Download aria-hidden='true' size={16} /> Excel
+                                </button>
+                            </>
                         )}
                     />
                     <DataTable

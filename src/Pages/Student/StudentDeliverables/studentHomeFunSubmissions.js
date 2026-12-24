@@ -36,6 +36,9 @@ const formatSubmittedAt = (value) => {
 const mapApiRow = (row) => ({
     id: row.id,
     studentId: row.studentId,
+    studentName: row.studentName || '',
+    className: row.className || '',
+    section: row.section || '',
     assignmentId: row.assignmentId,
     assignmentTitle: row.assignmentTitle,
     submittedAt: formatSubmittedAt(row.submittedAt),

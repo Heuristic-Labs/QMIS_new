@@ -9,9 +9,10 @@ import EditRequestModal from '../../../Common/CommonComponents/EditRequestModal'
 import DeleteRequestModal from '../../../Common/CommonComponents/DeleteRequestModal'
 import ReactECharts from 'echarts-for-react'
 import {
-    FUEL_EXPENSES,
-    SERVICE_EXPENSES,
-    OTHER_EXPENSES,
+    getFuelExpenses,
+    getServiceExpenses,
+    getOtherExpenses,
+    hydrateTransportExpensesFromApi,
     PAYMENT_MODES,
     SERVICE_TYPES,
     OTHER_EXPENSE_TYPES,
@@ -39,11 +40,22 @@ const TransportExpenses = () => {
     const [deleteRequestModal, setDeleteRequestModal] = useState(false)
 
     const [budget, setBudget] = useState({ previous: 0, current: 0, actual: 0, balance: 0 })
+    const [fuelExpenses, setFuelExpenses] = useState([])
+    const [serviceExpenses, setServiceExpenses] = useState([])
+    const [otherExpenses, setOtherExpenses] = useState([])
     useEffect(() => {
         let cancelled = false
-        transportBudgetOverview().then((overview) => {
-            if (!cancelled) setBudget(overview)
-        })
+        const refreshExpenses = () => {
+            setFuelExpenses(getFuelExpenses())
+            setServiceExpenses(getServiceExpenses())
+            setOtherExpenses(getOtherExpenses())
+        }
+        Promise.all([
+            transportBudgetOverview().then((overview) => {
+                if (!cancelled) setBudget(overview)
+            }),
+            hydrateTransportExpensesFromApi().finally(refreshExpenses),
+        ])
         return () => { cancelled = true }
     }, [])
     const budgetOption = {
@@ -53,10 +65,10 @@ const TransportExpenses = () => {
         series: [{ type: 'bar', data: [budget.previous, budget.current, budget.actual], itemStyle: { color: '#515DEF' } }],
     }
     const activeCount = activeTab === 1
-        ? FUEL_EXPENSES.length
+        ? fuelExpenses.length
         : activeTab === 2
-            ? SERVICE_EXPENSES.length
-            : OTHER_EXPENSES.length
+            ? serviceExpenses.length
+            : otherExpenses.length
 
     return (
         <section>
@@ -215,7 +227,11 @@ const TransportExpenses = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {FUEL_EXPENSES.map((expense) => (
+                                {fuelExpenses.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={9} className='px-2 py-6 text-center text-slate-400'>No fuel expenses recorded yet.</td>
+                                    </tr>
+                                ) : fuelExpenses.map((expense) => (
                                     <tr key={expense.id} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
                                         <td className='px-2 py-4 font-medium text-[#1E1E1E] rounded-s-lg'>{expense.expenseId}</td>
                                         <td className='px-2 py-4 font-medium text-[#1E1E1E]'>{expense.vehicleNumber}</td>
@@ -264,7 +280,11 @@ const TransportExpenses = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {SERVICE_EXPENSES.map((expense) => (
+                                {serviceExpenses.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={8} className='px-2 py-6 text-center text-slate-400'>No service expenses recorded yet.</td>
+                                    </tr>
+                                ) : serviceExpenses.map((expense) => (
                                     <tr key={expense.id} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
                                         <td className='px-2 py-4 font-medium text-[#1E1E1E] rounded-s-lg'>{expense.expenseId}</td>
                                         <td className='px-2 py-4 font-medium text-[#1E1E1E]'>{expense.vehicleNumber}</td>
@@ -313,7 +333,11 @@ const TransportExpenses = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {OTHER_EXPENSES.map((expense) => (
+                                {otherExpenses.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={9} className='px-2 py-6 text-center text-slate-400'>No other expenses recorded yet.</td>
+                                    </tr>
+                                ) : otherExpenses.map((expense) => (
                                     <tr key={expense.id} className='border-b text-[#667085] border-[#f2f4f7] hover:bg-[#f2f4f7] rounded-lg'>
                                         <td className='px-2 py-4 font-medium text-[#1E1E1E] rounded-s-lg'>{expense.expenseId}</td>
                                         <td className='px-2 py-4 font-medium text-[#1E1E1E]'>{expense.vehicleNumber}</td>

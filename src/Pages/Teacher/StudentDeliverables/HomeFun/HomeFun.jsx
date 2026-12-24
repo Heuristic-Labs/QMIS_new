@@ -45,20 +45,30 @@ const emptyFilters = {
     toDate: null,
 }
 
+const hasClassSectionAllocation = (student) => {
+    const className = String(student?.className || '').trim()
+    const section = String(student?.section || '').trim()
+    return Boolean(className) && Boolean(section) && section !== '—'
+}
+
 const HomeFunEmpty = ({ routeBase, viewMode }) => {
     const isStudent = viewMode === 'student'
+    const { activeStudent } = useActiveStudent()
+    const awaitingAllocation = isStudent && !hasClassSectionAllocation(activeStudent)
 
     return (
     <div className='bg-white rounded-2xl shadow-md p-8 sm:p-12 min-h-[420px] flex items-center justify-center'>
         <div className='flex flex-col items-center text-center max-w-md mx-auto'>
             <img src={noAssign} alt='No deliverables found' className='w-72 h-72 object-contain' />
             <h2 className='text-xl sm:text-2xl font-semibold text-[#0C1E5B] mt-6'>
-                No Assignment or Homework Found!
+                {awaitingAllocation ? 'Class and section not allocated yet' : 'No Assignment or Homework Found!'}
             </h2>
             <p className='text-sm sm:text-base text-[#667085] mt-2'>
-                {isStudent
-                    ? 'There are no assignments or homework available for you at the moment.'
-                    : 'It looks like you haven&apos;t added any assignment or homework yet.'}
+                {awaitingAllocation
+                    ? 'Assignments and homework appear after your class and section are allocated. Access stays limited until then.'
+                    : isStudent
+                        ? 'There are no assignments or homework available for you at the moment.'
+                        : 'It looks like you haven&apos;t added any assignment or homework yet.'}
             </p>
             {!isStudent && (
                 <NavLink
