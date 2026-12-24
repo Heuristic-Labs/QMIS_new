@@ -7,7 +7,7 @@ import { Calendar, Download } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { ConfirmAction, DataTable } from '../../../Common/ui'
 import { DEPARTMENTS, EMPLOYEE_CATEGORIES, EMPLOYEE_STATUSES } from '../domain/hrStatus'
-import { getEmployees, hydrateHrStore, saveEmployees } from '../domain/hrStore'
+import { getEmployees, hydrateHrStore, saveEmployeesNow } from '../domain/hrStore'
 import { createStaff, resetStaffPassword } from '../../../services/hrApi'
 import { HrExport, Modal, PageIntro, PrimaryButton, SearchBox, Select, TableWrap, Badge, inputClass } from '../components/HrUi'
 import { matches, useFilters, useHrTick } from '../components/hrUiState'
@@ -110,7 +110,7 @@ const EmployeesList = () => {
         try {
             if (form.id) {
                 const current = getEmployees()
-                saveEmployees(current.map((row) => (row.id === form.id ? { ...row, ...form, grossSalary: Number(form.grossSalary) || 0 } : row)))
+                await saveEmployeesNow(current.map((row) => (row.id === form.id ? { ...row, ...form, grossSalary: Number(form.grossSalary) || 0 } : row)))
                 toast.success('Employee updated.')
                 setForm(null)
             } else {
@@ -138,10 +138,18 @@ const EmployeesList = () => {
         }
     }
 
-    const setStatus = (employee, status) => {
-        saveEmployees(getEmployees().map((row) => (row.id === employee.id ? { ...row, status } : row)))
-        toast.success(`${employee.name} marked ${status}.`)
-        setStatusCandidate(null)
+    const setStatus = async (employee, status) => {
+        setSaving(true)
+        try {
+            await saveEmployeesNow(getEmployees().map((row) => (row.id === employee.id ? { ...row, status } : row)))
+            toast.success(`${employee.name} marked ${status}.`)
+            setStatusCandidate(null)
+        } catch (err) {
+            await hydrateHrStore().catch(() => {})
+            toast.error(err?.message || 'Could not update employee status.')
+        } finally {
+            setSaving(false)
+        }
     }
 
     const handleResetPassword = async (employee) => {
@@ -326,11 +334,12 @@ const EmployeesList = () => {
                 onClose={() => setStatusCandidate(null)}
                 onConfirm={() => statusCandidate && setStatus(statusCandidate.employee, statusCandidate.status)}
                 title={`${statusCandidate?.status === 'Active' ? 'Activate' : 'Deactivate'} employee?`}
-                description='This changes the employee status used by the HR demo workflows.'
+                description='This updates the employee status on the server. An inactive employee cannot sign in.'
                 confirmLabel={statusCandidate?.status === 'Active' ? 'Activate employee' : 'Deactivate employee'}
                 tone={statusCandidate?.status === 'Inactive' ? 'danger' : 'primary'}
+                busy={saving}
             >
-                <p><strong>{statusCandidate?.employee.name}</strong> will be marked {statusCandidate?.status?.toLowerCase()}. The change is saved in this browser; a production backend must also record the actor, reason, timestamp, and downstream access effects.</p>
+                <p><strong>{statusCandidate?.employee.name}</strong> will be marked {statusCandidate?.status?.toLowerCase()}. The status is saved to the employee record and remains after refresh.</p>
             </ConfirmAction>
             <HrExport open={exportOpen} setOpen={setExportOpen} filename='hr-employees' rows={filtered.map(({ id, name, department, category, designation, status, joiningDate }) => ({ id, name, department, category, designation, status, joiningDate }))} />
         </section>

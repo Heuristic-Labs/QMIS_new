@@ -136,6 +136,20 @@ export const getEmployees = () => read(HR_KEYS.employees, SEED.employees)
 export const getEmployee = (id) => getEmployees().find((item) => item?.id === id) || null
 export const saveEmployees = (rows) => write(HR_KEYS.employees, rows)
 
+/** Persist the employee register immediately. The list updates only after the server accepts the save. */
+export async function saveEmployeesNow(rows) {
+    if (!remote) {
+        throw new Error(hydrateError || 'HR API is not ready. Changes are not saved.')
+    }
+    const stored = asList(rows, [])
+    window.clearTimeout(pushTimers[HR_KEYS.employees])
+    delete pushTimers[HR_KEYS.employees]
+    const saved = await pushHrKey(HR_KEYS.employees, stored)
+    rememberRemote(HR_KEYS.employees, Array.isArray(saved) ? saved : stored)
+    emitHrStoreChange()
+    return saved
+}
+
 export const getDocuments = () => read(HR_KEYS.documents, SEED.documents)
 export const saveDocuments = (rows) => write(HR_KEYS.documents, rows)
 
