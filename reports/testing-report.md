@@ -1,6 +1,19 @@
 # Testing report
 
-## Latest run (28 December 2026 — admission transport selection)
+## Latest run (28 December 2026 — required admission fees)
+
+| Check | Result |
+|---|---|
+| Admission, fee gate, receipt, privacy and frontend guard pytest | **151 passed**, 0 failed |
+| Admission stage unit tests | **5 passed** |
+| Academic and front office Playwright tests | **12 passed** |
+| Browser check, new admission | Blank fee, 0 fee and missing fee group were rejected. Valid fees saved |
+| Browser check, edit admission | Clearing the registration fee was rejected |
+| Finance unit tests | **43 passed**, 3 failed. The new year filter test passed. The failures cover payroll, HR leave and stationery screens, which were not changed |
+| Browser check, fee structure year filter | Listed the saved 2026-2027 year. Selecting it filtered the rows and Reset returned to All years |
+| Coverage notes | The full backend suite was not rerun. |
+
+## Earlier run (28 December 2026 — admission transport selection)
 
 | Check | Result |
 |---|---|

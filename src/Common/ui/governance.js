@@ -3,7 +3,7 @@ export const ADMISSION_STAGES = [
         key: 'admission',
         label: 'Admission',
         description: 'Intake, class and academic batch',
-        requiredFields: ['admissionDate', 'className'],
+        requiredFields: ['admissionDate', 'className', 'registrationFees'],
     },
     {
         key: 'student',
@@ -42,8 +42,31 @@ const hasValue = (value) => {
     return value !== null && value !== undefined && String(value).trim() !== ''
 }
 
+/** Error text for a registration fee that is blank or not above zero; '' when valid. */
+export const registrationFeeError = (value) => {
+    const raw = String(value ?? '').trim()
+    if (!raw) return 'Registration fee is required.'
+    const amount = raw.replace(/[₹,\s]/g, '')
+    if (!/^(\d+(\.\d*)?|\.\d+)$/.test(amount) || !(Number(amount) > 0)) {
+        return 'Registration fee must be an amount greater than 0.'
+    }
+    return ''
+}
+
+export const feesGroupError = (value) => {
+    const groups = String(value ?? '')
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part && !part.startsWith('RegFeeStatus:'))
+    return groups.length ? '' : 'Fees group is required.'
+}
+
+const fieldErrors = { registrationFees: registrationFeeError, feesGroup: feesGroupError }
+
 export const isAdmissionStageComplete = (form, stage) =>
-    stage.requiredFields.every((field) => hasValue(form?.[field]))
+    stage.requiredFields.every((field) => (
+        fieldErrors[field] ? !fieldErrors[field](form?.[field]) : hasValue(form?.[field])
+    ))
 
 export const getAdmissionStageProgress = (form = {}) => {
     const stages = ADMISSION_STAGES.map((stage) => ({

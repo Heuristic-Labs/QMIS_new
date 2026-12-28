@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 
 import {
     ADMISSION_STAGES,
+    feesGroupError,
     getAdmissionStageProgress,
+    registrationFeeError,
     summarizePermissionChanges,
 } from '../governance.js'
 
@@ -18,6 +20,7 @@ test('admission progress reports completed and current stages from real fields',
     const progress = getAdmissionStageProgress({
         admissionDate: '2026-10-27',
         className: 'Grade 5',
+        registrationFees: '5000',
         firstName: 'Asha',
         mobileNumber: '9000000000',
     })
@@ -26,6 +29,21 @@ test('admission progress reports completed and current stages from real fields',
     assert.equal(progress.total, 6)
     assert.equal(progress.currentStage, 'transport')
     assert.equal(progress.percent, 33)
+})
+
+test('admission fees must be filled and the registration fee above zero', () => {
+    for (const bad of ['', '  ', null, undefined, '0', '0.00', '-5', 'free']) {
+        assert.ok(registrationFeeError(bad))
+    }
+    for (const good of ['5000', '₹5,000', '250.50']) {
+        assert.equal(registrationFeeError(good), '')
+    }
+    assert.ok(feesGroupError(''))
+    assert.ok(feesGroupError('RegFeeStatus:Paid'))
+    assert.equal(feesGroupError('Annual Fees'), '')
+
+    const progress = getAdmissionStageProgress({ admissionDate: '2026-10-27', className: 'Grade 5', registrationFees: '0' })
+    assert.equal(progress.stages[0].complete, false)
 })
 
 test('permission change summary names granted and revoked access', () => {

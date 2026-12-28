@@ -27,7 +27,7 @@ import {
     loadAdmissionDraft,
     saveAdmissionDraft,
 } from '../../../../Common/Admissions/admissionDraft'
-import { ADMISSION_STAGES, getAdmissionStageProgress } from '../../../../Common/ui/governance'
+import { ADMISSION_STAGES, feesGroupError, getAdmissionStageProgress, registrationFeeError } from '../../../../Common/ui/governance'
 import { ConfirmAction, FeedbackState, IntegrationNotice, PageHeader, Surface } from '../../../../Common/ui'
 
 const stagePanels = {
@@ -163,6 +163,14 @@ const AddAdmission = () => {
             setSaving(false)
         }
         if (!result?.success) {
+            // Take the user to the stage that holds the missing fee.
+            if (result?.message && result.message === registrationFeeError(form.registrationFees)) {
+                moveToStage('admission')
+                toast.error(result.message)
+            } else if (result?.message && result.message === feesGroupError(form.feesGroup)) {
+                moveToStage('fees')
+                toast.error(result.message)
+            }
             setError(result?.message || 'Could not save the admission.')
             return
         }

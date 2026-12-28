@@ -9,8 +9,8 @@ const FeesTimeLine = ({ form, onChange }) => {
     return (
         <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-6 lg:mt-6 mt-2'>
             <div className='flex flex-col gap-y-2'>
-                <label htmlFor='feesGroup' className='text-base font-medium text-[#1E1E1E]'>Select Fees:</label>
-                <select id='feesGroup' value={form.feesGroup} onChange={(e) => update('feesGroup', e.target.value)} className={inputClass}>
+                <label htmlFor='feesGroup' className='text-base font-medium text-[#1E1E1E]'>Select Fees: <span className='text-[#B42318]' aria-hidden='true'>*</span></label>
+                <select id='feesGroup' required aria-required='true' value={form.feesGroup} onChange={(e) => update('feesGroup', e.target.value)} className={inputClass}>
                     <option value=''>Select Fees Group</option>
                     {FEES_GROUP_OPTIONS.map((item) => (
                         <option key={item} value={item}>{item}</option>

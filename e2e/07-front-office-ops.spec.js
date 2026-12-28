@@ -198,6 +198,8 @@ test.describe('Front Office and operations (Phase 2)', () => {
         mobile_number: '9000099999',
         class_name: 'Grade 10',
         parent_account_email: `parent.admit.e2e.${stamp}@example.com`,
+        registration_fees: '5000',
+        fees_group: 'Annual Fees',
       }),
     })
     expect(create.status).toBe(201)
@@ -211,6 +213,8 @@ test.describe('Front Office and operations (Phase 2)', () => {
         last_name: `Admit${stamp}`,
         mobile_number: '9000099998',
         class_name: 'Grade 10',
+        registration_fees: '5000',
+        fees_group: 'Annual Fees',
       }),
     })
     expect([200, 201].includes(patch.status)).toBeTruthy()

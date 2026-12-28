@@ -13,7 +13,10 @@ New days go at the top. Older days stay below so the history is in one file.
 - Fixed the admission form so Walk, Private Cabs, Bicycle and E-Vehicles stay selected as the mode of transport. Clearing the bus route and stop had been overwriting the chosen mode.
 - The same fix keeps a newly chosen state when its city is cleared, on both the student and parent stages.
 - Checked the new and edit admission pages in the browser with a front office test account on a disposable local database.
-- Open: this fix still needs to be deployed. The school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
+- Deployed the transport fix: monorepo `51a439f`, frontend `8d3563b`, backend `ae0d566`. Both AWS deployments succeeded.
+- Admissions can no longer be saved with a blank registration fee or fee group. The registration fee must be more than 0, and Finance handles waivers. Both the form and the server enforce this.
+- The Account Head fee structure year filter now lists the years from saved fee structures and the school's academic years, replacing the fixed 2021 to 2024 list.
+- Open: the fee rule and year filter still need to be deployed. The school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
 
 ---
 

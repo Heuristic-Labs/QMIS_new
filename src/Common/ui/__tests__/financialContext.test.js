@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { createFinancialContext } from '../../Finance/financialContext.js'
 import { applyFinanceApprovalDecision } from '../../../Pages/AccountHead/Approvals/financeApprovalState.js'
 import { postJournalVouchers } from '../../../Pages/AccountHead/Accounting/Components/journalVoucherState.js'
+import { academicYearKey, buildFeeStructureYears } from '../../../Pages/AccountHead/FeesManagement/feeStructureYears.js'
 
 test('financial context exposes period, lock, source and integration provenance', () => {
     assert.deepEqual(createFinancialContext({
@@ -216,6 +217,21 @@ test('accounting shell and reconciliation expose honest integrations and governe
     assert.match(drawer, /<Drawer/)
     assert.match(drawer, /<ConfirmAction/)
     assert.doesNotMatch(drawer, /fixed inset-0/)
+})
+
+test('fee structure year filter lists the saved and school academic years', () => {
+    const years = buildFeeStructureYears(
+        [{ academicYear: '2026-27' }, { academicYear: '2026-2027' }, { academicYear: '' }],
+        [{ name: '2025-2026' }, { name: '2026-2027' }],
+    )
+    assert.deepEqual(years, [
+        { value: '2026-2027', label: '2026-27' },
+        { value: '2025-2026', label: '2025-2026' },
+    ])
+    assert.equal(academicYearKey('2026 - 2027'), '2026-2027')
+    const fees = readFileSync(new URL('../../../Pages/AccountHead/FeesManagement/FeesManagement.jsx', import.meta.url), 'utf8')
+    assert.match(fees, /buildFeeStructureYears\(feeStructures, adminYears\)/)
+    assert.doesNotMatch(fees, /ACADEMIC_YEARS/)
 })
 
 test('fees shell removes demo status chrome and simulated bulk and file actions', () => {

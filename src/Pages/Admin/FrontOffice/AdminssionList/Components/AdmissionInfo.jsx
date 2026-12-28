@@ -46,10 +46,15 @@ const AdmissionInfo = ({ form, onChange }) => {
                 {classStatus === 'error' && <p className='text-xs text-[#B42318]'>{classError}</p>}
             </div>
             <div className='flex flex-col gap-y-2'>
-                <label htmlFor='registrationFees' className='text-base font-medium text-[#1E1E1E]'>Registration Fees:</label>
+                <label htmlFor='registrationFees' className='text-base font-medium text-[#1E1E1E]'>Registration Fees: <span className='text-[#B42318]' aria-hidden='true'>*</span></label>
                 <input
                     id='registrationFees'
                     type='text'
+                    inputMode='decimal'
+                    required
+                    aria-required='true'
+                    maxLength={40}
+                    placeholder='Enter amount'
                     value={form.registrationFees}
                     onChange={(e) => update('registrationFees', e.target.value)}
                     className={inputClass}

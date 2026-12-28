@@ -1,6 +1,7 @@
 import noProfile from '../../../../assets/images/no-profile.png'
 import { hydrateEnrolledStudentsFromApi } from '../../../../Common/StudentDatabase/enrolledStudentsData.js'
 import { isApiAdmissionsEnabled } from '../../../../services/apiClient.js'
+import { feesGroupError, registrationFeeError } from '../../../../Common/ui/governance.js'
 import {
     createAdmissionApi,
     enrollAdmissionApi,
@@ -216,6 +217,8 @@ const validateRequiredAdmissionFields = (payload) => {
     if (!String(payload.firstName || '').trim()) return { success: false, message: 'First name is required.' }
     if (!String(payload.mobileNumber || '').trim()) return { success: false, message: 'Mobile number is required.' }
     if (!payload.className) return { success: false, message: 'Class is required.' }
+    const feeError = registrationFeeError(payload.registrationFees) || feesGroupError(payload.feesGroup)
+    if (feeError) return { success: false, message: feeError }
     return null
 }
 

@@ -1,5 +1,6 @@
 import { getClasses } from '../../../Common/RBAC/academicsCatalogData.js'
 import { liveArray } from '../../../Common/RBAC/liveArray.js'
+import { DEFAULT_ACADEMIC_YEAR } from '../financeDomain/financeConstants.js'
 
 export const FEE_TABS = [
     { id: 'fee-structure', label: 'Fee Structure' },
@@ -11,8 +12,6 @@ export const FEE_TABS = [
     { id: 'activity-fees', label: 'Activity Fees' },
     { id: 'refunds-adjustments', label: 'Refunds & Adjustments' },
 ]
-
-export const ACADEMIC_YEARS = ['2023-24', '2022-23', '2021-22']
 
 export const TERMS = ['All Terms', 'T1 (Summer)', 'T2 (Winter)', 'T3 (Annual)']
 
@@ -29,7 +28,7 @@ export const MODAL_TERMS = ['T1 (Summer)', 'T2 (Winter)', 'T3 (Annual)']
 
 export const DEFAULT_FEE_FORM = {
     grade: '',
-    academicYear: '2023-24',
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     term: '',
     tuitionFee: '3500',
     examFee: '500',

@@ -219,7 +219,7 @@ test.describe('Academic workflows (Phase 2)', () => {
     })
     expect(converted.status).toBe(200)
     const admissionId = (await converted.json()).id
-    await fetch(`${API}/admissions/${admissionId}`, {
+    const patched = await fetch(`${API}/admissions/${admissionId}`, {
       method: 'PATCH',
       headers: admin,
       body: JSON.stringify({
@@ -228,8 +228,17 @@ test.describe('Academic workflows (Phase 2)', () => {
         mobile_number: '9888812345',
         class_name: className,
         parent_account_email: parentEmail,
+        registration_fees: '5000',
+        fees_group: 'Annual Fees',
       }),
     })
+    expect(patched.status).toBe(200)
+    const waived = await fetch(`${API}/admissions/${admissionId}/fee-waiver`, {
+      method: 'POST',
+      headers: await apiAuthHeaders(SEEDS.accounthead),
+      body: JSON.stringify({ reason: 'E2E enrolment' }),
+    })
+    expect(waived.status).toBe(200)
     const enrolled = await fetch(`${API}/admissions/${admissionId}/enroll`, {
       method: 'POST',
       headers: admin,

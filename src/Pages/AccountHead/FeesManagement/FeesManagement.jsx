@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Bell, Calculator, Download, Plus, Settings2, Upload } from 'lucide-react'
 import { DataTable, DataToolbar, PageHeader, StatusBadge } from '../../../Common/ui'
 import { useFinance } from '../financeDomain/FinanceContext'
@@ -16,7 +16,9 @@ import AdmissionClearancesTab from './Components/AdmissionClearancesTab'
 import ReceiptManagementTab from './Components/ReceiptManagementTab'
 import RefundsManagementTab from './Components/RefundsManagementTab'
 import { useClassCatalogVersion } from '../../../Common/RBAC/useClassCatalogOptions'
-import { ACADEMIC_YEARS, FEE_TABS, GRADES } from './feesManagementData'
+import { FEE_TABS, GRADES } from './feesManagementData'
+import { loadAdminAcademicYears } from './feeCampusOptions'
+import { academicYearKey, buildFeeStructureYears } from './feeStructureYears'
 
 const primaryButton = 'inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'
 const secondaryButton = 'inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--erp-indigo)] bg-white px-4 text-sm font-semibold text-[var(--erp-indigo)]'
@@ -26,13 +28,20 @@ const FeeStructureTab = () => {
     const { feeStructures, feeCategories } = useFinance()
     useClassCatalogVersion()
     const [query, setQuery] = useState('')
-    const [academicYear, setAcademicYear] = useState(ACADEMIC_YEARS[0])
+    const [academicYear, setAcademicYear] = useState('')
+    const [adminYears, setAdminYears] = useState([])
     const [grade, setGrade] = useState(GRADES[0])
+    useEffect(() => {
+        let cancelled = false
+        loadAdminAcademicYears().then((years) => { if (!cancelled) setAdminYears(years) })
+        return () => { cancelled = true }
+    }, [])
+    const yearOptions = useMemo(() => buildFeeStructureYears(feeStructures, adminYears), [adminYears, feeStructures])
     const categoryName = useCallback((id) => feeCategories.find((item) => item.id === id)?.name ?? id, [feeCategories])
     const frequencyLabel = (id) => FEE_FREQUENCIES.find((item) => item.id === id)?.label ?? id
 
     const filteredRows = useMemo(() => feeStructures.filter((row) => {
-        if (academicYear !== ACADEMIC_YEARS[0] && row.academicYear !== academicYear) return false
+        if (academicYear && academicYearKey(row.academicYear) !== academicYear) return false
         if (grade !== GRADES[0] && row.className !== grade) return false
         const normalizedQuery = query.trim().toLowerCase()
         if (!normalizedQuery) return true
@@ -64,11 +73,11 @@ const FeeStructureTab = () => {
                     searchLabel='Search fee structures'
                     searchPlaceholder='Class, category, fee head or status…'
                     resultCount={filteredRows.length}
-                    onReset={() => { setQuery(''); setAcademicYear(ACADEMIC_YEARS[0]); setGrade(GRADES[0]) }}
+                    onReset={() => { setQuery(''); setAcademicYear(''); setGrade(GRADES[0]) }}
                     filters={(
                         <>
                             <label className='grid gap-1 text-xs font-semibold text-[var(--erp-slate)]'>Academic year
-                                <select value={academicYear} onChange={(event) => setAcademicYear(event.target.value)} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm'>{ACADEMIC_YEARS.map((year) => <option key={year}>{year}</option>)}</select>
+                                <select value={academicYear} onChange={(event) => setAcademicYear(event.target.value)} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm'><option value=''>All years</option>{yearOptions.map((year) => <option key={year.value} value={year.value}>{year.label}</option>)}</select>
                             </label>
                             <label className='grid gap-1 text-xs font-semibold text-[var(--erp-slate)]'>Grade
                                 <select value={grade} onChange={(event) => setGrade(event.target.value)} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] bg-white px-3 text-sm'>{GRADES.map((item) => <option key={item}>{item}</option>)}</select>
