@@ -16,7 +16,9 @@ New days go at the top. Older days stay below so the history is in one file.
 - Deployed the transport fix: monorepo `51a439f`, frontend `8d3563b`, backend `ae0d566`. Both AWS deployments succeeded.
 - Admissions can no longer be saved with a blank registration fee or fee group. The registration fee must be more than 0, and Finance handles waivers. Both the form and the server enforce this.
 - The Account Head fee structure year filter now lists the years from saved fee structures and the school's academic years, replacing the fixed 2021 to 2024 list.
-- Open: the fee rule and year filter still need to be deployed. The school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
+- Deployed the fee rule and year filter: monorepo `6b37c9b`, frontend `ad6cb69`, backend `879ec7a`.
+- Front office and admin staff can now add a missing parent or student portal login after a student is enrolled, from the Account stage of the admission. An existing parent login can be linked for siblings. Other details of an enrolled admission stay locked.
+- Open: the enrolled portal login change is not yet deployed. The school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
 
 ---
 

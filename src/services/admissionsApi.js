@@ -328,6 +328,12 @@ export const collectRegistrationFeeApi = (id, payload = {}) =>
         },
     })
 
+/** Portal logins linked to an enrolled admission. */
+export const getPortalLoginsApi = (id) => apiRequest(`/admissions/${id}/portal-logins`)
+
+export const addPortalLoginsApi = (id, body) =>
+    apiRequest(`/admissions/${id}/portal-logins`, { method: 'POST', body })
+
 export const enrollAdmissionApi = async (id, payload = {}) =>
     apiRequest(`/admissions/${id}/enroll`, {
         method: 'POST',

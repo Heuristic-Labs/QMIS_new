@@ -8,6 +8,7 @@ import TransportInfo from './Components/TransportInfo'
 import ParentsInfo from './Components/ParentsInfo'
 import AccountInformation from './Components/AccountInformation'
 import FeesTimeLine from './Components/FeesTimeLine'
+import EnrolledPortalLogins from './Components/EnrolledPortalLogins'
 import {
     buildInitialAdmissionForm,
     createAdmission,
@@ -132,13 +133,16 @@ const AddAdmission = () => {
     const activeStageIndex = Math.max(0, ADMISSION_STAGES.findIndex((stage) => stage.key === activeStage))
     const activePanel = stagePanels[activeStage]
     const ActiveComponent = activePanel.Component
+    const enrolled = isEdit && serverBacked && record?.status === 'Enrolled'
 
     const persistDraft = (nextForm, nextStage = activeStage) => {
+        if (enrolled) return
         const result = saveAdmissionDraft(draftKey, nextForm, nextStage)
         if (result.success) setDraftSavedAt(new Date().toISOString())
     }
 
     const updateField = (key, value) => {
+        if (enrolled) return
         const next = { ...formRef.current, [key]: value }
         formRef.current = next
         setForm(next)
@@ -195,19 +199,29 @@ const AddAdmission = () => {
     return (
         <section className='space-y-5'>
             <PageHeader
-                title={isEdit ? 'Edit admission' : 'New admission'}
-                description='Complete the application in stages. Progress is saved locally so the record can be resumed before final submission.'
+                title={enrolled ? 'Enrolled admission' : isEdit ? 'Edit admission' : 'New admission'}
+                description={enrolled
+                    ? 'This student is already enrolled.'
+                    : 'Complete the application in stages. Progress is saved locally so the record can be resumed before final submission.'}
                 context={locationState?.fromEnquiryId ? `Converted from enquiry ${locationState.fromEnquiryId}` : 'Admissions workflow'}
-                meta={draftSavedAt ? <span>Draft saved at {formatSavedTime(draftSavedAt)}</span> : <span>Draft not yet saved</span>}
+                meta={enrolled ? null : draftSavedAt ? <span>Draft saved at {formatSavedTime(draftSavedAt)}</span> : <span>Draft not yet saved</span>}
             />
 
-            <IntegrationNotice
-                state={serverBacked ? 'connected' : 'demo'}
-                title={serverBacked ? 'Drafts stay on this device' : 'Local draft storage'}
-                description={serverBacked
-                    ? 'Unfinished drafts are kept in this browser only. The admission is sent to the server when you press Create admission. Passwords are never kept in drafts and must be re-entered.'
-                    : 'Draft fields stay in this browser until the admissions API is connected. Guardian passwords are excluded from drafts and must be re-entered.'}
-            />
+            {enrolled ? (
+                <IntegrationNotice
+                    state='connected'
+                    title='Enrolled admission details are locked'
+                    description='Only missing portal logins can be added, on the Account stage.'
+                />
+            ) : (
+                <IntegrationNotice
+                    state={serverBacked ? 'connected' : 'demo'}
+                    title={serverBacked ? 'Drafts stay on this device' : 'Local draft storage'}
+                    description={serverBacked
+                        ? 'Unfinished drafts are kept in this browser only. The admission is sent to the server when you press Create admission. Passwords are never kept in drafts and must be re-entered.'
+                        : 'Draft fields stay in this browser until the admissions API is connected. Guardian passwords are excluded from drafts and must be re-entered.'}
+                />
+            )}
 
             <Surface contentClassName='p-4 sm:p-5'>
                 <div className='flex items-center justify-between gap-3 text-sm'>
@@ -247,7 +261,15 @@ const AddAdmission = () => {
                 description={ADMISSION_STAGES[activeStageIndex].description}
                 contentClassName='p-4 sm:p-5'
             >
-                {activeStage === 'account' ? (
+                {enrolled ? (
+                    activeStage === 'account' ? (
+                        <EnrolledPortalLogins key={id} admissionId={id} />
+                    ) : (
+                        <fieldset disabled className='min-w-0'>
+                            <ActiveComponent form={form} onChange={updateField} />
+                        </fieldset>
+                    )
+                ) : activeStage === 'account' ? (
                     <ActiveComponent form={form} onChange={updateField} isEnrolled={form.status === 'Enrolled'} />
                 ) : (
                     <ActiveComponent form={form} onChange={updateField} />
@@ -257,6 +279,11 @@ const AddAdmission = () => {
             {error && <p className='rounded-xl border border-[#F4433633] bg-[#F443360D] px-4 py-3 text-sm text-[#B42318]' role='alert'>{error}</p>}
 
             <div className='flex flex-col gap-3 rounded-2xl border border-[var(--erp-line)] bg-white/95 p-3 shadow-lg backdrop-blur sm:sticky sm:bottom-3 sm:z-10 sm:flex-row sm:items-center sm:justify-between'>
+                {enrolled ? (
+                    <button type='button' onClick={() => navigate(listPath)} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-slate)] hover:bg-[var(--erp-canvas)]'>
+                        Back to admission list
+                    </button>
+                ) : (
                 <div className='flex flex-wrap gap-2'>
                     <button type='button' onClick={() => setDiscardOpen(true)} className='min-h-10 rounded-lg border border-[var(--erp-line-strong)] px-4 text-sm font-semibold text-[var(--erp-slate)] hover:bg-[var(--erp-canvas)]'>
                         Discard draft
@@ -265,6 +292,7 @@ const AddAdmission = () => {
                         <Save aria-hidden='true' size={16} /> Save and finish later
                     </button>
                 </div>
+                )}
                 <div className='flex gap-2'>
                     <button
                         type='button'
@@ -278,7 +306,7 @@ const AddAdmission = () => {
                         <button type='button' onClick={() => moveToStage(ADMISSION_STAGES[activeStageIndex + 1].key)} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white'>
                             Next <ArrowRight aria-hidden='true' size={16} />
                         </button>
-                    ) : (
+                    ) : enrolled ? null : (
                         <button type='button' onClick={handleSave} disabled={saving} className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--erp-indigo)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60'>
                             <Check aria-hidden='true' size={16} /> {saving ? 'Saving…' : isEdit ? 'Update admission' : 'Create admission'}
                         </button>

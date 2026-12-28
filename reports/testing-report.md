@@ -1,6 +1,15 @@
 # Testing report
 
-## Latest run (28 December 2026 — required admission fees)
+## Latest run (28 December 2026 — portal logins after enrolment)
+
+| Check | Result |
+|---|---|
+| Portal login, admission, fee rule and frontend guard pytest | **110 passed**, 0 failed |
+| Portal login Playwright tests | **3 passed**, 0 failed. Covered adding parent and student logins, signing in with them, linking a sibling to an existing parent, junior grades, and the unchanged form for admissions that are not enrolled |
+| Lint on changed frontend files | Passed |
+| Coverage notes | Browser tests ran on a disposable local database. The full backend suite was not rerun. |
+
+## Earlier run (28 December 2026 — required admission fees)
 
 | Check | Result |
 |---|---|
