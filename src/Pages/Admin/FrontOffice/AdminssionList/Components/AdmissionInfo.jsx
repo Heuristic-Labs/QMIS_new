@@ -3,6 +3,7 @@ import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import { Calendar } from 'lucide-react'
 import { useClassCatalogOptions } from '../../../../../Common/RBAC/useClassCatalogOptions'
+import { schoolClassOptionLabel, sortSchoolClasses } from '../../../../../Common/RBAC/schoolClassOrder'
 
 const inputClass = 'text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full'
 
@@ -10,10 +11,11 @@ const AdmissionInfo = ({ form, onChange }) => {
     const update = (key, value) => onChange?.(key, value)
     // Classes come from the school's Class Details on the server, never a fixed list.
     const { classes: catalogClasses, status: classStatus, error: classError } = useClassCatalogOptions()
-    const classOptions =
+    const classOptions = sortSchoolClasses(
         !form.className || catalogClasses.includes(form.className)
             ? catalogClasses
-            : [...catalogClasses, form.className]
+            : [...catalogClasses, form.className],
+    )
 
     return (
         <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-6 lg:mt-8 mt-2'>
@@ -40,7 +42,7 @@ const AdmissionInfo = ({ form, onChange }) => {
                 >
                     <option value=''>Select Class</option>
                     {classOptions.map((item) => (
-                        <option key={item} value={item}>{item}</option>
+                        <option key={item} value={item}>{schoolClassOptionLabel(item)}</option>
                     ))}
                 </select>
                 {classStatus === 'error' && <p className='text-xs text-[#B42318]'>{classError}</p>}

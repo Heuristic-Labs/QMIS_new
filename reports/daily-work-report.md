@@ -18,7 +18,9 @@ New days go at the top. Older days stay below so the history is in one file.
 - The Account Head fee structure year filter now lists the years from saved fee structures and the school's academic years, replacing the fixed 2021 to 2024 list.
 - Deployed the fee rule and year filter: monorepo `6b37c9b`, frontend `ad6cb69`, backend `879ec7a`.
 - Front office and admin staff can now add a missing parent or student portal login after a student is enrolled, from the Account stage of the admission. An existing parent login can be linked for siblings. Other details of an enrolled admission stay locked.
-- Open: the enrolled portal login change is not yet deployed. The school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
+- Deployed the enrolled portal login change: monorepo `727392d`, frontend `ee980d9`, backend `dcb0607`. Both AWS deployments succeeded.
+- New admission and admission enquiry now list Playhome, PKG, KG 1 and KG 2 before Grade 1. The dropdown labels them as Pre, Pre-KG, LKG and UKG. The saved class name stays the school's own name.
+- Open: the pre-primary class list is not yet deployed. The school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
 
 ---
 

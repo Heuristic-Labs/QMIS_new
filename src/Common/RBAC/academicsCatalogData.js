@@ -1,3 +1,5 @@
+import { sortSchoolClasses } from './schoolClassOrder.js'
+
 const STORAGE_KEY = 'schoolerp-academics-catalog'
 
 /** Fired after Class Details from the API are mirrored so open screens can refresh dropdowns. */
@@ -54,7 +56,7 @@ const saveCatalog = (catalog) => {
     }
 }
 
-export const getClasses = () => loadCatalog().classes
+export const getClasses = () => sortSchoolClasses(loadCatalog().classes)
 
 export const getClassSelectOptions = () => {
     const labelByClass = new Map(
@@ -111,9 +113,7 @@ const syncClassAndSectionLists = (catalog) => {
         })
     })
 
-    catalog.classes = [...classSet].sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true }),
-    )
+    catalog.classes = sortSchoolClasses([...classSet])
     catalog.sections = [...sectionSet].sort()
 }
 
@@ -267,9 +267,7 @@ export const removeClassDetails = (id) => {
         if (item.section) remainingSections.add(String(item.section).toUpperCase())
     })
 
-    catalog.classes = [...remainingClasses].sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true }),
-    )
+    catalog.classes = sortSchoolClasses([...remainingClasses])
     catalog.sections = [...remainingSections].sort()
     saveCatalog(catalog)
     return { success: true }
@@ -292,9 +290,7 @@ export const addClass = (className) => {
         return { success: false, message: 'Class already exists.' }
     }
 
-    catalog.classes = [...catalog.classes, value].sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true }),
-    )
+    catalog.classes = sortSchoolClasses([...catalog.classes, value])
     saveCatalog(catalog)
     return { success: true }
 }

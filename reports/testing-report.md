@@ -1,6 +1,16 @@
 # Testing report
 
-## Latest run (28 December 2026 — portal logins after enrolment)
+## Latest run (28 December 2026 — pre-primary classes on admission)
+
+| Check | Result |
+|---|---|
+| Class order unit tests | **3 passed**, 0 failed |
+| Class name and admission pytest | **21 passed**, 0 failed |
+| Browser check, front office new admission | Playhome (Pre), PKG (Pre-KG), KG 1 (LKG) and KG 2 (UKG) appeared before Grade 1. Each selection kept the school's class name |
+| Browser check, front office enquiry and admin new admission | Same class order and labels. PKG and KG 2 could be selected |
+| Coverage notes | Checked on a disposable local database. The live site still has the previous list until this change is deployed. |
+
+## Earlier run (28 December 2026 — portal logins after enrolment)
 
 | Check | Result |
 |---|---|

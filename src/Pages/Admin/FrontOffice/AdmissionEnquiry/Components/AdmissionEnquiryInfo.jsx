@@ -11,6 +11,7 @@ import {
 } from '../admissionEnquiryData'
 import { getCreatedUsersByRole } from '../../../../../Common/RBAC/createdUsersData'
 import { useClassCatalogOptions } from '../../../../../Common/RBAC/useClassCatalogOptions'
+import { schoolClassOptionLabel, sortSchoolClasses } from '../../../../../Common/RBAC/schoolClassOrder'
 import { TEACHERS } from '../../../../Principal/TeacherAllocation/teacherAllocationData'
 
 const inputClass = 'text-sm font-normal text-[#1E1E1E] border border-[#D9D9D9] rounded-md px-2 py-3 w-full'
@@ -33,7 +34,7 @@ const AdmissionEnquiryInfo = ({ form, onChange, readOnly = false }) => {
         if (form.className && !merged.includes(form.className)) {
             merged.push(form.className)
         }
-        return merged
+        return sortSchoolClasses(merged)
     }, [catalogClasses, form.className])
 
     const update = (key, value) => {
@@ -230,7 +231,7 @@ const AdmissionEnquiryInfo = ({ form, onChange, readOnly = false }) => {
                 >
                     <option value=''>Select Class</option>
                     {classOptions.map((item) => (
-                        <option key={item} value={item}>{item}</option>
+                        <option key={item} value={item}>{schoolClassOptionLabel(item)}</option>
                     ))}
                 </select>
             </div>
