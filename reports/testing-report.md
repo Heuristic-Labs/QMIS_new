@@ -1,6 +1,17 @@
 # Testing report
 
-## Latest run (24 December 2026 — final LMS, transport, canteen and Home Fun gaps)
+## Latest run (28 December 2026 — admission transport selection)
+
+| Check | Result |
+|---|---|
+| Admission checks in `tests/test_frontend_fixes_static.py` | **4 passed**, 0 failed |
+| Lint on `AddAdmission.jsx` | Passed |
+| Browser check, front office new admission | All five transport modes stayed selected. Leaving School Bus cleared route and stop. The draft kept the chosen mode |
+| Browser check, student and parent state | Changing state after choosing a city kept the new state and cleared the city |
+| Browser check, edit admission | Transport mode stayed selected and the loaded student details were kept |
+| Coverage notes | The admin admission page uses the same component and was not opened separately. The full backend suite was not rerun. |
+
+## Earlier run (24 December 2026 — final LMS, transport, canteen and Home Fun gaps)
 
 | Check | Result |
 |---|---|

@@ -8,6 +8,15 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 28 December 2026 — Admission transport selection fixed
+
+- Fixed the admission form so Walk, Private Cabs, Bicycle and E-Vehicles stay selected as the mode of transport. Clearing the bus route and stop had been overwriting the chosen mode.
+- The same fix keeps a newly chosen state when its city is cleared, on both the student and parent stages.
+- Checked the new and edit admission pages in the browser with a front office test account on a disposable local database.
+- Open: this fix still needs to be deployed. The school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
+
+---
+
 ## 24 December 2026 — Final LMS, transport, canteen and Home Fun gaps closed
 
 - Director student and teacher LMS homework lists now load from the existing Home Fun assignment and submission APIs. Sample homework names were removed.

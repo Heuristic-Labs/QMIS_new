@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Circle, Save } from 'lucide-react'
 import { toast } from 'react-toastify'
@@ -69,6 +69,8 @@ const AddAdmission = () => {
             : null
         return buildInitialAdmissionForm(prefill, locationState?.fromEnquiryId || '')
     })
+    // Latest form values, so several field updates in one event build on each other.
+    const formRef = useRef(form)
     const [activeStage, setActiveStage] = useState(() => initialDraft?.activeStage || 'admission')
     const [draftSavedAt, setDraftSavedAt] = useState(() => initialDraft?.savedAt || '')
     const [error, setError] = useState('')
@@ -89,7 +91,10 @@ const AddAdmission = () => {
                     setDraftSavedAt('')
                     setActiveStage('admission')
                 }
-                setForm((current) => (keepDraft ? current : toAdmissionFormState(fresh)))
+                if (!keepDraft) {
+                    formRef.current = toAdmissionFormState(fresh)
+                    setForm(formRef.current)
+                }
                 setRecordState('ready')
             })
             .catch(() => {
@@ -134,7 +139,8 @@ const AddAdmission = () => {
     }
 
     const updateField = (key, value) => {
-        const next = { ...form, [key]: value }
+        const next = { ...formRef.current, [key]: value }
+        formRef.current = next
         setForm(next)
         persistDraft(next)
         setError('')
