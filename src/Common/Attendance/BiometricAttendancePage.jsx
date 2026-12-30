@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { Fragment, useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
 import IntegrationNotice from '../ui/IntegrationNotice'
 import { StatusBadge } from '../demoDomain/statusBadge'
@@ -8,7 +8,7 @@ import {
     overrideAttendance,
 } from '../demoDomain/biometric'
 import { canUseOpsApi } from '../../services/opsApi'
-import { canUseEsslApi, listEsslPunchesApi } from '../../services/esslApi'
+import { canUseEsslApi, listEsslDayStatusApi, listEsslPunchesApi } from '../../services/esslApi'
 import { runAttendanceSyncApi } from '../../services/attendanceApi'
 import { useAuth } from '../../context/AuthContext'
 
@@ -31,6 +31,8 @@ export default function BiometricAttendancePage({ canOverride = false }) {
     const [rows, setRows] = useState([])
     const [punches, setPunches] = useState([])
     const [punchMeta, setPunchMeta] = useState({ total: 0, page: 1, pages: 1 })
+    const [dayMeta, setDayMeta] = useState({ total: 0, page: 1, pages: 1 })
+    const [expandedDayId, setExpandedDayId] = useState('')
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [lastSync, setLastSync] = useState('')
@@ -40,8 +42,9 @@ export default function BiometricAttendancePage({ canOverride = false }) {
     const [mappingStatus, setMappingStatus] = useState('')
     const [punchDate, setPunchDate] = useState('')
     const [page, setPage] = useState(1)
+    const [dayPage, setDayPage] = useState(1)
 
-    const reload = async (nextPage = page) => {
+    const reload = async (nextPage = page, nextDayPage = dayPage) => {
         setLoading(true)
         setError('')
         try {
@@ -59,19 +62,33 @@ export default function BiometricAttendancePage({ canOverride = false }) {
                     page: data?.page ?? nextPage,
                     pages: data?.pages ?? 1,
                 })
+                const days = await listEsslDayStatusApi({
+                    q: query,
+                    mappingStatus,
+                    date: punchDate,
+                    page: nextDayPage,
+                    pageSize: PAGE_SIZE,
+                })
+                setRows(Array.isArray(days?.items) ? days.items : [])
+                setDayMeta({
+                    total: days?.total ?? 0,
+                    page: days?.page ?? 1,
+                    pages: days?.pages ?? 1,
+                })
                 setLastSync(data?.items?.[0]?.punchedAt || '')
-            }
-            if (api) {
+            } else if (api) {
                 const ok = await hydrateBiometricFromApi()
-                if (!ok && !usePunchTable) {
+                if (!ok) {
                     setError('Biometric punches could not be loaded from the server.')
                     setRows([])
                     return
                 }
-            }
-            const next = getBiometricRows()
-            setRows(next)
-            if (!usePunchTable) {
+                const next = getBiometricRows()
+                setRows(next)
+                setLastSync(next[0]?.lastSync || next[0]?.changedAt || '')
+            } else {
+                const next = getBiometricRows()
+                setRows(next)
                 setLastSync(next[0]?.lastSync || next[0]?.changedAt || '')
             }
         } catch (err) {
@@ -97,7 +114,8 @@ export default function BiometricAttendancePage({ canOverride = false }) {
     const applyFilters = async (event) => {
         event.preventDefault()
         setPage(1)
-        await reload(1)
+        setDayPage(1)
+        await reload(1, 1)
     }
 
     const goToPage = async (nextPage) => {
@@ -250,7 +268,7 @@ export default function BiometricAttendancePage({ canOverride = false }) {
                                                 <td className='px-2 py-3'>{row.erpCode || '—'}</td>
                                                 <td className='px-2 py-3'>{row.employeeName || 'Unresolved'}</td>
                                                 <td className='px-2 py-3'>{row.punchedAt ? new Date(row.punchedAt.replace(' ', 'T')).toLocaleString() : '—'}</td>
-                                                <td className='px-2 py-3'>{row.direction || '—'}</td>
+                                                <td className='px-2 py-3'>{row.direction || 'Unknown'}</td>
                                                 <td className='px-2 py-3'>
                                                     <StatusBadge status={row.mappingStatus === 'mapped' ? 'Mapped' : 'Pending mapping'} />
                                                 </td>
@@ -290,6 +308,131 @@ export default function BiometricAttendancePage({ canOverride = false }) {
                 {usePunchTable ? <h3 className='text-base font-semibold mb-3'>Day status and override</h3> : null}
                 {loading && !usePunchTable ? (
                     <p className='text-sm text-slate-500'>Loading biometric punches…</p>
+                ) : usePunchTable ? (
+                    <>
+                        <table className='w-full text-sm'>
+                            <thead className='text-xs bg-[#EDEEF5]'>
+                                <tr>
+                                    {['Person', 'Date', 'First punch', 'Last punch', 'Total punches', 'Mapping status', 'Biometric status', 'Final status', 'History', canOverride ? 'Override' : '']
+                                        .filter(Boolean)
+                                        .map((label) => (
+                                            <th key={label} className='px-2 py-3 text-left'>{label}</th>
+                                        ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={canOverride ? 10 : 9} className='px-2 py-6 text-center text-slate-400'>
+                                            No biometric punches on the server yet.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    rows.map((row) => (
+                                        <Fragment key={row.id || `${row.deviceUserId}-${row.date}`}>
+                                            <tr className='border-b border-[#f2f4f7]'>
+                                                <td className='px-2 py-3'>
+                                                    <div className='font-medium text-slate-800'>{row.person || row.employeeName || 'Unresolved'}</div>
+                                                    <div className='text-[11px] text-slate-400'>
+                                                        {[row.erpCode, row.deviceUserId && `PIN ${row.deviceUserId}`, row.kind].filter(Boolean).join(' · ')}
+                                                    </div>
+                                                </td>
+                                                <td className='px-2 py-3'>{row.date || '—'}</td>
+                                                <td className='px-2 py-3'>{row.firstPunchAt || '—'}</td>
+                                                <td className='px-2 py-3'>{row.lastPunchAt || '—'}</td>
+                                                <td className='px-2 py-3'>{row.punchCount ?? 0}</td>
+                                                <td className='px-2 py-3'>
+                                                    <StatusBadge status={row.mappingStatus === 'mapped' ? 'Mapped' : 'Pending mapping'} />
+                                                </td>
+                                                <td className='px-2 py-3'><StatusBadge status={row.biometricStatus || '—'} /></td>
+                                                <td className='px-2 py-3'><StatusBadge status={row.finalStatus || row.biometricStatus || '—'} /></td>
+                                                <td className='px-2 py-3'>
+                                                    <button
+                                                        type='button'
+                                                        className='text-xs border border-[#515DEF] text-[#515DEF] rounded px-2 py-1 cursor-pointer'
+                                                        onClick={() => setExpandedDayId(expandedDayId === row.id ? '' : row.id)}
+                                                    >
+                                                        {expandedDayId === row.id ? 'Hide punches' : 'Show punches'}
+                                                    </button>
+                                                </td>
+                                                {canOverride && (
+                                                    <td className='px-2 py-3'>
+                                                        <div className='flex gap-1 flex-wrap'>
+                                                            {['Present', 'Absent', 'Half Day', 'OD'].map((status) => (
+                                                                <button
+                                                                    key={status}
+                                                                    type='button'
+                                                                    onClick={() => override(row.id, status)}
+                                                                    className='text-xs border border-[#515DEF] text-[#515DEF] rounded px-2 py-1 cursor-pointer'
+                                                                >
+                                                                    {status}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </td>
+                                                )}
+                                            </tr>
+                                            {expandedDayId === row.id ? (
+                                                <tr className='bg-[#F8F9FC]'>
+                                                    <td colSpan={canOverride ? 10 : 9} className='px-4 py-3'>
+                                                        <table className='w-full text-xs'>
+                                                            <thead>
+                                                                <tr>
+                                                                    {['Timestamp', 'Direction', 'Machine serial', 'Mapping status'].map((label) => (
+                                                                        <th key={label} className='px-2 py-2 text-left'>{label}</th>
+                                                                    ))}
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {(row.punches || []).map((punch) => (
+                                                                    <tr key={punch.id || punch.punchedAt}>
+                                                                        <td className='px-2 py-1'>{punch.punchedAt || '—'}</td>
+                                                                        <td className='px-2 py-1'>{punch.direction || 'Unknown'}</td>
+                                                                        <td className='px-2 py-1'>{punch.deviceSerial || '—'}</td>
+                                                                        <td className='px-2 py-1'>{punch.mappingStatus === 'mapped' ? 'Mapped' : 'Pending mapping'}</td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    </td>
+                                                </tr>
+                                            ) : null}
+                                        </Fragment>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                        <div className='mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600'>
+                            <p>{dayMeta.total} day rows from stored raw punches. Convert punches → attendance is a separate HR action.</p>
+                            <div className='flex gap-2'>
+                                <button
+                                    type='button'
+                                    disabled={dayPage <= 1 || loading}
+                                    onClick={async () => {
+                                        const next = dayPage - 1
+                                        setDayPage(next)
+                                        await reload(page, next)
+                                    }}
+                                    className='border border-[#D9D9D9] rounded-md px-3 py-1 disabled:opacity-50 cursor-pointer'
+                                >
+                                    Previous
+                                </button>
+                                <span>Page {dayMeta.page} of {dayMeta.pages}</span>
+                                <button
+                                    type='button'
+                                    disabled={dayPage >= dayMeta.pages || loading}
+                                    onClick={async () => {
+                                        const next = dayPage + 1
+                                        setDayPage(next)
+                                        await reload(page, next)
+                                    }}
+                                    className='border border-[#D9D9D9] rounded-md px-3 py-1 disabled:opacity-50 cursor-pointer'
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                    </>
                 ) : (
                     <table className='w-full text-sm'>
                         <thead className='text-xs bg-[#EDEEF5]'>

@@ -26,6 +26,9 @@ export const listEsslMappingsApi = (params) =>
 export const listEsslPunchesApi = (params) =>
     apiRequest(`/essl/punches${queryString(params)}`)
 
+export const listEsslDayStatusApi = (params) =>
+    apiRequest(`/essl/day-status${queryString(params)}`)
+
 export const listEsslUnmappedPinsApi = (params) =>
     apiRequest(`/essl/mappings/unmapped${queryString(params)}`)
 

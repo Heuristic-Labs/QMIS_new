@@ -8,6 +8,30 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 30 December 2026 — Biometric daily attendance direction and Day Status improved
+
+- Traced Direction from eTimeTrackLite through the school agent, backend ingest, and the HR punch table. The agent was sending a blank direction. QMIS then treated the blank tab field as status 1 and stored every punch as Out.
+- Unknown direction is no longer stored or shown as Out. Raw punches and timestamps are kept. Duplicate punches are still ignored.
+- HR/Admin Day Status now shows first punch, last punch, total punches, mapping status, and the full punch list for that PIN and date. Biometric status still uses the existing morning/afternoon cutoff. Convert punches was not run. Historical HR attendance was not rewritten.
+- Targeted eSSL and attendance-sync tests passed. Production deploy and live verification wait for approval. The school agent was not changed. ADMS stays off.
+
+---
+
+## 30 December 2026 — Live school punches received today checked
+
+- Checked live QMIS after the school sync agent last reported at 10:17 AM. Backend has stored 145 punches for 30 December, from 87 device PINs, between 06:33 and 10:16.
+- The school agent sends every new eTimeTrackLite punch after 26 December, not only the first or last punch of the day. QMIS keeps each unique punch. Open punches lists each timestamp. The day-status table shows one punch time per person.
+- All 787 stored punches currently have Direction Out, matching the value coming from eTimeTrackLite. Convert punches was not run.
+
+---
+
+## 30 December 2026 — Pending biometric mapping CSV prepared
+
+- Built `QMIS_pending_biometric_mapping_upload.csv` from the card workbook and the live HR/student lists. It has 18 remaining pending PINs whose ERP identity is unique on live QMIS: 16 staff and 2 students.
+- Left out Review rows with provisional names or no roster link, parent/temporary PINs, staff who are not in live HR, and students whose admission numbers are not on live QMIS. The 44 existing mappings were not changed. The CSV was not imported.
+
+---
+
 ## 30 December 2026 — HR/Admin biometric attendance and mapping screens fixed
 
 - Fixed the HR/Admin punch and mapping screens. Open punches now shows Device PIN, machine serial, ERP code, employee name, timestamp, direction, and mapping status. The page copy now describes the school eTimeTrackLite sync agent. ADMS stays off.
