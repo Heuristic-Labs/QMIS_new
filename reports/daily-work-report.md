@@ -8,6 +8,42 @@ New days go at the top. Older days stay below so the history is in one file.
 
 ---
 
+## 30 December 2026 — HR/Admin biometric attendance and mapping screens fixed
+
+- Fixed the HR/Admin punch and mapping screens. Open punches now shows Device PIN, machine serial, ERP code, employee name, timestamp, direction, and mapping status. The page copy now describes the school eTimeTrackLite sync agent. ADMS stays off.
+- Mapping queue now lists saved mappings with ERP names, employee/student codes, and verification status. HR/Admin can map one PIN from an authorized ERP selector, and CSV import is still available.
+- Guessed seed names are no longer loaded. Unknown PINs stay unresolved. Mapped PINs leave the pending queue after historical punches are reconciled. Unique PIN counts are shown separately from raw punch counts.
+- Targeted eSSL tests passed, and the production frontend build finished. Convert punches was not run. The 44 verified staff mappings and raw punches were kept.
+
+---
+
+## 30 December 2026 — HR Open punches and Mapping queue checked
+
+- Signed in to the live HR portal and opened both dashboard links. **Open punches** goes to `/hr/attendance/biometric` and shows today's live rows. Mapped staff such as K Sangamitra appear by name. Unmapped people still show as Device user numbers.
+- **Mapping queue** goes to `/hr/biometric-mapping` and shows 52 mappings, 44 with an ERP code, and 740 pending punch pins.
+- The pages load, but the frontend is incomplete for daily mapping work. The punch table hides PIN, serial, and EMP code. The mapping page does not list the 44 saved ERP mappings, has no one-person map form, still shows old seed names such as PIN 79 Josephine and PIN 80 Vaiyapuri, and the unmapped queue shows only the first 100 of 740 punches, including PIN 88 which is already mapped.
+- Open: correct the mapping page lists and names, show PIN/serial/EMP on the punch table, then convert mapped punches to attendance.
+
+---
+
+## 29 December 2026 — School UUC biometric devices allowed
+
+- Registered the six school-discovered UUC attendance machines on the AWS allowlist, and kept the existing BJ2C machines. Unknown serials stay rejected.
+- The backend still requires the agent token, stores punches, ignores duplicates, and leaves unmapped punches as Pending mapping. Direct ADMS stayed off.
+- Targeted eSSL tests passed. Full backend pytest **1253 passed**, 6 skipped.
+- Deployed the allowlist: monorepo `3b11521`, backend `de9548a`. The backend ECS workflow succeeded. Live `/health` returned ok, and the agent door still refused a request with no token.
+- Live AWS HTTPS did not answer, so the current school HTTP agent path was left in place. HTTPS cannot be required until the load balancer has a working HTTPS listener.
+- Signed in to the live HR portal and confirmed the punch table. Biometric attendance showed 282 day rows, all Pending mapping. Five of the six UUC serials had today's punches, including a 13:14 punch from `UUC2244700062`. The mapping page listed 10 staff PINs with no ERP code and 473 unmapped punches. Convert punches was left unclicked.
+- Rechecked the live HR punch table at 1:51 PM. It showed 291 day rows, 114 staff people today, and a 13:48 punch from `UUC2244700062`. The school agent heartbeat was recent, and all stored rows were still Pending mapping.
+- Looked up one named punch for a manual cross-check. Device PIN 80, Vaiyapuri Gurusamy, punched today at 08:48. The live HR staff list has G Vaiyapuri as EMP-QMIS-082. That EMP ID is not saved on the biometric mapping yet.
+- The HR Organization Attendance Ledger search for EMP-QMIS-082 returned no rows. The punch is still on Biometric attendance as Pending mapping, and `/hr/attendance` has no record for that employee.
+- Checked `Card Details and Basic Information - Updated.xlsx` against live punches. All 162 current unique punch PINs are in that workbook. The school eSSL list names PIN 80 as Shalini Nagendra Babu and PIN 81 as G Vaiyapuri, which differs from the current QMIS seed names. Staff sheets have no EMP codes. Live QMIS currently has 8 students with ADM- numbers, so the workbook student admission IDs cannot be imported yet.
+- Mapped the staff device IDs that could be linked safely. Live QMIS now has 44 staff PIN-to-EMP mappings. 33 of those were already saved; 11 more were added. 54 stored punch rows now show the staff name and are no longer Pending mapping. Convert punches was not run.
+- Full backend pytest finished with **1258 passed**, 6 skipped.
+- Open: confirm Review staff PINs, load real student admission records, then convert mapped punches to attendance. `UUC2244200021` is allowed but has no stored day row yet. Older UUC punches rejected before the allowlist deploy still need a school PC retry if those times are required.
+
+---
+
 ## 28 December 2026 — Admission transport selection fixed
 
 - Fixed the admission form so Walk, Private Cabs, Bicycle and E-Vehicles stay selected as the mode of transport. Clearing the bus route and stop had been overwriting the chosen mode.
@@ -20,7 +56,8 @@ New days go at the top. Older days stay below so the history is in one file.
 - Front office and admin staff can now add a missing parent or student portal login after a student is enrolled, from the Account stage of the admission. An existing parent login can be linked for siblings. Other details of an enrolled admission stay locked.
 - Deployed the enrolled portal login change: monorepo `727392d`, frontend `ee980d9`, backend `dcb0607`. Both AWS deployments succeeded.
 - New admission and admission enquiry now list Playhome, PKG, KG 1 and KG 2 before Grade 1. The dropdown labels them as Pre, Pre-KG, LKG and UKG. The saved class name stays the school's own name.
-- Open: the pre-primary class list is not yet deployed. The school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
+- Deployed the pre-primary class list: monorepo `e1ae8dd`, frontend `6d1c826`. The frontend AWS deployment succeeded.
+- Open: the school biometric agent still needs its token check, and the six UUC device serials are not yet allowed in QMIS.
 
 ---
 

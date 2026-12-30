@@ -3,16 +3,19 @@ import { toast } from 'react-toastify'
 import IntegrationNotice from '../ui/IntegrationNotice'
 import { StatusBadge } from '../demoDomain/statusBadge'
 import {
-    BIOMETRIC_KEY,
     getBiometricRows,
     hydrateBiometricFromApi,
     overrideAttendance,
 } from '../demoDomain/biometric'
 import { canUseOpsApi } from '../../services/opsApi'
+import { canUseEsslApi, listEsslPunchesApi } from '../../services/esslApi'
 import { runAttendanceSyncApi } from '../../services/attendanceApi'
 import { useAuth } from '../../context/AuthContext'
 
 const inputClass = 'border border-[#D9D9D9] rounded-md px-3 py-2 text-sm w-full'
+const PAGE_SIZE = 25
+
+const roleCodeOf = (role) => String(role || '').toLowerCase().replace(/[^a-z]/g, '')
 
 /**
  * Live biometric punches from the campus ops collection.
@@ -20,26 +23,47 @@ const inputClass = 'border border-[#D9D9D9] rounded-md px-3 py-2 text-sm w-full'
  */
 export default function BiometricAttendancePage({ canOverride = false }) {
     const { role } = useAuth()
-    const roleCode = String(role || '')
-        .toLowerCase()
-        .replace(/[^a-z]/g, '')
+    const roleCode = roleCodeOf(role)
     const canRunSync = ['admin', 'superadmin', 'managingdirector', 'hr', 'humanresources'].includes(roleCode)
+    const usePunchTable = canRunSync && canUseEsslApi()
     const api = canUseOpsApi()
 
     const [rows, setRows] = useState([])
+    const [punches, setPunches] = useState([])
+    const [punchMeta, setPunchMeta] = useState({ total: 0, page: 1, pages: 1 })
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [lastSync, setLastSync] = useState('')
     const [reason, setReason] = useState('Official duty')
     const [syncing, setSyncing] = useState(false)
+    const [query, setQuery] = useState('')
+    const [mappingStatus, setMappingStatus] = useState('')
+    const [punchDate, setPunchDate] = useState('')
+    const [page, setPage] = useState(1)
 
-    const reload = async () => {
+    const reload = async (nextPage = page) => {
         setLoading(true)
         setError('')
         try {
+            if (usePunchTable) {
+                const data = await listEsslPunchesApi({
+                    q: query,
+                    mappingStatus,
+                    date: punchDate,
+                    page: nextPage,
+                    pageSize: PAGE_SIZE,
+                })
+                setPunches(Array.isArray(data?.items) ? data.items : [])
+                setPunchMeta({
+                    total: data?.total ?? 0,
+                    page: data?.page ?? nextPage,
+                    pages: data?.pages ?? 1,
+                })
+                setLastSync(data?.items?.[0]?.punchedAt || '')
+            }
             if (api) {
                 const ok = await hydrateBiometricFromApi()
-                if (!ok) {
+                if (!ok && !usePunchTable) {
                     setError('Biometric punches could not be loaded from the server.')
                     setRows([])
                     return
@@ -47,23 +71,38 @@ export default function BiometricAttendancePage({ canOverride = false }) {
             }
             const next = getBiometricRows()
             setRows(next)
-            setLastSync(next[0]?.lastSync || next[0]?.changedAt || '')
+            if (!usePunchTable) {
+                setLastSync(next[0]?.lastSync || next[0]?.changedAt || '')
+            }
         } catch (err) {
             setError(err?.message || 'Biometric punches could not be loaded.')
             setRows([])
+            setPunches([])
         } finally {
             setLoading(false)
         }
     }
 
     useEffect(() => {
-        reload()
+        reload(1)
+        setPage(1)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [api])
+    }, [api, usePunchTable])
 
     const refresh = async () => {
-        await reload()
+        await reload(page)
         toast.success('Biometric punches refreshed from the server.')
+    }
+
+    const applyFilters = async (event) => {
+        event.preventDefault()
+        setPage(1)
+        await reload(1)
+    }
+
+    const goToPage = async (nextPage) => {
+        setPage(nextPage)
+        await reload(nextPage)
     }
 
     const convertToAttendance = async () => {
@@ -78,7 +117,7 @@ export default function BiometricAttendancePage({ canOverride = false }) {
             toast.success(
                 `Attendance sync finished. Students created ${summary?.students?.created ?? 0}, updated ${summary?.students?.updated ?? 0}.`,
             )
-            await reload()
+            await reload(page)
         } catch (err) {
             toast.error(err?.message || 'Attendance sync failed.')
         } finally {
@@ -106,13 +145,13 @@ export default function BiometricAttendancePage({ canOverride = false }) {
             <div className='bg-white rounded-2xl shadow-md p-4'>
                 <h2 className='text-xl font-semibold'>Biometric attendance</h2>
                 <IntegrationNotice
-                    state={api ? 'connected' : 'demo'}
-                    title={api ? 'Campus biometric punches' : 'Local biometric store'}
+                    state={api || usePunchTable ? 'connected' : 'demo'}
+                    title={api || usePunchTable ? 'Campus biometric punches' : 'Local biometric store'}
                     description={
-                        api
-                            ? `Live path: devices push to /iclock/cdata (ADMS) or Admin uploads CSV via /api/v1/essl/import-csv. Rows land in “biometric-attendance”. Last refresh: ${
+                        api || usePunchTable
+                            ? `Live path: the school PC sync agent reads eTimeTrackLite and sends punches to QMIS. Devices stay pointed at eTimeTrackLite. ADMS stays off. Last refresh: ${
                                 lastSync ? new Date(lastSync).toLocaleString() : 'Not refreshed yet'
-                            }. Admin/HR: Convert punches → attendance.`
+                            }. Admin/HR: map device PINs first, then Convert punches → attendance.`
                             : 'API mode is off. Showing local rows only.'
                     }
                     className='mt-3'
@@ -152,8 +191,104 @@ export default function BiometricAttendancePage({ canOverride = false }) {
                     </label>
                 )}
             </div>
+
+            {usePunchTable ? (
+                <div className='bg-white rounded-2xl shadow-md p-4 overflow-x-auto'>
+                    <form onSubmit={applyFilters} className='mb-3 grid grid-cols-1 md:grid-cols-4 gap-2'>
+                        <input
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder='Search PIN, serial, ERP code or name'
+                            className={inputClass}
+                        />
+                        <select
+                            value={mappingStatus}
+                            onChange={(event) => setMappingStatus(event.target.value)}
+                            className={inputClass}
+                        >
+                            <option value=''>All mapping statuses</option>
+                            <option value='mapped'>Mapped</option>
+                            <option value='pending'>Pending mapping</option>
+                        </select>
+                        <input
+                            type='date'
+                            value={punchDate}
+                            onChange={(event) => setPunchDate(event.target.value)}
+                            className={inputClass}
+                        />
+                        <button
+                            type='submit'
+                            className='border border-[#515DEF] text-[#515DEF] text-sm px-4 py-2 rounded-md cursor-pointer'
+                        >
+                            Apply filters
+                        </button>
+                    </form>
+                    {loading ? (
+                        <p className='text-sm text-slate-500'>Loading biometric punches…</p>
+                    ) : (
+                        <>
+                            <table className='w-full text-sm'>
+                                <thead className='text-xs bg-[#EDEEF5]'>
+                                    <tr>
+                                        {['Device PIN', 'Machine serial', 'ERP code', 'Employee name', 'Timestamp', 'Direction', 'Mapping status'].map((label) => (
+                                            <th key={label} className='px-2 py-3 text-left'>{label}</th>
+                                        ))}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {punches.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={7} className='px-2 py-6 text-center text-slate-400'>
+                                                No biometric punches match this filter.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        punches.map((row) => (
+                                            <tr key={row.id} className='border-b border-[#f2f4f7]'>
+                                                <td className='px-2 py-3 font-mono'>{row.deviceUserId || row.biometricPin || '—'}</td>
+                                                <td className='px-2 py-3'>{row.deviceSerial || '—'}</td>
+                                                <td className='px-2 py-3'>{row.erpCode || '—'}</td>
+                                                <td className='px-2 py-3'>{row.employeeName || 'Unresolved'}</td>
+                                                <td className='px-2 py-3'>{row.punchedAt ? new Date(row.punchedAt.replace(' ', 'T')).toLocaleString() : '—'}</td>
+                                                <td className='px-2 py-3'>{row.direction || '—'}</td>
+                                                <td className='px-2 py-3'>
+                                                    <StatusBadge status={row.mappingStatus === 'mapped' ? 'Mapped' : 'Pending mapping'} />
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                            <div className='mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600'>
+                                <p>{punchMeta.total} raw punches</p>
+                                <div className='flex gap-2'>
+                                    <button
+                                        type='button'
+                                        disabled={page <= 1 || loading}
+                                        onClick={() => goToPage(page - 1)}
+                                        className='border border-[#D9D9D9] rounded-md px-3 py-1 disabled:opacity-50 cursor-pointer'
+                                    >
+                                        Previous
+                                    </button>
+                                    <span>Page {punchMeta.page} of {punchMeta.pages}</span>
+                                    <button
+                                        type='button'
+                                        disabled={page >= punchMeta.pages || loading}
+                                        onClick={() => goToPage(page + 1)}
+                                        className='border border-[#D9D9D9] rounded-md px-3 py-1 disabled:opacity-50 cursor-pointer'
+                                    >
+                                        Next
+                                    </button>
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+            ) : null}
+
             <div className='bg-white rounded-2xl shadow-md p-4 overflow-x-auto'>
-                {loading ? (
+                {usePunchTable ? <h3 className='text-base font-semibold mb-3'>Day status and override</h3> : null}
+                {loading && !usePunchTable ? (
                     <p className='text-sm text-slate-500'>Loading biometric punches…</p>
                 ) : (
                     <table className='w-full text-sm'>
